@@ -1,9 +1,5 @@
-"""Scale test: how search accuracy, speed, and memory change as a KB grows.
+"""Scale test on FiQA: search accuracy, speed, and memory as distractor docs grow the corpus."""
 
-Fixed 50 FiQA test questions. Every corpus holds their relevant docs, filled with other FiQA docs up to N,
-so the extra docs act as distractors. Data stays in bench/.work. Results: bench/results/scale.json.
-Run: bench/.work/venv/bin/python bench/scale.py --sizes 1000,10000,57638
-"""
 import argparse
 import json
 import random
@@ -12,66 +8,113 @@ import statistics
 import subprocess
 import sys
 import time
-from pathlib import Path
+from typing import TypedDict
 
-REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "bench"))
-import beir  # noqa: E402
+from bench import beir
+from bench.stats import mean_ci
 
 N_QUERIES = 50
+P95 = 0.95
+KIB = 1024
+MIB = KIB * KIB
 
 
-def child_peak_mb():
+class SystemRow(TypedDict):
+    ndcg10: list[float]
+    p50_seconds: float
+    p95_seconds: float
+
+
+class SizeRow(TypedDict, total=False):
+    docs: int
+    write_seconds: float
+    keel_index_seconds: float
+    keel: SystemRow
+    bm25_build_seconds: float
+    bm25: SystemRow
+    keel_peak_rss_mb: float
+
+
+def child_peak_mb() -> float:
+    """Return the peak memory of child processes; ru_maxrss is bytes on macOS and KiB on Linux."""
     peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    return round(peak / (1024 * 1024 if sys.platform == "darwin" else 1024), 1)  # bytes on macOS, KiB on Linux
+    return round(peak / (MIB if sys.platform == "darwin" else KIB), 1)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--sizes", default="1000,10000,57638")
-    a = ap.parse_args()
-    root, docs, qs = beir.load_beir("fiqa")
+def _elapsed(started: float) -> float:
+    return round(time.perf_counter() - started, 1)
+
+
+def measure(search: beir.Search, qs: list[beir.Query]) -> SystemRow:
+    latencies, scores = [], []
+    for _, q, gold in qs:
+        started = time.perf_counter()
+        got = search(q)
+        latencies.append(time.perf_counter() - started)
+        scores.append(beir.per_query(got, gold)["ndcg10"])
+    return SystemRow(
+        ndcg10=[round(x, 3) for x in mean_ci(scores)],
+        p50_seconds=round(statistics.median(latencies), 3),
+        p95_seconds=round(sorted(latencies)[int(P95 * len(latencies)) - 1], 3),
+    )
+
+
+def measure_size(n: int, needed: beir.Corpus, others: beir.Corpus, qs: list[beir.Query]) -> SizeRow:
+    """Measure keel and BM25 on the gold docs plus distractors, up to n docs in all."""
+    corpus = needed + others[: max(0, n - len(needed))]
+    row = SizeRow(docs=len(corpus))
+    started = time.perf_counter()
+    kit = beir.make_kit(beir.WORK / "scale" / str(len(corpus)), corpus)
+    row["write_seconds"] = _elapsed(started)
+    started = time.perf_counter()
+    subprocess.run([str(kit / "bin" / "keel"), "index"], capture_output=True, check=False)
+    row["keel_index_seconds"] = _elapsed(started)
+    row["keel"] = measure(beir.keel_system(kit), qs)
+    started = time.perf_counter()
+    bm25 = beir.bm25_system(corpus)
+    row["bm25_build_seconds"] = _elapsed(started)
+    row["bm25"] = measure(bm25, qs)
+    row["keel_peak_rss_mb"] = child_peak_mb()
+    return row
+
+
+def _print_table(sizes: list[SizeRow]) -> None:
+    columns = ["docs", "keel nDCG@10", "keel p50 s", "keel p95 s", "BM25 nDCG@10", "BM25 p50 s"]
+    print("| " + " | ".join([*columns, "keel index s", "peak MB"]) + " |")
+    print("|---|---|---|---|---|---|---|---|")
+    for r in sizes:
+        keel, bm25 = r["keel"], r["bm25"]
+        print(
+            f"| {r['docs']} | {keel['ndcg10'][0]:.3f} | {keel['p50_seconds']} | "
+            f"{keel['p95_seconds']} | {bm25['ndcg10'][0]:.3f} | {bm25['p50_seconds']} | "
+            f"{r['keel_index_seconds']} | {r['keel_peak_rss_mb']} |"
+        )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sizes", default="1000,10000,57638")
+    args = parser.parse_args()
+    _, docs, qs = beir.load_beir("fiqa")
     rnd = random.Random(7)
     qs = rnd.sample(qs, N_QUERIES)
-    needed = {d for _, _, g in qs for d in g}
+    gold_ids = {d for _, _, g in qs for d in g}
     by_id = {d[0]: d for d in docs}
-    others = [d for d in docs if d[0] not in needed]
+    others = [d for d in docs if d[0] not in gold_ids]
     rnd.shuffle(others)
-    report = {"dataset": "beir:fiqa", "queries": N_QUERIES, "relevant_docs": len(needed), "sizes": []}
-    for n in (int(x) for x in a.sizes.split(",")):
-        sub = [by_id[d] for d in sorted(needed)] + others[:max(0, n - len(needed))]
-        work = beir.WORK / "scale" / str(len(sub))
-        row = {"docs": len(sub)}
-        t = time.perf_counter()
-        kit = beir.make_kit(work, sub)
-        row["write_seconds"] = round(time.perf_counter() - t, 1)
-        t = time.perf_counter()
-        subprocess.run([str(kit / "bin" / "keel"), "index"], capture_output=True)
-        row["keel_index_seconds"] = round(time.perf_counter() - t, 1)
-        for name, search in (("keel", beir.keel_system(kit)), ("bm25", None)):
-            if name == "bm25":
-                t = time.perf_counter()
-                search = beir.bm25_system(sub)
-                row["bm25_build_seconds"] = round(time.perf_counter() - t, 1)
-            lat, scores = [], []
-            for _, q, g in qs:
-                t = time.perf_counter()
-                got = search(q)
-                lat.append(time.perf_counter() - t)
-                scores.append(beir.per_query(got, g)["ndcg10"])
-            row[name] = {"ndcg10": [round(x, 3) for x in beir.mean_ci(scores)],
-                         "p50_seconds": round(statistics.median(lat), 3),
-                         "p95_seconds": round(sorted(lat)[int(0.95 * len(lat)) - 1], 3)}
-        row["keel_peak_rss_mb"] = child_peak_mb()
-        report["sizes"].append(row)
-        print(json.dumps(row), file=sys.stderr)
-    (REPO / "bench" / "results" / "scale.json").write_text(json.dumps(report, indent=1))
-    print("| docs | keel nDCG@10 | keel p50 s | keel p95 s | BM25 nDCG@10 | BM25 p50 s | keel index s | peak MB |")
-    print("|---|---|---|---|---|---|---|---|")
-    for r in report["sizes"]:
-        print("| {} | {:.3f} | {} | {} | {:.3f} | {} | {} | {} |".format(
-            r["docs"], r["keel"]["ndcg10"][0], r["keel"]["p50_seconds"], r["keel"]["p95_seconds"],
-            r["bm25"]["ndcg10"][0], r["bm25"]["p50_seconds"], r["keel_index_seconds"], r["keel_peak_rss_mb"]))
+    needed = [by_id[d] for d in sorted(gold_ids)]
+    sizes: list[SizeRow] = []
+    for n in (int(x) for x in args.sizes.split(",")):
+        sizes.append(measure_size(n, needed, others, qs))
+        print(json.dumps(sizes[-1]), file=sys.stderr)
+    report = {
+        "dataset": "beir:fiqa",
+        "queries": N_QUERIES,
+        "relevant_docs": len(gold_ids),
+        "sizes": sizes,
+    }
+    (beir.REPO / "bench" / "results" / "scale.json").write_text(json.dumps(report, indent=1))
+    _print_table(sizes)
 
 
 if __name__ == "__main__":

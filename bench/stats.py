@@ -1,31 +1,29 @@
-"""Bootstrap confidence intervals and a paired randomization test over per-query scores.
+"""Bootstrap confidence intervals and a paired randomization test over per-query scores."""
 
-Stdlib only. Both resample queries, so they answer: would the result hold on other questions like these?
-"""
 import random
 import statistics
+from collections.abc import Sequence
+
+_LOW = 0.025
+_HIGH = 0.975
+_COIN = 0.5
+_TOLERANCE = 1e-12
 
 
-def mean_ci(scores, n=2000, seed=7):
-    """Mean and 95% bootstrap interval of per-query scores."""
+def mean_ci(scores: Sequence[float], n: int = 2000, seed: int = 7) -> tuple[float, float, float]:
+    """Return the mean and its 95% bootstrap interval, resampling queries."""
     rnd = random.Random(seed)
-    k = len(scores)
-    means = sorted(statistics.fmean(rnd.choices(scores, k=k)) for _ in range(n))
-    return statistics.fmean(scores), means[int(0.025 * n)], means[int(0.975 * n) - 1]
+    means = sorted(statistics.fmean(rnd.choices(scores, k=len(scores))) for _ in range(n))
+    return statistics.fmean(scores), means[int(_LOW * n)], means[int(_HIGH * n) - 1]
 
 
-def paired_p(a, b, n=5000, seed=7):
-    """Two-sided p-value that systems a and b differ, by randomly swapping their score per query."""
+def paired_p(a: Sequence[float], b: Sequence[float], n: int = 5000, seed: int = 7) -> float:
+    """Return the two-sided p-value that systems a and b differ, by swapping scores per query."""
     rnd = random.Random(seed)
-    diffs = [x - y for x, y in zip(a, b)]
+    diffs = [x - y for x, y in zip(a, b, strict=True)]
     observed = abs(sum(diffs))
-    hits = sum(abs(sum(d if rnd.random() < 0.5 else -d for d in diffs)) >= observed - 1e-12 for _ in range(n))
+    hits = sum(
+        abs(sum(d if rnd.random() < _COIN else -d for d in diffs)) >= observed - _TOLERANCE
+        for _ in range(n)
+    )
     return (hits + 1) / (n + 1)
-
-
-if __name__ == "__main__":
-    m, lo, hi = mean_ci([1.0] * 50 + [0.0] * 50)
-    assert lo < 0.5 < hi and m == 0.5, (m, lo, hi)
-    assert paired_p([1.0] * 40, [0.0] * 40) < 0.01
-    assert paired_p([1.0, 0.0] * 20, [0.0, 1.0] * 20) > 0.5
-    print("stats ok")

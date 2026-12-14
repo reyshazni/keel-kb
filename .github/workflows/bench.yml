@@ -47,13 +47,13 @@ jobs:
         run: |
           d="${{ matrix.dataset }}"
           [ "$d" = scale ] && d="beir:fiqa"
-          bench/.work/venv/bin/python bench/datasets/fetch.py "$d"
+          bench/.work/venv/bin/python -m bench.datasets.fetch "$d"
       - name: Run
         run: |
           if [ "${{ matrix.dataset }}" = scale ]; then
-            bench/.work/venv/bin/python bench/scale.py 2>&1 | tee bench/results/run.log
+            bench/.work/venv/bin/python -m bench.scale 2>&1 | tee bench/results/run.log
           else
-            bench/.work/venv/bin/python bench/beir.py "${{ matrix.dataset }}" 2>&1 | tee bench/results/run.log
+            bench/.work/venv/bin/python -m bench.beir "${{ matrix.dataset }}" 2>&1 | tee bench/results/run.log
           fi
       - name: Name the artifact
         if: always()
