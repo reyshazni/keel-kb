@@ -18,7 +18,7 @@ cd keel-kb
 bin/setup
 ```
 
-The last line is `SETUP OK`. If you prefer, open your agent in the folder and type "setup". It runs `bin/setup` for you.
+The last line is `SETUP OK`. Without git, download the ZIP from GitHub instead of cloning, and use `mode: local`. If you prefer, open your agent in the folder and type "setup". It runs `bin/setup` for you.
 
 `bin/setup` is safe to run again. It does these steps:
 

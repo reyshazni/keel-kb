@@ -30,14 +30,35 @@ This shows what comes before and after a step, and what it depends on.
 
 ## Get a number
 
-Tables stay in their original CSV or Excel file. Query them:
+A number like "sales" can mean several things. A metric note fixes the meaning, so the answer is the same every time:
+
+```sh
+bin/keel metric sales
+```
+
+```text
+More than one metric matches. Ask the user which one they mean:
+  sales-gross-sales  : Total value of all orders in a period, by order date, refunds not subtracted.
+  sales-net-sales  : Total value of orders in a period, by order date, minus refunded orders. The figure the owner reports.
+```
+
+```sh
+bin/keel metric sales-net-sales --from 2026-11-01 --to 2026-12-01
+```
+
+```text
+value   orders
+4171.0  14
+```
+
+When no metric fits, query the table directly, and say which definition you used:
 
 ```sh
 bin/keel schema
 bin/keel sql "select channel, sum(total_usd) from orders group by 1"
 ```
 
-Only one read-only `select` is allowed.
+Only one read-only `select` is allowed. To define a new metric, tell your agent the definition. See [Doc format](../reference/doc-format.md#metrics).
 
 ## Find data that lives elsewhere
 

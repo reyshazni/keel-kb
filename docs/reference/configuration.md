@@ -15,6 +15,7 @@ flowchart LR
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `name` | string | `Knowledge base` | Title of `kb/index.md` and the CLI help |
+| `mode` | `git` or `local` | `git` | `git`: changes are diffs you approve and commit, and all frontmatter fields are required. `local`: the agent saves directly with no git, and only `id`, `title`, `summary`, `type`, `status` are required |
 | `kb_root` | path | `.` | Folder that holds `kb/`, `raw/`, `evals/`, `inbox/`. Relative to the repo root |
 | `languages` | list | `[en]` | Stopword lists to load. Built in: `en`, `es`, `id` |
 | `domains` | list | any | Allowed `domain` values. Lint fails on others. Empty means any |
@@ -26,6 +27,7 @@ flowchart LR
 ```yaml
 name: Acme Bikes KB
 kb_root: examples/acme-kb
+mode: git
 languages: [en, es]
 domains: [company, sales, operations, finance, hr, it]
 pii_packs: [default]

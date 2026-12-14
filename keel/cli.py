@@ -28,9 +28,11 @@ TOOL = Path(__file__).resolve().parent.parent
 TEMPLATES = TOOL / "templates"
 PII_DIR = TOOL / "pii"
 
-TYPES = {"note", "sop", "policy", "guide", "faq", "reference", "decision", "source", "data-dictionary"}
+TYPES = {"note", "metric", "sop", "policy", "guide", "faq", "reference", "decision", "source", "data-dictionary"}
 STATUSES = {"draft", "active", "deprecated", "superseded", "archived"}
 CLASSES = {"public", "internal", "confidential"}  # "restricted" never lives in this repo
+# mode: local keeps only the fields a note needs to be found and trusted; mode: git adds team governance.
+REQUIRED_LOCAL = ["id", "title", "summary", "type", "status"]
 REQUIRED = ["id", "title", "summary", "type", "domain", "owner", "status",
             "classification", "sources", "last_reviewed", "review_by"]
 SKIP_NAMES = {"INDEX.md", "index.md", "README.md"}
@@ -140,6 +142,7 @@ def load_config():
     cfg = parse_frontmatter("---\n" + f.read_text(encoding="utf-8") + "\n---")[0] if f.exists() else {}
     cfg.setdefault("name", "Knowledge base")
     cfg.setdefault("kb_root", ".")
+    cfg.setdefault("mode", "git")
     cfg["languages"] = as_list(cfg.get("languages")) or ["en"]
     cfg["domains"] = as_list(cfg.get("domains"))
     cfg["pii_packs"] = as_list(cfg.get("pii_packs")) or ["default"]
@@ -163,6 +166,8 @@ def load_pii(packs):
 
 
 CFG = load_config()
+if CFG["mode"] not in ("git", "local"):
+    die("keel.yaml mode must be git or local, got '{}'".format(CFG["mode"]))
 ROOT = (TOOL / CFG["kb_root"]).resolve()
 KB = ROOT / "kb"
 RAW = ROOT / "raw"
@@ -411,8 +416,54 @@ def cmd_glossary(a):
         print("{}  [{}]  {}".format(r["term"], ", ".join(r["aliases"]), r["meaning"]))
 
 
+# Every connector card has the same parts, whatever the tool (docs/reference/doc-format.md#connector-cards).
+CONNECTOR_FIELDS = ["tool", "scope", "credentials", "last_verified"]
+CONNECTOR_SECTIONS = ["What lives here", "How to query", "Rules"]
+# ponytail: one fixed re-verify window for every connector; make it per card if some change faster.
+VERIFY_DAYS = 90
+
+
+def is_connector(meta):
+    return meta.get("type") == "source" and str(meta.get("tool", "none")).strip() not in ("", "none")
+
+
+def connector_problems(meta, body):
+    """(errors, warnings) for one connector card. Checks the structure only, never the tool itself."""
+    errors, warns = [], []
+    for k in CONNECTOR_FIELDS:
+        if not meta.get(k):
+            errors.append("connector card needs '{}'".format(k))
+    heads = [h.strip().lower() for h in re.findall(r"^##\s+(.+)$", body, re.M)]
+    for sec in CONNECTOR_SECTIONS:
+        if sec.lower() not in heads:
+            errors.append("connector card needs a '## {}' section".format(sec))
+    how = re.search(r"^## How to query\s*$(.*?)(?=^## |\Z)", body, re.M | re.S | re.I)
+    if how and "```" not in how.group(1):
+        errors.append("'## How to query' needs at least one verified example in a code block")
+    lv = str(meta.get("last_verified", ""))
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", lv):
+        if (today() - dt.date.fromisoformat(lv)).days > VERIFY_DAYS:
+            warns.append("connector not verified for {}+ days: run the kb-connect skill again".format(VERIFY_DAYS))
+    elif lv:
+        errors.append("last_verified must be YYYY-MM-DD")
+    if str(meta.get("writes", "false")).lower() == "true":
+        warns.append("connector card allows writes")
+    return errors, warns
+
+
 def cmd_source(a):
     cards = [d for d in all_docs() if d["meta"].get("type") == "source"]
+    if a.tool:
+        want = a.tool.lower()
+        hits = [d for d in cards if is_connector(d["meta"]) and want in str(d["meta"].get("tool")).lower()]
+        if not hits:
+            print("No connector card for '{}'. Before you use this connector, run the kb-connect skill "
+                  "(.claude/skills/kb-connect/SKILL.md) to probe it and write its card.".format(a.tool))
+            sys.exit(1)
+        for d in hits:
+            print("# " + show(d["path"]))
+            print(d["text"])
+        return
     if a.ref:
         p = resolve(a.ref)
         if not p:
@@ -423,9 +474,10 @@ def cmd_source(a):
         print("No source cards yet (kb/sources/).")
     for d in cards:
         m = d["meta"]
-        print("{}  [{}] {} : {} | system: {} | where: {}".format(
+        print("{}  [{}] {} : {} | system: {} | where: {}{}".format(
             m.get("id"), m.get("classification"), m.get("title"), m.get("summary"),
-            m.get("system", "?"), m.get("location", "?")))
+            m.get("system", "?"), m.get("location", "?"),
+            " | tool: " + str(m.get("tool")) if is_connector(m) else ""))
 
 
 # ---------------------------------------------------------------- duckdb
@@ -463,25 +515,88 @@ def cmd_schema(a):
             print("\n{}: ".format(t) + ", ".join("{} {}".format(c, ty) for c, ty in cols))
 
 
-def cmd_sql(a):
+def run_select(q, limit):
+    """Run one read-only SELECT on the loaded tables and print it as TSV (see docs/adr/0004)."""
     try:
         import duckdb
     except ImportError:
         die("duckdb not installed. Run: bin/setup")
-    q = " ".join(a.query).strip().rstrip(";")
+    q = q.strip().rstrip(";")
     stmts = duckdb.extract_statements(q)
     if len(stmts) != 1:
         die("one statement only")
     if stmts[0].type != duckdb.StatementType.SELECT:
         die("read-only: only SELECT / WITH queries are allowed")
     con = _duck(read_only=True)
-    cur = con.execute("select * from ({}) as q limit {}".format(q, int(a.limit)))
+    cur = con.execute("select * from ({}) as q limit {}".format(q, int(limit)))
     cols = [c[0] for c in cur.description]
     rows = cur.fetchall()
     print("\t".join(cols))
     for r in rows:
         print("\t".join("" if v is None else str(v) for v in r))
-    print("({} rows, limit {})".format(len(rows), a.limit), file=sys.stderr)
+    print("({} rows, limit {})".format(len(rows), limit), file=sys.stderr)
+
+
+def cmd_sql(a):
+    run_select(" ".join(a.query), a.limit)
+
+
+# ------------------------------------------------------------------ metric
+ENGINES = {"keel-sql", "semantic-layer", "sql-view", "external"}
+
+
+def metric_query(body):
+    """The fenced code block under the `## Query` heading of a metric note."""
+    m = re.search(r"^## Query\s*$.*?^```[a-z]*\n(.*?)^```", body, re.M | re.S)
+    return m.group(1).strip() if m else ""
+
+
+def find_metrics(ref):
+    metrics = [d for d in all_docs() if d["meta"].get("type") == "metric"]
+    exact = [d for d in metrics if d["meta"].get("id") == ref]
+    if exact:
+        return exact
+    words = [g for g in expand_terms(ref)]
+    def hits(d):
+        text = " ".join([d["meta"].get("id", ""), str(d["meta"].get("title", "")),
+                         " ".join(as_list(d["meta"].get("aliases")))]).lower()
+        return all(any(t in text for t in g) for g in words) if words else False
+    return [d for d in metrics if hits(d)]
+
+
+def cmd_metric(a):
+    found = find_metrics(" ".join(a.ref))
+    if not found:
+        die("no metric matches '{}'. List them with: bin/keel search metric".format(" ".join(a.ref)))
+    if len(found) > 1:
+        print("More than one metric matches. Ask the user which one they mean:")
+        for d in found:
+            m = d["meta"]
+            print("  {}  : {}".format(m.get("id"), m.get("summary")))
+        sys.exit(2)
+    for v in (a.start, a.end):
+        if v:
+            try:
+                dt.date.fromisoformat(v)
+            except ValueError:
+                die("dates must be YYYY-MM-DD, got '{}'".format(v))
+    d = found[0]
+    m, q = d["meta"], metric_query(d["body"])
+    print("# metric {} ({}), unit: {}, engine: {}".format(m.get("id"), m.get("title"), m.get("unit"), m.get("engine")))
+    print("# " + str(m.get("summary", "")))
+    print("# doc: " + show(d["path"]))
+    if m.get("engine") != "keel-sql":
+        print("# This metric is answered outside the KB. Run the query below there:")
+        for ref in as_list(m.get("uses")):
+            print("#   see pointer card: bin/keel source " + ref)
+        print(q)
+        return
+    if not (a.start and a.end):
+        print(q)
+        print("# Add --from YYYY-MM-DD --to YYYY-MM-DD to run it. --to is exclusive.", file=sys.stderr)
+        return
+    print("# period: {} to {} (end exclusive)".format(a.start, a.end))
+    run_select(q.replace("{start}", "'{}'".format(a.start)).replace("{end}", "'{}'".format(a.end)), 200)
 
 
 # ------------------------------------------------------------------ index
@@ -493,7 +608,7 @@ def cmd_index(a=None, quiet=False):
         m = d["meta"]
         if m.get("id"):
             ids[m["id"]] = rel(d["path"])
-        if m.get("type") in ("source", "data-dictionary", "decision"):
+        if m.get("type") in ("source", "data-dictionary", "decision", "metric"):
             continue
         by_domain.setdefault(m.get("domain", "unsorted"), []).append(d)
     INDEX_DIR.mkdir(exist_ok=True)
@@ -534,6 +649,7 @@ def cmd_index(a=None, quiet=False):
         owners = sorted({str(d["meta"].get("owner", "?")) for d in ds})
         top.append("| {} | {} | {} | docs/{}/INDEX.md |".format(dom, len(ds), ", ".join(owners), dom))
     top += section("External sources (pointer cards)", "source")
+    top += section("Metrics (answer with `bin/keel metric`)", "metric")
     top += section("Data tables (query with `bin/keel sql`)", "data-dictionary")
     top += section("Decisions", "decision")
     (KB / "index.md").write_text("\n".join(top) + "\n", encoding="utf-8")
@@ -544,14 +660,15 @@ def cmd_index(a=None, quiet=False):
         if m.get("type") != "source":
             continue
         reg.append("  - id: {}".format(m.get("id")))
-        for k in ("title", "system", "location", "access", "owner", "classification", "system_of_record"):
+        for k in ("title", "system", "location", "access", "owner", "classification", "system_of_record",
+                  "tool", "scope", "credentials", "last_verified"):
             if m.get(k):
                 reg.append("    {}: \"{}\"".format(k, str(m.get(k)).replace('"', "'")))
     (ROOT / "registry.yaml").write_text("\n".join(reg) + "\n", encoding="utf-8")
     tables = load_tables(docs)
     if not quiet:
-        print("indexed {} docs across {} domains; graph {} nodes, {} edges".format(
-            len(docs), len(by_domain), len(graph["nodes"]), len(graph["edges"])))
+        print("indexed {} docs across {} domains; graph {} nodes, {} edges; mode: {}".format(
+            len(docs), len(by_domain), len(graph["nodes"]), len(graph["edges"]), CFG["mode"]))
         print(tables)
 
 
@@ -603,6 +720,11 @@ def pii_scan(text):
     return found
 
 
+def missing_fields(meta, mode=None):
+    required = REQUIRED if (mode or CFG["mode"]) == "git" else REQUIRED_LOCAL
+    return [k for k in required if k not in meta or meta[k] in ("", None) or (k != "sources" and meta[k] == [])]
+
+
 def cmd_lint(a):
     errors, warns = [], []
     docs = all_docs(include_archive=True)
@@ -613,9 +735,7 @@ def cmd_lint(a):
         if not m:
             errors.append(r + ": missing frontmatter")
             continue
-        for k in REQUIRED:
-            if k not in m or m[k] in ("", None) or (k != "sources" and m[k] == []):
-                errors.append("{}: missing '{}'".format(r, k))
+        errors += ["{}: missing '{}'".format(r, k) for k in missing_fields(m)]
         did = m.get("id", "")
         if did:
             if not re.match(r"^[a-z0-9]+(-[a-z0-9]+)*$", str(did)):
@@ -634,6 +754,20 @@ def cmd_lint(a):
             errors.append("{}: restricted content must not live in this repo".format(r))
         elif c and c not in CLASSES:
             errors.append("{}: classification '{}' not in {}".format(r, c, sorted(CLASSES)))
+        if is_connector(m):
+            ce, cw = connector_problems(m, d["body"])
+            errors += ["{}: {}".format(r, e) for e in ce]
+            warns += ["{}: {}".format(r, w) for w in cw]
+        if m.get("type") == "metric":
+            if m.get("engine") not in ENGINES:
+                errors.append("{}: metric engine '{}' not in {}".format(r, m.get("engine"), sorted(ENGINES)))
+            if not m.get("unit"):
+                errors.append("{}: metric needs a unit, for example USD or orders".format(r))
+            q = metric_query(d["body"])
+            if not q:
+                errors.append("{}: metric needs a ## Query section with a code block".format(r))
+            elif m.get("engine") == "keel-sql" and not ("{start}" in q and "{end}" in q):
+                errors.append("{}: keel-sql metric query must filter on {{start}} and {{end}}".format(r))
         for k in ("last_reviewed", "review_by"):
             v = m.get(k)
             if v and not re.match(r"^\d{4}-\d{2}-\d{2}$", str(v)):
@@ -646,7 +780,7 @@ def cmd_lint(a):
             sb = m.get("superseded_by")
             if not sb or sb not in ids:
                 errors.append("{}: superseded but superseded_by '{}' is not a known id".format(r, sb))
-        if m.get("type") != "source" and m.get("status") == "active" and not as_list(m.get("sources")):
+        if CFG["mode"] == "git" and m.get("type") != "source" and m.get("status") == "active" and not as_list(m.get("sources")):
             errors.append("{}: active doc needs at least one entry in sources".format(r))
         for s in as_list(m.get("sources")):
             if re.match(r"^(https?://|gdrive:|sheet:|db:)", s):
@@ -1047,6 +1181,7 @@ def cmd_new(a):
     if did in id_map():
         die("id {} already exists".format(did))
     folder = {"source": KB / "sources" / domain, "data-dictionary": KB / "data-dictionary",
+              "metric": KB / "metrics", "connector": KB / "sources" / domain,
               "decision": KB / "decisions" / str(today().year)}.get(a.type, KB / "docs" / domain)
     folder.mkdir(parents=True, exist_ok=True)
     dest = folder / (slug + ".md")
@@ -1061,7 +1196,8 @@ def cmd_new(a):
 def cmd_eval(a):
     f = EVALS
     if not f.exists():
-        die("no evals/golden.jsonl")
+        print("No eval cases yet. Add questions to evals/golden.jsonl, see docs/guides/start-your-own-kb.md.")
+        return
     cases = [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("//")]
     hits, rr, misses, total = 0, 0.0, [], 0
     for c in cases:
@@ -1111,13 +1247,20 @@ def main(argv=None):
     s.add_argument("term", nargs="*")
     s.set_defaults(fn=cmd_glossary)
 
-    s = sp.add_parser("source", help="list or show pointer cards for external systems")
+    s = sp.add_parser("source", help="list or show pointer and connector cards for external systems")
     s.add_argument("ref", nargs="?")
+    s.add_argument("--tool", help="find the connector card for a tool, e.g. postgres; exit 1 if none")
     s.set_defaults(fn=cmd_source)
 
     s = sp.add_parser("schema", help="list data tables and their columns")
     s.add_argument("table", nargs="?")
     s.set_defaults(fn=cmd_schema)
+
+    s = sp.add_parser("metric", help="a defined metric: show it, or run it for a period")
+    s.add_argument("ref", nargs="+", help="metric id, or a word such as 'sales'")
+    s.add_argument("--from", dest="start", help="period start, YYYY-MM-DD")
+    s.add_argument("--to", dest="end", help="period end, YYYY-MM-DD, exclusive")
+    s.set_defaults(fn=cmd_metric)
 
     s = sp.add_parser("sql", help="read-only SQL over ingested Excel/CSV tables")
     s.add_argument("query", nargs="+")
@@ -1158,7 +1301,7 @@ def main(argv=None):
     s.set_defaults(fn=cmd_capture)
 
     s = sp.add_parser("new", help="create a doc from a template with a stable id")
-    s.add_argument("type", help="note | sop | policy | guide | faq | reference | decision | source | data-dictionary")
+    s.add_argument("type", help="note | metric | sop | policy | guide | faq | reference | decision | source | data-dictionary")
     s.add_argument("--domain", required=True)
     s.add_argument("--slug", required=True)
     s.set_defaults(fn=cmd_new)

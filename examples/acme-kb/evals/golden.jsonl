@@ -9,3 +9,5 @@
 {"q": "where do staff phone numbers live", "expect_ids": ["hr-staff-roster"]}
 {"q": "which table has web sales by month", "expect_ids": ["data-orders"]}
 {"q": "how do I book a bike in for repair", "expect_ids": ["operations-receive-a-bike-for-service"]}
+{"q": "net sales in november", "expect_ids": ["sales-net-sales"]}
+{"q": "how is gross sales defined", "expect_ids": ["sales-gross-sales"]}

@@ -13,7 +13,13 @@ Start here. Pick a domain, open its INDEX.md, then open at most 2 docs.
 ## External sources (pointer cards)
 
 - `hr-staff-roster` Staff roster and HR records : Shift roster, contracts, pay and contact details for the 12 staff live in the HR system, not in this KB.
+- `sales-analytics-db` Analytics database (Postgres replica) : Read-only Postgres replica with daily sales views, for questions that need data newer than the monthly orders export.
 - `sales-pos-system` Point of sale (POS) system : The POS holds every order, refund, service ticket and the daily sales report. It is the system of record for orders.
+
+## Metrics (answer with `bin/keel metric`)
+
+- `sales-gross-sales` Gross sales : Total value of all orders in a period, by order date, refunds not subtracted.
+- `sales-net-sales` Net sales : Total value of orders in a period, by order date, minus refunded orders. The figure the owner reports.
 
 ## Data tables (query with `bin/keel sql`)
 

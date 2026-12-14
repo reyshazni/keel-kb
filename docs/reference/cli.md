@@ -26,8 +26,9 @@ flowchart LR
 | `search` | `query...`, `-n N`, `--domain D`, `--all`, `--json` | `-n 5` | Ranked docs with title, summary, and 2 snippets. `--all` includes archived docs |
 | `get` | `ref`, `--section HEADING`, `--lines A:B` | whole doc | Prints a doc by id or path, or one section, or a line range |
 | `glossary` | `term...` | all rows | Glossary rows that match the term or an alias |
-| `source` | `ref` | list all | Lists pointer cards, or prints one |
+| `source` | `ref`, `--tool NAME` | list all | Lists pointer and connector cards, or prints one. `--tool` prints the connector card for a tool, or exits 1 with a pointer to `kb-connect` |
 | `schema` | `table` | all | Data-dictionary cards and DuckDB columns |
+| `metric` | `ref...`, `--from YYYY-MM-DD`, `--to YYYY-MM-DD` (exclusive) | | Shows a defined metric, or runs it for the period. If the word matches several metrics, lists them and exits 2 |
 | `sql` | `query...`, `--limit N` | `--limit 200` | One read-only `select` or `with` statement over DuckDB tables |
 | `graph` | `neighbors\|path\|orphans\|export\|build`, `ref`, `--to`, `--depth`, `--rel`, `--limit`, `--format mermaid\|dot\|json` | `--depth 1`, `--limit 15`, `--format mermaid` | Graph traversal. See [Doc format](doc-format.md#graph-relations) |
 | `index` | none | | Writes `kb/index.md`, `kb/docs/*/INDEX.md`, `registry.yaml`, `.index/`, and loads DuckDB tables |
@@ -44,7 +45,7 @@ flowchart LR
 |---|---|
 | 0 | Success |
 | 1 | Error, lint errors, or eval below `--min` |
-| 2 | Wrong arguments (argparse) |
+| 2 | Wrong arguments (argparse), or `metric` matched more than one metric |
 
 ## Search scoring
 

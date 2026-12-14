@@ -8,6 +8,18 @@ sources:
     owner: "owner"
     classification: "confidential"
     system_of_record: "true"
+  - id: sales-analytics-db
+    title: "Analytics database (Postgres replica)"
+    system: "PostgreSQL 16, read replica of the shop database"
+    location: "db.example.com, database shop, schema analytics"
+    access: "Finance lead and owner. Ask the finance lead for the read-only role."
+    owner: "finance-lead"
+    classification: "internal"
+    system_of_record: "false"
+    tool: "mcp:postgres-analytics"
+    scope: "database shop, schema analytics only, read-only role, replica"
+    credentials: "1Password item 'analytics-ro' (example name)"
+    last_verified: "2026-12-14"
   - id: sales-pos-system
     title: "Point of sale (POS) system"
     system: "Cloud POS"

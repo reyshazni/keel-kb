@@ -96,6 +96,61 @@ class SearchTest(unittest.TestCase):
         self.assertEqual(len(runs), 1)
 
 
+class ModeTest(unittest.TestCase):
+    NOTE = {"id": "notes-bread", "title": "Bread", "summary": "My ratio.", "type": "note", "status": "active"}
+
+    def test_local_mode_needs_only_core_fields(self):
+        self.assertEqual(cli.missing_fields(self.NOTE, mode="local"), [])
+
+    def test_git_mode_needs_governance_fields(self):
+        missing = cli.missing_fields(self.NOTE, mode="git")
+        for k in ("owner", "classification", "review_by"):
+            self.assertIn(k, missing)
+
+
+class ConnectorTest(unittest.TestCase):
+    def test_demo_card_meets_the_contract(self):
+        doc = cli.load_doc(cli.KB / "sources" / "sales" / "analytics-db.md")
+        self.assertTrue(cli.is_connector(doc["meta"]))
+        self.assertEqual(cli.connector_problems(doc["meta"], doc["body"])[0], [])
+
+    def test_incomplete_card_fails(self):
+        meta = {"type": "source", "tool": "mcp:grafana"}
+        errors, _ = cli.connector_problems(meta, "## Rules\n- read only\n")
+        self.assertTrue(any("scope" in e for e in errors))
+        self.assertTrue(any("How to query" in e for e in errors))
+
+    def test_pointer_card_without_tool_is_not_a_connector(self):
+        self.assertFalse(cli.is_connector({"type": "source"}))
+
+    def test_no_card_no_query(self):
+        code, out = run("source", "--tool", "grafana")
+        self.assertEqual(code, 1)
+        self.assertIn("kb-connect", out)
+
+
+class MetricTest(unittest.TestCase):
+    def test_ambiguous_word_lists_metrics(self):
+        code, out = run("metric", "sales")
+        self.assertEqual(code, 2)
+        self.assertIn("sales-gross-sales", out)
+        self.assertIn("sales-net-sales", out)
+
+    def test_bad_date_is_refused(self):
+        code, out = run("metric", "sales-net-sales", "--from", "2026-11-01' or 1=1 --", "--to", "2026-12-01")
+        self.assertEqual(code, 1)
+
+    @unittest.skipUnless(HAS_DB, "needs duckdb and bin/keel index")
+    def test_net_sales_november(self):
+        code, out = run("metric", "sales-net-sales", "--from", "2026-11-01", "--to", "2026-12-01")
+        self.assertEqual(code, 0)
+        self.assertIn("4171.0", out)
+
+    def test_metric_query_is_read(self):
+        doc = cli.load_doc(cli.KB / "metrics" / "net-sales.md")
+        self.assertIn("{start}", cli.metric_query(doc["body"]))
+
+
 class DocsTest(unittest.TestCase):
     def test_relative_links_resolve(self):
         broken = []

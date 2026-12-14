@@ -15,7 +15,7 @@ flowchart LR
 
 - **Talk, do not file.** Ask a question or state a fact in chat. Your agent finds the answer or updates the right note.
 - **Answers with sources.** Every answer cites the note it came from. If the KB does not know, it says "Not in the KB".
-- **You stay in control.** The agent shows each change before it is saved. Nothing changes without your yes.
+- **You stay in control.** On your own device, the agent saves notes and tells you what changed. For a team, it shows each change in git and saves only after your yes. Conflicts always stop and ask.
 - **Your files, forever.** Notes are plain markdown in git. Any editor opens them. No account, no server, no lock-in.
 - **Exact numbers.** Spreadsheets stay as they are. Questions about numbers run a query, so nothing is misread or retyped.
 - **Any agent.** Claude Code, Codex, Cursor, or another agent that can run a command.
@@ -26,7 +26,7 @@ flowchart LR
 |---|---|
 | "How much is a tune-up?" | "79 USD, parts extra. (operations-do-a-tune-up)" |
 | "¿Cuánto cuesta una puesta a punto?" | The same answer, in Spanish |
-| "How did web sales compare with the store in November?" | "Web 4,082 USD, store 2,288 USD. (data-orders)", from a query on the spreadsheet |
+| "How much were sales in November?" | "Gross or net? Gross counts refunded orders." Then: "Net sales: 4,171 USD (sales-net-sales)", from the saved definition, run on the spreadsheet |
 | "Do we ship abroad?" | "Not in the KB." |
 | "From January, refunds above 500 USD need the owner." | The agent finds the old rule, asks which is right, shows the change, and saves it after you agree |
 

@@ -53,7 +53,7 @@ An answer without a source is a guess. So:
 Andrej Karpathy's LLM wiki pattern showed the key idea: knowledge is "compiled once and then kept current, not re-derived on every query" ([source](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)). keel-kb keeps that idea and adds two guards:
 
 - Originals in `raw/` never change. Every doc lists the sources it came from, so anyone can check it.
-- The agent proposes every change as a diff. A human approves it before the commit.
+- In `git` mode, the agent proposes every change as a diff, and a human approves it before the commit. In `local` mode, for personal notes, the agent saves directly and says what it changed. In both modes, a conflict with an existing note stops and asks.
 
 | | LLM wiki pattern | keel-kb |
 |---|---|---|

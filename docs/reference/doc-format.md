@@ -13,12 +13,14 @@ The parser reads a YAML subset: `key: value`, `key: [a, b]`, and a `key:` line f
 
 ## Required fields
 
+In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are required, and `sources` can be empty. The table lists what `mode: git` requires.
+
 | Field | Type | Rule |
 |---|---|---|
 | `id` | string | lowercase-kebab, unique, never changes. `bin/keel new` makes it `<domain>-<slug>` |
 | `title` | string | SOP titles start with a verb |
 | `summary` | string | One specific line: who, what, when |
-| `type` | enum | `note`, `sop`, `policy`, `guide`, `faq`, `reference`, `decision`, `source`, `data-dictionary` |
+| `type` | enum | `note`, `metric`, `sop`, `policy`, `guide`, `faq`, `reference`, `decision`, `source`, `data-dictionary` |
 | `domain` | string | Must be in `domains` in `keel.yaml` when that list is set |
 | `owner` | string | A role or a name |
 | `status` | enum | `draft`, `active`, `deprecated`, `superseded`, `archived` |
@@ -36,6 +38,7 @@ The parser reads a YAML subset: `key: value`, `key: [a, b]`, and a `key:` line f
 | `supersedes`, `superseded_by` | policy, decision | Replacement chain. `superseded` status needs `superseded_by` |
 | `system`, `location`, `access`, `system_of_record`, `refresh` | `source` | Where the data lives and how to get it. No credentials |
 | `table`, `sheet` | `data-dictionary` | DuckDB table name, and the Excel sheet if not the first |
+| `unit`, `engine` | `metric` | See [Metrics](#metrics) |
 
 ## Lint rules
 
@@ -82,3 +85,52 @@ bin/keel graph export --format mermaid > graph.mmd
 ```
 
 `path` prefers typed relations, and uses `mentions` only when no typed path exists. Lint fails on a relation to an unknown id.
+
+## Metrics
+
+A metric note fixes the meaning of a number people ask for, such as "sales". The agent runs it with `bin/keel metric`, so every answer uses the same definition.
+
+| Field or section | Rule |
+|---|---|
+| `unit` | Required. For example `USD` or `orders` |
+| `engine` | Required. One of the values below |
+| `uses` | The data-dictionary card or pointer card that holds the data |
+| `## Definition`, `## Includes and excludes` | What counts, and what does not |
+| `## Query` | One code block. With `keel-sql`, it must filter on `{start}` and `{end}` |
+
+| `engine` | Where the data lives | What `bin/keel metric` does |
+|---|---|---|
+| `keel-sql` | A table loaded in the KB | Runs the query read-only for `--from` and `--to` |
+| `semantic-layer` | dbt Semantic Layer, Looker, Cube, or similar | Prints the metric name and the pointer card. The agent runs it with its own tool |
+| `sql-view` | A curated view in your database | Prints the SQL and the pointer card |
+| `external` | Any other system | Prints the instructions and the pointer card |
+
+````markdown
+## Query
+```sql
+select sum(total_usd) as value
+from orders
+where order_date >= {start} and order_date < {end} and not refunded
+```
+````
+
+Lint fails if `unit` or `engine` is missing, if the `## Query` block is missing, or if a `keel-sql` query does not use `{start}` and `{end}`.
+
+## Connector cards
+
+A connector card is a `source` card with a `tool`. It tells any agent what an external tool reaches, how to query it, and what never to do. Agents follow "no card, no query": before the first use of a connector, `bin/keel source --tool <name>` must find its card, or the agent runs the `kb-connect` skill to write one.
+
+| Part | Where | Example |
+|---|---|---|
+| `tool` | frontmatter | `mcp:postgres-analytics`, `cli:kubectl` |
+| `scope` | frontmatter | `database shop, schema analytics only, read-only` |
+| `credentials` | frontmatter | Where the secret lives, never its value |
+| `writes` | frontmatter | `false` by default. Lint warns when it is `true` |
+| `last_verified` | frontmatter | Lint warns after 90 days |
+| `## What lives here` | body | Tables, dashboards, namespaces, and what each answers |
+| `## How to query` | body | 2 or 3 real calls with short results, in code blocks |
+| `## Rules` | body | Limits and what is off limits |
+
+The structure is the same for every tool, so keel-kb checks it without knowing the tool. Probe hints for common tools are in `templates/connectors/` (Postgres, BigQuery, Grafana, Kubernetes). Make a card with `bin/keel new connector --domain <d> --slug <name>`. The demo has a fictional example: `examples/acme-kb/kb/sources/sales/analytics-db.md`.
+
+The rules in a card guide the agent. The hard limit is the permission of the connector itself, so give it a read-only role.
