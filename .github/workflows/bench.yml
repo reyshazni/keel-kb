@@ -1,0 +1,65 @@
+name: bench
+# Independent retrieval benchmark on GitHub runners (no GPU). Start it by hand:
+#   gh workflow run bench.yml
+# Results: one artifact per dataset with bench/results/*.json and the run log.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retrieval:
+    strategy:
+      fail-fast: false
+      matrix:
+        dataset: [k8s, "beir:scifact", "beir:nfcorpus", "miracl:en", "miracl:id", "miracl:ja", "miracl:zh", "miracl:es", scale]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      # actions/checkout does not support SHA-256 repositories (docs/adr/0005-sha256-object-format.md).
+      - name: Checkout (SHA-256 repository)
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin "${{ github.ref }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Tools
+        run: |
+          sudo apt-get install -y -qq ripgrep
+          python -m venv bench/.work/venv
+          bench/.work/venv/bin/pip install -q -r bench/requirements.txt
+          npm install -q --prefix bench/.work/qmd @tobilu/qmd@2.9.0
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/qmd/models
+            bench/.work/models
+          key: bench-models-qmd-2.9.0-fastembed-0.9.1
+      - name: Runner specs
+        run: |
+          nproc; free -g | head -2; python --version; node --version
+      - name: Fetch data
+        run: |
+          d="${{ matrix.dataset }}"
+          [ "$d" = scale ] && d="beir:fiqa"
+          bench/.work/venv/bin/python bench/datasets/fetch.py "$d"
+      - name: Run
+        run: |
+          if [ "${{ matrix.dataset }}" = scale ]; then
+            bench/.work/venv/bin/python bench/scale.py 2>&1 | tee bench/results/run.log
+          else
+            bench/.work/venv/bin/python bench/beir.py "${{ matrix.dataset }}" 2>&1 | tee bench/results/run.log
+          fi
+      - name: Name the artifact
+        if: always()
+        run: echo "ART=$(echo '${{ matrix.dataset }}' | tr ':' '-')" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-${{ env.ART }}
+          path: bench/results/
