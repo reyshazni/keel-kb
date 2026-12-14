@@ -36,6 +36,23 @@ Tested on 2026-12-14 on macOS with `python3 -m tests.agents_e2e`. Each agent ran
 | Antigravity | 2.0.6 app | Not run: the `agy` CLI was not installed |
 | All 4 | keel unit tests | Pass: each agent's hook event, from its docs, sent to `keel hook pre-tool` |
 
+## Shared KB: support every agent
+
+A KB in `git` mode is shared. Teammates open the same folder in different agents. The `agents` list in `keel.yaml` is one list for the whole KB, not a setting per person.
+
+- Keep all 4 agents in a shared KB. This is the default.
+- If you remove an agent, every teammate who uses it loses its instructions and its write guard.
+- Commit every file keel writes, also the files of agents you do not use yourself.
+- Each person does the one-time trust step in their own agent. See [Trust the hook once](#trust-the-hook-once).
+- Personal settings stay out of git: `.claude/settings.local.json` is in `.gitignore`, and the Gemini CLI, Codex, and Antigravity settings live in your home folder.
+
+| You use | Your teammate uses | What happens |
+|---|---|---|
+| Claude Code | Codex | Both read the same `AGENTS.md`, `AGENTS.local.md`, and skills. Each agent has its own guard file |
+| Any agent | An agent not in the list | It reads `AGENTS.md` if told to. It has no guard, so `keel lint` in CI catches changes to `raw/` |
+
+A personal KB in `local` mode can keep only the agents you use.
+
 ## Pick the agents
 
 Run `keel init my-kb` in a terminal, and it asks which agents you use, with all 4 ticked. Type numbers or names, for example `1,3`, or press Enter to keep all 4. In a script or CI, it asks nothing and writes files for all 4. To skip the question, pass the flag:

@@ -18,7 +18,7 @@ keel init my-kb --mode local     # or --mode git
 cd my-kb
 ```
 
-Pick any folder name. keel does not depend on it. In a terminal, `keel init` asks for the mode and the agents you use: Claude Code, Gemini CLI, Codex, Antigravity. To skip the questions, pass `--mode` and `--agents claude,codex` (see [Choose your agents](agents.md)). `keel init` writes these files:
+Pick any folder name. keel does not depend on it. In a terminal, `keel init` asks for the mode and the agents you use: Claude Code, Gemini CLI, Codex, Antigravity. For a shared KB, keep all 4 agents, because teammates use different agents (see [Shared KB](agents.md#shared-kb-support-every-agent)). To skip the questions, pass `--mode` and `--agents claude,codex` (see [Choose your agents](agents.md)). `keel init` writes these files:
 
 | File | What it is | Who changes it |
 |---|---|---|
