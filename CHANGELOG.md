@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.0.3 (2026-12-14)
 
 - Breaking: the `default` PII pack now holds only card numbers, IBAN, and secrets. Email and phone moved to a new `contact` pack, and private IPs and home folder paths to a new `infra` pack. They are not personal data, or not always. To keep the old checks: `pii_packs: [default, contact, infra]`.
-- When keel finds a secret, every message says where to store it: `keel hints secrets` shows the keychain commands for macOS (`security`) and Linux (`secret-tool`). `AGENTS.md` tells the agent the same.
+- When keel finds a secret, every message says where to store it. `keel hints secrets` shows the keychain commands for macOS (`security`) and Linux (`secret-tool`), with one naming rule: service `keel.<kb>.<system>`, account = the login at that system. The keychain tells items apart by service and account only, so the `keel.<kb>` prefix keeps them apart from other apps. `AGENTS.md` tells the agent the same.
 - Windows is not supported yet. The docs no longer suggest WSL.
 
 ## 0.0.2 (2026-12-14)
