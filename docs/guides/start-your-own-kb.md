@@ -18,15 +18,15 @@ keel init my-kb --mode local     # or --mode git
 cd my-kb
 ```
 
-Pick any folder name. keel does not depend on it. `keel init` writes these files:
+Pick any folder name. keel does not depend on it. By default, keel writes files for Claude Code, Gemini CLI, and Codex. To pick some of them, add `--agents claude,codex` (see [Choose your agents](agents.md)). `keel init` writes these files:
 
 | File | What it is | Who changes it |
 |---|---|---|
-| `keel.yaml` | Name, mode, languages, domains, PII packs | You |
+| `keel.yaml` | Name, mode, agents, languages, domains, PII packs | You |
 | `kb/glossary.md` | Your terms and their aliases | You and your agent |
 | `evals/golden.jsonl` | Questions that check search | You |
 | `AGENTS.local.md` | Rules for this KB only | You |
-| `AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, `.claude/settings.json` | How agents use the KB, and the hook that blocks writes to `raw/` and generated files | keel, on `keel upgrade` |
+| `AGENTS.md`, `.agents/skills/`, and the files of each agent in `agents` (see [Choose your agents](agents.md)) | How agents use the KB, and the hook that blocks writes to `raw/` and generated files | keel, on `keel upgrade` |
 | `.github/workflows/keel.yml` (git mode) | Checks on every pull request | keel, on `keel upgrade` |
 
 For `git` mode, make the folder a new private repository: `git init`, then add a remote and push. For a team, changes go through review: `keel propose --branch kb/<topic>` commits only KB files on a new branch, then you open a pull request. The KB is its own repository. It is not a fork of keel-kb, so your notes never go to the keel-kb repository.

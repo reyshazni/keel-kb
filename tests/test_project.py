@@ -43,6 +43,18 @@ class InitTest(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("sales-process-a-refund", out)
 
+    def test_init_writes_only_the_chosen_agents(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(keel("init", f"{tmp}/kb", "--agents", "codex")[0], 0)
+            home = Path(tmp) / "kb"
+            self.assertIn("agents: [codex]", (home / "keel.yaml").read_text())
+            self.assertTrue((home / ".codex" / "hooks.json").exists())
+            self.assertTrue((home / ".agents" / "skills" / "kb-add" / "SKILL.md").exists())
+            self.assertFalse((home / ".claude").exists())
+            self.assertFalse((home / ".gemini").exists())
+            self.assertEqual(keel("-C", str(home), "upgrade", "--check")[0], 0)
+            self.assertEqual(keel("init", f"{tmp}/x", "--agents", "cursor")[0], 1)
+
     def test_init_refuses_an_existing_kb(self) -> None:
         self.assertEqual(keel("init", str(DEMO))[0], 1)
 

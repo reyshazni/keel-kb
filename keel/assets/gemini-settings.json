@@ -1,0 +1,19 @@
+{
+  "context": {
+    "fileName": ["AGENTS.md", "AGENTS.local.md"]
+  },
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "write_file|replace|run_shell_command",
+        "hooks": [
+          {
+            "name": "keel-guard",
+            "type": "command",
+            "command": "keel hook pre-tool"
+          }
+        ]
+      }
+    ]
+  }
+}

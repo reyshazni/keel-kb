@@ -26,9 +26,9 @@ Install with `uv tool install keel-kb`. Every command except `init` and `hints` 
 
 | Command | Arguments and flags | Default | What it does |
 |---|---|---|---|
-| `init` | `folder`, `--mode git\|local`, `--name N`, `--demo` | `.`, `--mode git` | Makes a KB folder. `--demo` copies the Acme Bikes demo. Refuses a folder that has `keel.yaml` |
+| `init` | `folder`, `--mode git\|local`, `--name N`, `--agents A,B`, `--demo` | `.`, `--mode git`, `--agents claude,gemini,codex` | Makes a KB folder. `--agents` picks the agents keel writes files for. `--demo` copies the Acme Bikes demo. Refuses a folder that has `keel.yaml` |
 | `upgrade` | `--check` | | Rewrites the files keel manages and prints the diff. `--check` changes nothing and exits 1 if any differ. See [Upgrade](../guides/upgrade.md) |
-| `hook` | `pre-tool` | | A Claude Code PreToolUse hook. It reads the tool call on stdin and exits 2 with a reason when the call writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, or outside the KB. `keel init` registers it in `.claude/settings.json` |
+| `hook` | `pre-tool` | | The write guard for Claude Code, Gemini CLI, and Codex. It reads the tool call on stdin and exits 2 with a reason when the call writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, or outside the KB. `keel init` registers it in `.claude/settings.json`, `.gemini/settings.json`, and `.codex/hooks.json` |
 | `hints` | `kind` | list | Connector probe hints: `postgres`, `bigquery`, `grafana`, `kubernetes` |
 | `search` | `query...`, `-n N`, `--domain D`, `--all`, `--json` | `-n 5` | Ranked docs with title, summary, and 2 snippets. Each snippet names its section, ready for `get --section`. `--all` includes archived docs |
 | `get` | `ref`, `--section HEADING`, `--lines A:B`, `--toc` | whole doc | Prints a doc by id or path, or one section, or a line range. The header shows the token estimate (characters / 4). `--toc` lists headings with line numbers and word counts |

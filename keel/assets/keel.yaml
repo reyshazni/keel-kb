@@ -4,6 +4,8 @@ name: {{name}}
 format: 1
 # git: changes are diffs you approve and commit (teams). local: the agent saves directly, no git (personal).
 mode: {{mode}}
+# Agents keel writes files for: claude, gemini, codex. keel upgrade writes only these.
+agents: [{{agents}}]
 languages: [en]
 # Leave empty to allow any domain, or list them to make lint check every doc.
 domains: []

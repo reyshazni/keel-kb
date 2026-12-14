@@ -36,7 +36,7 @@ This follows Steph Ango's "file over app": "if you want to create digital artifa
 
 ### 2. The agent thinks, the KB does not
 
-keel-kb holds no LLM, no embeddings, and no API key. Your agent (Claude Code, Codex, Cursor, or another) runs plain commands: search, read a section, follow a link, run a query. It decides the next step from the output.
+keel-kb holds no LLM, no embeddings, and no API key. Your agent (Claude Code, Gemini CLI, or Codex) runs plain commands: search, read a section, follow a link, run a query. It decides the next step from the output.
 
 The team behind Claude Code made the same call for code: "Early versions of Claude Code used RAG + a local vector db, but we found pretty quickly that agentic search generally works better" ([Boris Cherny](https://x.com/bcherny/status/2017824286489383315)). keel-kb applies that idea to knowledge.
 

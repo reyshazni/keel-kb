@@ -8,12 +8,18 @@ from pathlib import Path
 
 from keel import __version__
 from keel.errors import KeelError
-from keel.kb import CONFIG, MODES, PACKAGE, Kb, today
+from keel.kb import AGENTS, CONFIG, MODES, PACKAGE, Kb, check_agents, today
 
 ASSETS = PACKAGE / "assets"
 HINTS = PACKAGE / "hints"
 WORKFLOW = ".github/workflows/keel.yml"
 DEMO_SKIP = frozenset({"data", ".index", "__pycache__"})
+# Each agent's own files, by path in the KB and asset name. Skills go to .agents/skills for all.
+AGENT_FILES = {
+    "claude": {"CLAUDE.md": "CLAUDE.md", ".claude/settings.json": "settings.json"},
+    "gemini": {".gemini/settings.json": "gemini-settings.json"},
+    "codex": {".codex/hooks.json": "codex-hooks.json"},
+}
 
 
 @dataclass(frozen=True)
@@ -40,24 +46,30 @@ def version_range(version: str = __version__) -> str:
     return f">={major},<{major + 1}"
 
 
-def managed_files(mode: str) -> dict[str, str]:
+def managed_files(mode: str, agents: tuple[str, ...] = AGENTS) -> dict[str, str]:
     """Return the files keel owns in a KB, by path relative to keel.yaml."""
-    files = {
-        "AGENTS.md": (ASSETS / "AGENTS.md").read_text(encoding="utf-8"),
-        "CLAUDE.md": (ASSETS / "CLAUDE.md").read_text(encoding="utf-8"),
+    files = {"AGENTS.md": (ASSETS / "AGENTS.md").read_text(encoding="utf-8")}
+    skills = {
+        skill.parent.name: skill.read_text(encoding="utf-8")
+        for skill in sorted((ASSETS / "skills").glob("*/SKILL.md"))
     }
-    files[".claude/settings.json"] = (ASSETS / "settings.json").read_text(encoding="utf-8")
-    for skill in sorted((ASSETS / "skills").glob("*/SKILL.md")):
-        files[f".claude/skills/{skill.parent.name}/SKILL.md"] = skill.read_text(encoding="utf-8")
+    for name, text in skills.items():
+        files[f".agents/skills/{name}/SKILL.md"] = text
+    for agent in agents:
+        for rel, asset in AGENT_FILES[agent].items():
+            files[rel] = (ASSETS / asset).read_text(encoding="utf-8")
+    if "claude" in agents:
+        for name, text in skills.items():
+            files[f".claude/skills/{name}/SKILL.md"] = text
     if mode == "git":
         workflow = (ASSETS / "workflow.yml").read_text(encoding="utf-8")
         files[WORKFLOW] = workflow.replace("{{version_range}}", version_range())
     return files
 
 
-def pending_changes(home: Path, mode: str) -> list[Change]:
+def pending_changes(home: Path, mode: str, agents: tuple[str, ...] = AGENTS) -> list[Change]:
     changes = []
-    for rel, new in managed_files(mode).items():
+    for rel, new in managed_files(mode, agents).items():
         path = home / rel
         old = path.read_text(encoding="utf-8") if path.exists() else ""
         if old != new:
@@ -73,7 +85,7 @@ def _write(home: Path, rel: str, text: str) -> None:
 
 def upgrade(kb: Kb, *, check: bool) -> list[Change]:
     """Return the managed files that differ from this keel version, and write them unless check."""
-    changes = pending_changes(kb.home, kb.config.mode)
+    changes = pending_changes(kb.home, kb.config.mode, kb.config.agents)
     if not check:
         for change in changes:
             _write(kb.home, change.path, change.new)
@@ -92,8 +104,16 @@ def _fill(text: str, values: dict[str, str]) -> str:
     return text
 
 
-def init(target: Path, mode: str, name: str | None, *, demo: bool) -> list[str]:
+def init(
+    target: Path,
+    mode: str,
+    name: str | None,
+    *,
+    demo: bool,
+    agents: tuple[str, ...] = AGENTS,
+) -> list[str]:
     """Make a new KB folder and return the paths written, relative to it."""
+    check_agents(agents, "--agents")
     if mode not in MODES:
         msg = f"--mode must be git or local, got '{mode}'"
         raise KeelError(msg)
@@ -105,7 +125,9 @@ def init(target: Path, mode: str, name: str | None, *, demo: bool) -> list[str]:
         raise KeelError(msg)
     target.mkdir(parents=True, exist_ok=True)
     written = (
-        _copy_demo(target) if demo else _write_starter(target, mode, name or target.resolve().name)
+        _copy_demo(target)
+        if demo
+        else _write_starter(target, mode, name or target.resolve().name, agents)
     )
     once = {
         "AGENTS.local.md": "AGENTS.local.md",
@@ -116,16 +138,17 @@ def init(target: Path, mode: str, name: str | None, *, demo: bool) -> list[str]:
             _write(target, rel, (ASSETS / asset).read_text(encoding="utf-8"))
             written.append(rel)
     effective_mode = "git" if demo else mode
-    for rel, text in managed_files(effective_mode).items():
+    for rel, text in managed_files(effective_mode, agents).items():
         _write(target, rel, text)
         written.append(rel)
     return sorted(set(written))
 
 
-def _write_starter(target: Path, mode: str, name: str) -> list[str]:
+def _write_starter(target: Path, mode: str, name: str, agents: tuple[str, ...]) -> list[str]:
     values = {
         "name": name,
         "mode": mode,
+        "agents": ", ".join(agents),
         "owner": getpass.getuser(),
         "today": today().isoformat(),
     }

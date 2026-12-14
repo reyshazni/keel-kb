@@ -16,7 +16,7 @@ from keel.evals import run_eval
 from keel.importer import Importer
 from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
-from keel.kb import EXTERNAL_SOURCE, Doc, Kb
+from keel.kb import AGENTS, EXTERNAL_SOURCE, Doc, Kb
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_date, find_metrics, metric_query
 from keel.propose import propose
@@ -149,7 +149,7 @@ def _source(kb: Kb, args: argparse.Namespace) -> int:
         if not hits:
             print(
                 f"No connector card for '{args.tool}'. Before you use this connector, run the "
-                "kb-connect skill (.claude/skills/kb-connect/SKILL.md) to probe it and write "
+                "kb-connect skill (.agents/skills/kb-connect/SKILL.md) to probe it and write "
                 "its card."
             )
             return 1
@@ -369,7 +369,8 @@ def _eval(kb: Kb, args: argparse.Namespace) -> int:
 
 def _init(args: argparse.Namespace) -> int:
     target = Path(args.folder)
-    written = project.init(target, args.mode, args.name, demo=args.demo)
+    agents = tuple(a.strip() for a in args.agents.split(",") if a.strip())
+    written = project.init(target, args.mode, args.name, demo=args.demo, agents=agents)
     print(f"made {target}: " + ", ".join(written))
     print(f"Next: cd {target}, open your agent there, and ask a question. Check with: keel lint")
     return 0
@@ -392,7 +393,7 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _hook(args: argparse.Namespace) -> int:
-    """Claude Code PreToolUse hook: exit 2 blocks the call, and stderr tells the agent why."""
+    """Pre-tool hook for Claude Code, Gemini CLI, and Codex: exit 2 blocks, stderr says why."""
     try:
         event = json.load(sys.stdin)
     except ValueError:
@@ -432,9 +433,14 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--mode", choices=["git", "local"], default="git")
     sub.add_argument("--name", help="KB name, default the folder name")
     sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
+    sub.add_argument(
+        "--agents", default=",".join(AGENTS), help="comma list of claude, gemini, codex"
+    )
     sub.set_defaults(standalone=_init)
 
-    sub = commands.add_parser("hook", help="agent hook entry points, for .claude/settings.json")
+    sub = commands.add_parser(
+        "hook", help="write guard hook for Claude Code, Gemini CLI, and Codex"
+    )
     sub.add_argument("event", choices=["pre-tool"])
     sub.set_defaults(standalone=_hook)
 

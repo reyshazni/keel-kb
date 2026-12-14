@@ -18,6 +18,8 @@ PACKAGE = Path(__file__).resolve().parent
 CONFIG = "keel.yaml"
 FORMAT = 1
 MODES = ("git", "local")
+# Agents keel writes instructions, skills, and a write guard for.
+AGENTS = ("claude", "gemini", "codex")
 # Lowest to highest. "restricted" never lives in a KB.
 CLASSIFICATIONS = ("public", "internal", "confidential")
 SKIP_NAMES = frozenset({"index.md", "README.md"})
@@ -36,6 +38,13 @@ _DEFAULT_REVIEW_MONTHS = 6
 def is_skipped(name: str) -> bool:
     """Tell generated INDEX files and READMEs apart from docs."""
     return name in SKIP_NAMES or GENERATED_INDEX.match(name) is not None
+
+
+def check_agents(agents: tuple[str, ...], where: str) -> None:
+    unknown = sorted(set(agents) - set(AGENTS))
+    if unknown:
+        msg = f"{where}: unknown agent {', '.join(unknown)}. Use any of {', '.join(AGENTS)}"
+        raise KeelError(msg)
 
 
 def today() -> dt.date:
@@ -62,6 +71,7 @@ class Config:
     pii_warnings: str
     pii_mask: str
     pii_mask_keep: int
+    agents: tuple[str, ...] = AGENTS
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -82,6 +92,7 @@ class Config:
             pii_warnings=_text(raw, "pii_warnings", "warn"),
             pii_mask=_text(raw, "pii_mask", "label"),
             pii_mask_keep=int(_text(raw, "pii_mask_keep", "3")),
+            agents=tuple(as_list(raw["agents"])) if "agents" in raw else AGENTS,
         )
         if config.mode not in MODES:
             msg = f"keel.yaml mode must be git or local, got '{config.mode}'"
@@ -93,6 +104,7 @@ class Config:
         if config.pii_mask not in MASK_STYLES:
             msg = f"keel.yaml pii_mask must be one of {', '.join(MASK_STYLES)}"
             raise KeelError(msg)
+        check_agents(config.agents, "keel.yaml agents")
         if config.max_classification not in CLASSIFICATIONS:
             msg = f"keel.yaml max_classification must be one of {', '.join(CLASSIFICATIONS)}"
             raise KeelError(msg)

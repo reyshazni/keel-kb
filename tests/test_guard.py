@@ -37,6 +37,9 @@ class GuardTest(unittest.TestCase):
             "AGENTS.md",
             ".claude/settings.json",
             ".claude/skills/kb-add/SKILL.md",
+            ".agents/skills/kb-add/SKILL.md",
+            ".gemini/settings.json",
+            ".codex/hooks.json",
             "/etc/hosts",
         ):
             self.assertTrue(self.blocked("Write", file_path=path), path)
@@ -61,6 +64,35 @@ class GuardTest(unittest.TestCase):
             "git diff 2>&1 | head",
         ):
             self.assertFalse(self.blocked("Bash", command=command), command)
+
+    def test_gemini_tools(self) -> None:
+        self.assertTrue(self.blocked("write_file", file_path="raw/x.md"))
+        self.assertTrue(self.blocked("replace", file_path=str(self.home / "kb" / "index.md")))
+        self.assertFalse(self.blocked("replace", file_path="kb/docs/sales/refund.md"))
+        self.assertTrue(self.blocked("run_shell_command", command="echo x > a.md", dir_path="raw"))
+        self.assertFalse(self.blocked("run_shell_command", command="cat a.md", dir_path="raw"))
+
+    def test_codex_patches(self) -> None:
+        def patch(path: str) -> str:
+            return f"*** Begin Patch\n*** Update File: {path}\n@@\n-a\n+b\n*** End Patch\n"
+
+        self.assertTrue(self.blocked("apply_patch", command=patch("raw/a.md")))
+        self.assertTrue(self.blocked("apply_patch", command="--- a/AGENTS.md\n+++ b/AGENTS.md\n"))
+        moved = "*** Update File: kb/docs/a.md\n*** Move to: raw/a.md\n"
+        self.assertTrue(self.blocked("apply_patch", command=moved))
+        self.assertFalse(self.blocked("apply_patch", command=patch("kb/docs/sales/refund.md")))
+
+    def test_every_hook_matches_its_write_tools(self) -> None:
+        tools = {
+            ".claude/settings.json": ("PreToolUse", ["Edit", "Write", "MultiEdit", "Bash"]),
+            ".gemini/settings.json": ("BeforeTool", ["write_file", "replace", "run_shell_command"]),
+            ".codex/hooks.json": ("PreToolUse", ["Bash", "apply_patch"]),
+        }
+        for rel, (event, names) in tools.items():
+            (entry,) = json.loads((self.home / rel).read_text())["hooks"][event]
+            self.assertEqual(entry["hooks"][0]["command"], "keel hook pre-tool", rel)
+            for name in names:
+                self.assertRegex(name, f"^(?:{entry['matcher']})$", rel)
 
     def test_hook_exit_codes(self) -> None:
         def hook(event: Mapping[str, object]) -> int:
