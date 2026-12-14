@@ -40,5 +40,6 @@ def propose(kb: Kb, branch: str, message: str) -> str:
     if not _git(kb.root, "diff", "--cached", "--name-only").strip():
         msg = f"nothing to propose under {', '.join(paths)}"
         raise KeelError(msg)
-    _git(kb.root, "commit", "-q", "-m", message)
+    # Only KB paths: other files the user staged stay staged and out of this commit.
+    _git(kb.root, "commit", "-q", "-m", message, "--", *paths)
     return _git(kb.root, "show", "--stat", "--format=%h %s", "HEAD")

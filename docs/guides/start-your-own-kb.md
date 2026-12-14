@@ -18,7 +18,7 @@ keel init my-kb --mode local     # or --mode git
 cd my-kb
 ```
 
-Pick any folder name. keel does not depend on it. In a terminal, `keel init` asks for the mode and the agents you use: Claude Code, Codex, Antigravity. For a shared KB, keep all 3 agents, because teammates use different agents (see [Shared KB](agents.md#shared-kb-support-every-agent)). To skip the questions, pass `--mode` and `--agents claude,codex` (see [Choose your agents](agents.md)). `keel init` writes these files:
+Pick any folder name. keel does not depend on it. If the folder already has an `AGENTS.md`, `CLAUDE.md`, or `.claude/settings.json`, `keel init` stops and lists them. Move your rules into `AGENTS.local.md` and your Claude Code settings into `.claude/settings.local.json`, delete the old files, then run it again. In a terminal, `keel init` asks for the mode and the agents you use: Claude Code, Codex, Antigravity. For a shared KB, keep all 3 agents, because teammates use different agents (see [Shared KB](agents.md#shared-kb-support-every-agent)). To skip the questions, pass `--mode` and `--agents claude,codex` (see [Choose your agents](agents.md)). `keel init` writes these files:
 
 | File | What it is | Who changes it |
 |---|---|---|
