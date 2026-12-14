@@ -3,52 +3,63 @@
 In short:
 
 - One KB per team, in its own git repository, next to the team's code repositories.
-- To change knowledge, start the agent in the KB. To change code, start it in the code repository, and read the KB with `keel -C`.
+- Start the agent in one place for everything: the KB. Add the code repositories to the same session with `--add-dir`.
 - Inside the KB, 3 to 10 domains, chosen by who owns the knowledge.
 
 ## Recommended setup for a team
 
-One team, one workspace folder, one KB.
-
 ```text
-payments-team/               workspace: a plain folder, not a git repository
-  team-kb/                   the team's KB: one git repository, made with keel init --mode git
+payments-team/                 plain folder that groups the team's repositories, not a git repository
+  team-kb/                     the KB: one git repository, made with keel init --mode git
   repos/
-    payments-service/        code repository
-    platform-infra/          code repository
+    payments-service/          code repository, its own git history and remote
+    platform-infra/            code repository, its own git history and remote
   archive/
-    old-wiki/                earlier wiki, read-only after keel import
+    old-wiki/                  an earlier wiki, read-only after keel import
 ```
 
-Best practices:
+Start every session in `team-kb/`, and add the code repositories you need:
 
-- One KB per team. Never one KB per repository or per service. Questions cross services, and one search, one glossary, and one graph cover them all.
-- The KB is its own git repository at the top of the workspace. It never goes inside `repos/` or inside a code repository.
-- The workspace folder is not a git repository. It only groups the team's repositories.
-- Knowledge that changes with each code change stays in the code repository: README, setup, API docs.
-- A second KB only for a different audience: a client, or confidential notes.
+```sh
+cd payments-team/team-kb
+claude --add-dir ../repos/payments-service --add-dir ../repos/platform-infra
+```
 
-### Where to run
-
-Start the agent inside a repository, never in `payments-team/` itself. The workspace folder has no instructions and no write guard.
-
-| You want to | Start the agent in | The agent runs |
+| Agent | Command | Source |
 |---|---|---|
-| Ask the KB, add or fix knowledge | `payments-team/team-kb/` | `keel search`, `keel get`, and the `kb-*` skills |
-| Change code, and look up knowledge on the way | `payments-team/repos/<repo>/` | `keel -C ../../team-kb search "..."` and `keel -C ../../team-kb get <id>` |
+| Claude Code | `claude --add-dir ../repos/<repo>` | [Claude Code, large codebases](https://code.claude.com/docs/en/large-codebases) |
+| Codex | `codex --add-dir ../repos/<repo>` | `codex --help`: "Additional directories that should be writable alongside the primary workspace" |
+| Antigravity | `agy --add-dir ../repos/<repo>`, or add the folders to the project in the app | `agy --help`, [Antigravity projects](https://antigravity.google/docs/projects) |
 
-- Write knowledge only from `team-kb/`. Only there does the agent load the skills, the write guard, and the review flow.
-- From a code repository, only read. Use `get`, because the paths that `search` prints are relative to `team-kb/`.
-- An agent knows only what the instruction files in its start folder and the folders above it tell it. So write the map on both sides:
+What you get in that one session:
 
-    | File | Line to add |
-    |---|---|
-    | `repos/<repo>/AGENTS.md`, in each code repository | For team knowledge, run `keel -C ../../team-kb search` first, then `keel -C ../../team-kb get <id>`. To change knowledge, ask the user to open team-kb. |
-    | `team-kb/AGENTS.local.md` | The team's code is in `../repos/`: payments-service, platform-infra. Read it to check a runbook. Never change it from here. |
+- The KB's instructions, skills, and write guard load, because the session starts in the KB.
+- The agent reads and changes code in the added repositories. The guard does not block code: it protects only the KB's `raw/`, caches, generated files, and keel's own files.
+- Each repository keeps its own git. `git push` in `team-kb/` pushes knowledge only. The agent runs git for code with `git -C ../repos/<repo>`.
+- The KB's `AGENTS.md` tells the agent to read each added repository's `AGENTS.md` or `CLAUDE.md` before it changes code there. Claude Code does not load those files from an added directory by default, so this step matters.
 
-- In `payments-team/` itself, the agent has no instructions and no write guard, so it knows neither the KB nor the repositories.
+To skip typing `--add-dir` in Claude Code, list the repositories once in `team-kb/.claude/settings.local.json`. That file is yours, and git ignores it:
 
-- CI checks the KB on each pull request to `team-kb`: `keel index`, `keel lint`, `keel eval`, from `.github/workflows/keel.yml`.
+```json
+{ "permissions": { "additionalDirectories": ["../repos/payments-service", "../repos/platform-infra"] } }
+```
+
+This setting gives file access only. It does not load the repositories' skills or `CLAUDE.md`, as `--add-dir` does.
+
+### Why not the other layouts
+
+| Layout | Problem | Source |
+|---|---|---|
+| Start the agent in `payments-team/` | The KB's instructions, skills, and guard live in `team-kb/`, so none of them load. Claude Code does not inherit project settings across folders | [Claude Code, large codebases](https://code.claude.com/docs/en/large-codebases) |
+| Clone the code repositories inside the KB and ignore them in `.gitignore` | Claude Code's search respects `.gitignore`, so it cannot find the code | [Claude Code, large codebases](https://code.claude.com/docs/en/large-codebases) |
+| Add the code repositories to the KB as git submodules | Detached HEAD, and every teammate must run `git submodule update`. A pushed KB that points to an unpushed submodule commit breaks for others | [Pro Git, Submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules) |
+| Put the KB inside a code repository | The KB's guard and skills load only when the agent starts in the KB folder, and the KB shares the code's readers | [Claude Code memory](https://code.claude.com/docs/en/memory) |
+| One KB per repository or service | Questions cross services. One search, one glossary, and one graph cannot span several KBs | keel's search and graph work inside one KB |
+
+Other rules:
+
+- Knowledge that changes with each code change stays in the code repository: README, setup, API docs.
+- Make a second KB only for a different audience: a client, or confidential notes.
 
 ### Move an earlier wiki in
 
@@ -202,6 +213,10 @@ Agents read file names and folders before they read content, so names are part o
 | Advice | Source |
 |---|---|
 | Agents load `CLAUDE.md` from the start folder and its parents, and nested files only on demand | [Claude Code memory](https://code.claude.com/docs/en/memory) |
+| Start folder, `--add-dir`, `additionalDirectories`, and search that respects `.gitignore` | [Claude Code, large codebases](https://code.claude.com/docs/en/large-codebases) |
+| `--add-dir` for Codex and Antigravity | `codex --help` (0.177.4) and `agy --help` (1.5.30) |
+| An Antigravity project holds several folders | [Antigravity projects](https://antigravity.google/docs/projects) |
+| Submodule pitfalls | [Pro Git, Submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules) |
 | Codex reads `AGENTS.md` from the repository root down to the start folder, up to 32 KiB | [Codex AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md) |
 | Antigravity scans the workspace folder and its parents | [Antigravity customization discovery](https://antigravity.google/docs/customization-discovery/) |
 | The nearest `AGENTS.md` wins in a monorepo | [agents.md](https://agents.md/) |
