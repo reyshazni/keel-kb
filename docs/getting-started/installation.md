@@ -1,6 +1,6 @@
 # Installation
 
-This page takes about 15 minutes. You need a Mac or a Linux computer. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install) and run every command inside it.
+This page takes about 15 minutes. You need a Mac or a Linux computer. Windows is not supported yet.
 
 You type each command below into a terminal, then press Enter.
 
