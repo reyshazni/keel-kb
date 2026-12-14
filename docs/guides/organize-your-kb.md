@@ -39,11 +39,14 @@ Start the agent inside a repository, never in `payments-team/` itself. The works
 
 - Write knowledge only from `team-kb/`. Only there does the agent load the skills, the write guard, and the review flow.
 - From a code repository, only read. Use `get`, because the paths that `search` prints are relative to `team-kb/`.
-- Add this line to the `AGENTS.md` of each code repository:
+- An agent knows only what the instruction files in its start folder and the folders above it tell it. So write the map on both sides:
 
-    ```text
-    For team knowledge, run `keel -C ../../team-kb search` first, then `keel -C ../../team-kb get <id>`. To change knowledge, ask the user to open team-kb.
-    ```
+    | File | Line to add |
+    |---|---|
+    | `repos/<repo>/AGENTS.md`, in each code repository | For team knowledge, run `keel -C ../../team-kb search` first, then `keel -C ../../team-kb get <id>`. To change knowledge, ask the user to open team-kb. |
+    | `team-kb/AGENTS.local.md` | The team's code is in `../repos/`: payments-service, platform-infra. Read it to check a runbook. Never change it from here. |
+
+- In `payments-team/` itself, the agent has no instructions and no write guard, so it knows neither the KB nor the repositories.
 
 - CI checks the KB on each pull request to `team-kb`: `keel index`, `keel lint`, `keel eval`, from `.github/workflows/keel.yml`.
 
