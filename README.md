@@ -48,10 +48,10 @@ No match in the KB. ... answer 'Not in the KB'.
 
 - **Answers you can check.** Every claim cites a note id, numbers come from a saved SQL definition, and an empty search says "Not in the KB" instead of letting the model guess. [How it works](https://reyshazni.github.io/keel-kb/concepts/how-it-works/)
 - **Your files, your git.** Markdown and the original files, nothing else. No server, no vector database, no API key in the repo. [Why keel-kb](https://reyshazni.github.io/keel-kb/concepts/why-keel-kb/)
-- **Small and auditable.** The core is a Python package of about 2,400 typed lines, with DuckDB as its one dependency. CI checks every change with ruff, mypy strict, and tests. [Decisions](https://reyshazni.github.io/keel-kb/adr/)
+- **Small and auditable.** The core is a Python package of about 4,000 typed lines, with DuckDB as its one dependency. CI checks every change with ruff, mypy strict, and tests. [Decisions](https://reyshazni.github.io/keel-kb/adr/)
 - **Safe by default.** SQL is read-only with no file or network access, paths stay inside the KB, and a PII check blocks card numbers, IBANs, and credentials. [Sandbox ADR](https://reyshazni.github.io/keel-kb/adr/0004-sql-and-path-sandbox/)
 - **Reviewed changes.** In git mode, the agent proposes a diff and you approve it. A local mode exists for personal notes. [Modes](https://reyshazni.github.io/keel-kb/concepts/how-it-works/#two-modes)
-- **Measured in public.** On 8 public datasets, keel-kb ties BM25 on 5, beats it on Chinese, and loses on 2 science sets. Embeddings win on English paraphrases. All numbers have 95% intervals. [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/)
+- **Measured in public.** On 8 public datasets, keel-kb ties or beats BM25 on 7 and loses on 1 science set. Embeddings win on English paraphrases. All numbers have 95% intervals. [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/)
 
 ## Not for you if
 
@@ -75,7 +75,7 @@ claude          # or codex, or agy. Then ask: How much is a tune-up?
 
 ## Status
 
-Version 0.0.1 is the first release on PyPI. Before 1.0, a minor version can change the note format, and the [changelog](CHANGELOG.md) lists the upgrade steps first. The CLI and the note format are stable enough to try. The [benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) measures retrieval only.
+keel-kb is on PyPI and new releases come often. Before 1.0, a minor version can change the note format, and the [changelog](CHANGELOG.md) lists the upgrade steps first. The CLI and the note format are stable enough to try. The [benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) measures retrieval only.
 
 ---
 

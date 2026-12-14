@@ -11,7 +11,9 @@ keel supports 3 agents: Claude Code, Codex, and Antigravity. For each one, `keel
 | Write guard | `PreToolUse` hook in `.claude/settings.json` | `PreToolUse` hook in `.codex/hooks.json` | `PreToolUse` hook in `.agents/hooks.json` |
 | Tools the guard checks | `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Bash` | `apply_patch`, `Bash` | `write_file`, `edit_file`, `run_command` |
 
-Every agent gets `AGENTS.md` and `.agents/skills/`. The guard runs `keel hook pre-tool`. It blocks writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, and paths outside the KB. It tells the agent why, so the agent uses `keel ingest` or `keel index` instead.
+Every agent gets `AGENTS.md` and `.agents/skills/`. The guard runs `keel hook pre-tool`. It blocks writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, and agent settings. It tells the agent why, so the agent uses `keel ingest` or `keel index` instead.
+
+The guard is a guardrail, not a sandbox. It reads file tool paths and common shell writes, such as `>`, `cp`, and `mv`. A less common command, such as `awk` that writes a file or `git checkout -- raw/...`, can get past it. `keel lint` catches a changed original in `raw/` by its SHA-256 hash, and CI runs lint in `git` mode.
 
 Start your agent in the team folder that `keel workspace` set up, or in the KB folder for a personal KB. Each agent reads these files from the folder you start it in. See [Organize your KB](organize-your-kb.md).
 
