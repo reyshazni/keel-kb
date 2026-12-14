@@ -16,7 +16,7 @@ uv tool upgrade keel-kb      # the newest keel, inside the range you installed
 keel --version
 ```
 
-To stay on bug fixes only, install with a range: `uv tool install "keel-kb>=0.2,<0.3"`. `uv tool upgrade` then stays inside it.
+To stay on bug fixes only, install with a range: `uv tool install "keel-kb>=0.1,<0.2"`. `uv tool upgrade` then stays inside it.
 
 ## Refresh the files keel manages
 
@@ -30,10 +30,10 @@ keel lint
 | keel upgrade changes | keel upgrade never changes |
 |---|---|
 | `AGENTS.md`, `CLAUDE.md` | `kb/`, `raw/`, `evals/` |
-| `.claude/skills/kb-*/SKILL.md` | `keel.yaml` |
-| `.github/workflows/keel.yml` (git mode) | `AGENTS.local.md`, `.claude/settings.json` |
+| `.claude/skills/kb-*/SKILL.md`, `.claude/settings.json` | `keel.yaml` |
+| `.github/workflows/keel.yml` (git mode) | `AGENTS.local.md`, `.claude/settings.local.json` |
 
-Put your own agent rules in `AGENTS.local.md`. If you edit `AGENTS.md`, the next `keel upgrade` replaces your edit. In `git` mode, commit the upgrade like any other change. CI runs `keel upgrade --check` and fails when the files are out of date.
+Put your own agent rules in `AGENTS.local.md`, and your own Claude Code settings in `.claude/settings.local.json`. Claude Code merges it with `settings.json`. If you edit `AGENTS.md`, the next `keel upgrade` replaces your edit. In `git` mode, commit the upgrade like any other change. CI runs `keel upgrade --check` and fails when the files are out of date.
 
 ## Versions
 
@@ -41,15 +41,42 @@ keel uses [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
 | Version change | What it means for you |
 |---|---|
-| Patch, 0.2.0 to 0.2.1 | Bug fixes. Upgrade any time |
-| Minor, 0.2 to 0.3 | New features. Before 1.0, it can also change the note format. The [changelog](https://github.com/reyshazni/keel-kb/blob/main/CHANGELOG.md) lists the upgrade steps first |
+| Patch, 0.1.0 to 0.1.1 | Bug fixes. Upgrade any time |
+| Minor, 0.1 to 0.2 | New features. Before 1.0, it can also change the note format. The [changelog](https://github.com/reyshazni/keel-kb/blob/main/CHANGELOG.md) lists the upgrade steps first |
 | Major, 1.x to 2.0 | Breaking changes, after 1.0 |
 
 Each KB also has `format: 1` in `keel.yaml`. It changes only when the note format changes. If your KB has a newer format than your keel, keel stops and tells you to run `uv tool upgrade keel-kb`.
 
+## Move from an LLM wiki
+
+A Karpathy-style LLM wiki (pages with `[[wikilinks]]`, a `raw/` folder, `index.md`, `log.md`) moves with `keel import`. It reads the old wiki and never changes it.
+
+```sh
+keel init my-kb --mode git
+cd my-kb
+keel import ~/path/to/old-wiki            # dry run: report only
+keel import ~/path/to/old-wiki --apply    # write
+keel index && keel lint
+```
+
+| Old wiki | keel KB |
+|---|---|
+| Pages in `wiki/` or at the root, by folder | `kb/docs/<folder>/<id>.md`, the id from the file name |
+| `raw/` files | `raw/import/<wiki>/`, each with a sha256 in `raw/MANIFEST.csv` |
+| `index.md`, `log.md` | Kept in `raw/import/<wiki>/` as history. keel builds its own index |
+| `[[page]]`, `[[page\|text]]` | `[[id]]`, `text [[id]]` |
+| `![[image.png]]` | A markdown image link into `raw/import/` |
+| `sources` paths in `raw/` | The new `raw/import/...` paths |
+| `sources` paths in a local git clone | `repo:<remote>@<commit>:<path>` |
+| `(conf 0.9, src: X, 2026-11-02)` claim tags | Footnotes `[^s1]` with the date kept |
+| Other frontmatter (`confidence`, `tags`, ...) | Kept as `x_confidence`, `x_tags`, never dropped |
+| Sources keel cannot pin (live commands, missing clones) | Kept in `x_unresolved_sources` and listed in the report |
+
+The report lists every link with no target, every source keel cannot pin, and every page with secrets or PII. A page with secrets blocks `--apply` until you fix it in the old wiki or pass `--skip-blocked`. An import never overwrites a doc that someone edited.
+
 ## Move from a copy of the keel-kb repository
 
-Before 0.2, a KB lived inside a copy or fork of the keel-kb repository. To move to the package:
+Before keel was a package, a KB lived inside a copy or fork of the keel-kb repository. To move to the package:
 
 1. Install keel: `uv tool install keel-kb`.
 2. Make a new folder with `keel init my-kb --mode git` (or `local`).

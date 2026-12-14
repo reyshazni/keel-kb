@@ -17,7 +17,7 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 
 | Field | Type | Rule |
 |---|---|---|
-| `id` | string | lowercase-kebab, unique, never changes. `keel new` makes it `<domain>-<slug>` |
+| `id` | string | lowercase-kebab, unique, never changes. `keel new` makes it `<domain>-<slug>`. The file is named `<id>.md`, so `[[id]]` links also open in Obsidian |
 | `title` | string | SOP titles start with a verb |
 | `summary` | string | One specific line: who, what, when |
 | `type` | enum | `note`, `metric`, `sop`, `policy`, `guide`, `faq`, `reference`, `decision`, `source`, `data-dictionary` |
@@ -25,7 +25,7 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 | `owner` | string | A role or a name |
 | `status` | enum | `draft`, `active`, `deprecated`, `superseded`, `archived` |
 | `classification` | enum | `public`, `internal`, `confidential`. `restricted` is never allowed in the repo |
-| `sources` | list | Paths in `raw/` or URLs (`https://`, `gdrive:`, `sheet:`, `db:`). An active doc needs at least one, except a `source` card |
+| `sources` | list | Relative paths inside the KB, such as `raw/...`, URLs (`https://`, `gdrive:`, `sheet:`, `db:`), or a file in a git repository pinned to one commit: `repo:<remote>@<40-char sha>:<path>`, optionally with `#L10-L20`. A `repo:` source without the full commit fails lint. Absolute paths, `~`, and `../` paths fail lint and are never loaded. An active doc needs at least one, except a `source` card |
 | `last_reviewed` | date | `YYYY-MM-DD` |
 | `review_by` | date | `YYYY-MM-DD`. `keel new` sets it to today plus `review_months` |
 | `aliases` | list | Synonyms in every configured language |
@@ -47,13 +47,33 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 | Missing required field | error |
 | Bad id format, duplicate id | error |
 | Unknown type, status, classification, or domain | error |
-| Source path does not exist | error |
+| Source path does not exist, is absolute, or leaves the KB. `repo:` source without a full commit | error |
+| Footnote with no definition, or one that cites a path not in `sources` | error |
 | Broken `.md` link, unknown `[[id]]`, unknown relation id | error |
 | `TODO` in an active doc | error |
-| PII pack error pattern | error |
+| PII rule with action `block`, or a `mask` rule left unmasked | error |
 | `review_by` passed on an active doc | warning |
 | More than 1,500 words | warning |
-| PII pack warning pattern | warning |
+| PII rule with action `warn` | warning |
+| Active doc with 2 or more sources and no footnotes | warning |
+| Active doc with an open `contradicts` | warning |
+| File name is not `<id>.md` (the glossary is exempt) | warning |
+| Code block in an active `sop` that is not copied from a raw source | warning |
+| File in `raw/MANIFEST.csv` that no doc cites | warning |
+| Generated index over 25 KB | warning |
+
+## Footnotes: which source backs which claim
+
+When a doc has more than one source, mark each claim with a footnote whose definition is one of its `sources`:
+
+```markdown
+Refunds above 200 USD need the store manager.[^policy] The limit rose in 2026.[^chat]
+
+[^policy]: raw/company/acme-handbook.md
+[^chat]: raw/chat/2026-11-02-refund-limit.md
+```
+
+Lint checks that every footnote has a definition and that every definition is in `sources`.
 
 ## Graph relations
 
@@ -74,6 +94,7 @@ flowchart LR
 | `uses` | frontmatter | This note uses the target pointer card or table |
 | `related` | frontmatter | Related, no order |
 | `supersedes`, `superseded_by` | frontmatter | Replacement chain |
+| `contradicts` | frontmatter | Two docs disagree and nobody has decided yet. Lint warns until the owner resolves it with `superseded_by` or removes the edge |
 | `links_to` | `[[id]]` in the body | Inline link |
 | `mentions` | glossary match in the body | The note mentions a glossary term |
 
@@ -131,6 +152,6 @@ A connector card is a `source` card with a `tool`. It tells any agent what an ex
 | `## How to query` | body | 2 or 3 real calls with short results, in code blocks |
 | `## Rules` | body | Limits and what is off limits |
 
-The structure is the same for every tool, so keel-kb checks it without knowing the tool. `keel hints` prints probe hints for common tools (Postgres, BigQuery, Grafana, Kubernetes). Make a card with `keel new connector --domain <d> --slug <name>`. The demo has a fictional example: `kb/sources/sales/analytics-db.md` in a folder made with `keel init --demo`.
+The structure is the same for every tool, so keel-kb checks it without knowing the tool. `keel hints` prints probe hints for common tools (Postgres, BigQuery, Grafana, Kubernetes). Make a card with `keel new connector --domain <d> --slug <name>`. The demo has a fictional example: `kb/sources/sales/sales-analytics-db.md` in a folder made with `keel init --demo`.
 
 The rules in a card guide the agent. The hard limit is the permission of the connector itself, so give it a read-only role.

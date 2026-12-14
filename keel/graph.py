@@ -18,6 +18,7 @@ RELATIONS = {
     "uses": "uses source/table",
     "supersedes": "replaces",
     "superseded_by": "replaced by",
+    "contradicts": "conflicts with, until a person decides",
 }
 WIKILINK = re.compile(r"\[\[([a-z0-9-]+)\]\]")
 _MIN_TERM_CHARS = 2

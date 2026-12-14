@@ -32,9 +32,9 @@ Your agent (Claude Code, Codex, Cursor, or any agent that runs commands) reads a
 
 ```console
 $ keel search "who approves a 500 USD refund"
-[67.8] sales-process-a-refund  kb/docs/sales/process-a-refund.md
+[67.8] sales-process-a-refund  kb/docs/sales/sales-process-a-refund.md
     L28: 4. If the refund is above 200 USD, ask the approver named in [[finance-approval-limits]].
-[32.8] finance-approval-limits  kb/docs/finance/approval-limits.md
+[32.8] finance-approval-limits  kb/docs/finance/finance-approval-limits.md
 
 $ keel metric sales-net-sales --from 2026-11-01 --to 2026-12-01
 value   orders
@@ -73,7 +73,7 @@ Your own KB is a separate folder: `keel init my-kb`. Upgrades never touch your n
 
 ## Status
 
-Version 0.2, the first release on PyPI. Before 1.0, a minor version can change the note format, and the [changelog](CHANGELOG.md) lists the upgrade steps first. The CLI and the note format are stable enough to try. Answer-quality benchmarks are still in progress, and the [benchmark page](https://reyshazni.github.io/keel-kb/concepts/benchmark/) says what is measured and what is not.
+Version 0.1.0 is the first release on PyPI. Before 1.0, a minor version can change the note format, and the [changelog](CHANGELOG.md) lists the upgrade steps first. The CLI and the note format are stable enough to try. The [benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) measures retrieval only.
 
 ---
 

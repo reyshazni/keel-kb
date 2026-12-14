@@ -11,3 +11,4 @@ Each record states one technical decision, why it was made, and what it costs. A
 | 5 | [SHA-256 object format](0005-sha256-object-format.md) |
 | 6 | [Code standard checked by tools](0006-code-standard-checked-by-tools.md) |
 | 7 | [Package and KB folder](0007-package-and-kb-folder.md) |
+| 8 | [BM25 index in SQLite FTS5](0008-bm25-index-in-sqlite.md) |

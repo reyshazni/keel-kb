@@ -3,6 +3,6 @@
 
 | id | type | status | title | summary |
 |---|---|---|---|---|
-| operations-do-a-tune-up | sop | active | [Do a tune-up](do-a-tune-up.md) | What a standard tune-up includes, its price, and the checks a mechanic signs off. |
-| operations-order-stock-from-a-supplier | sop | active | [Order stock from a supplier](order-stock-from-a-supplier.md) | How and when the store manager orders bikes and parts, and who approves large purchase orders. |
-| operations-receive-a-bike-for-service | sop | active | [Receive a bike for service](receive-a-bike-for-service.md) | How the counter books a bike in for repair: service ticket, estimate, and promised date. |
+| operations-do-a-tune-up | sop | active | [Do a tune-up](operations-do-a-tune-up.md) | What a standard tune-up includes, its price, and the checks a mechanic signs off. |
+| operations-order-stock-from-a-supplier | sop | active | [Order stock from a supplier](operations-order-stock-from-a-supplier.md) | How and when the store manager orders bikes and parts, and who approves large purchase orders. |
+| operations-receive-a-bike-for-service | sop | active | [Receive a bike for service](operations-receive-a-bike-for-service.md) | How the counter books a bike in for repair: service ticket, estimate, and promised date. |

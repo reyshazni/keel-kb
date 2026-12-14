@@ -3,19 +3,34 @@
 import csv
 import datetime as dt
 import hashlib
+import os
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from keel import db
 from keel.errors import KeelError
 from keel.kb import Kb, today
+from keel.pii import Finding
 from keel.text import slugify
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 PII_SAMPLE_ROWS = 5000
 _CHUNK = 1 << 20
-MANIFEST_HEADER = ("path", "sha256", "origin", "ingested_at", "classification")
+MANIFEST_HEADER = (
+    "path",
+    "sha256",
+    "origin",
+    "ingested_at",
+    "classification",
+    "origin_url",
+    "source_modified",
+)
+IMAGE_MODES = ("link", "describe", "drop")
 
 
 @dataclass(frozen=True)
@@ -23,6 +38,10 @@ class Original:
     path: Path
     domain: str
     classification: str
+    mask_warnings: bool = False
+    images: str = "link"
+    origin_url: str = ""
+    source_modified: str = ""
 
 
 def sha256(path: Path) -> str:
@@ -37,14 +56,32 @@ def _now() -> str:
     return dt.datetime.now(dt.UTC).astimezone().isoformat(timespec="seconds")
 
 
-def _manifest_add(kb: Kb, path: Path, origin: str, classification: str) -> None:
-    new = not kb.manifest.exists()
+def _upgrade_manifest(kb: Kb) -> None:
+    """Rewrite an older MANIFEST.csv with today's columns; raw/ itself never changes."""
+    with kb.manifest.open(newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        rows, header = list(reader), tuple(reader.fieldnames or ())
+    if header == MANIFEST_HEADER:
+        return
+    with kb.manifest.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=MANIFEST_HEADER, restval="")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def manifest_add(
+    kb: Kb, path: Path, origin: str, classification: str, original: Original | None = None
+) -> None:
     kb.raw.mkdir(exist_ok=True)
+    if kb.manifest.exists():
+        _upgrade_manifest(kb)
+    new = not kb.manifest.exists()
+    url, modified = (original.origin_url, original.source_modified) if original else ("", "")
     with kb.manifest.open("a", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         if new:
             writer.writerow(MANIFEST_HEADER)
-        writer.writerow([kb.rel(path), sha256(path), origin, _now(), classification])
+        writer.writerow([kb.rel(path), sha256(path), origin, _now(), classification, url, modified])
 
 
 def _store_raw(kb: Kb, original: Original) -> tuple[Path, str]:
@@ -61,7 +98,7 @@ def _store_raw(kb: Kb, original: Original) -> tuple[Path, str]:
             msg = f"a different version already exists at {kb.rel(dest)}"
             raise KeelError(msg)
     shutil.copy2(src, dest)
-    _manifest_add(kb, dest, f"file:{src.name}", original.classification)
+    manifest_add(kb, dest, f"file:{src.name}", original.classification, original)
     return dest, f"stored original: {kb.rel(dest)}"
 
 
@@ -72,41 +109,114 @@ def _run(cmd: list[str]) -> subprocess.CompletedProcess[str] | None:
     return subprocess.run([tool, *cmd[1:]], capture_output=True, text=True, check=False)
 
 
-def _to_markdown(kb: Kb, path: Path) -> tuple[str, str] | None:
-    """(markdown, converter) from the first converter that works, or None."""
-    if path.suffix.lower() in {".md", ".txt"}:
-        return path.read_text(encoding="utf-8", errors="replace"), "copy"
+Converted = tuple[str, str, list[Path], Path]
+
+
+def _markitdown(path: Path) -> Converted | None:
     out = _run(["markitdown", str(path)])
     if out and out.returncode == 0 and out.stdout.strip():
-        return out.stdout, "markitdown"
-    if shutil.which("docling"):
-        tmp = kb.inbox / ".docling"
-        tmp.mkdir(parents=True, exist_ok=True)
-        out = _run(["docling", "--to", "md", "--output", str(tmp), str(path)])
-        converted = tmp / f"{path.stem}.md"
-        if out and out.returncode == 0 and converted.exists():
-            return converted.read_text(encoding="utf-8"), "docling"
-    if path.suffix.lower() == ".pdf":
-        out = _run(["pdftotext", "-layout", str(path), "-"])
-        if out and out.returncode == 0:
-            return out.stdout, "pdftotext"
+        return out.stdout, "markitdown", [], path.parent
     return None
 
 
-def _pii_gate(kb: Kb, text: str, what: str) -> list[str]:
-    """Refuse text with personal data or credentials; return warnings for softer matches."""
-    found = kb.pii.scan(text)
-    errors = [label for level, label in found if level == "error"]
-    if errors:
+def _docling(kb: Kb, path: Path, images: str) -> Converted | None:
+    """Convert with docling; images become PNG files beside the markdown, never base64."""
+    if not shutil.which("docling"):
+        return None
+    tmp = kb.inbox / ".docling" / path.stem
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    mode = "placeholder" if images == "drop" else "referenced"
+    cmd = ["docling", "--to", "md", "--image-export-mode", mode, "--output", str(tmp), str(path)]
+    if images == "describe":
+        cmd.append("--enrich-picture-description")
+    out = _run(cmd)
+    converted = tmp / f"{path.stem}.md"
+    if out and out.returncode == 0 and converted.exists():
+        return converted.read_text(encoding="utf-8"), "docling", sorted(tmp.rglob("*.png")), tmp
+    return None
+
+
+def _to_markdown(kb: Kb, path: Path, images: str) -> Converted | None:
+    """Convert with the first tool that works; docling goes first when images are wanted."""
+    if path.suffix.lower() in {".md", ".txt"}:
+        return path.read_text(encoding="utf-8", errors="replace"), "copy", [], path.parent
+    tools: list[Callable[[], Converted | None]] = [
+        lambda: _markitdown(path),
+        lambda: _docling(kb, path, images),
+    ]
+    for convert in tools if images == "drop" else reversed(tools):
+        converted = convert()
+        if converted:
+            return converted
+    if path.suffix.lower() == ".pdf":
+        out = _run(["pdftotext", "-layout", str(path), "-"])
+        if out and out.returncode == 0:
+            return out.stdout, "pdftotext", [], path.parent
+    return None
+
+
+def relink_images(markdown: str, moves: dict[str, str]) -> str:
+    """Point image links at their new paths; moves maps old link text to new link text."""
+    for old, new in sorted(moves.items(), key=lambda m: -len(m[0])):
+        markdown = markdown.replace(f"]({old})", f"]({new})")
+    return markdown
+
+
+def _store_images(
+    kb: Kb, raw: Path, images: list[Path], base: Path, original: Original
+) -> dict[str, str]:
+    """Copy images next to the raw original and return the link rewrites for the inbox draft."""
+    assets = raw.parent / f"{raw.stem}.assets"
+    moves = {}
+    for image in images:
+        dest = assets / image.name
+        if not dest.exists():
+            assets.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(image, dest)
+            manifest_add(kb, dest, f"image:{raw.name}", original.classification, original)
+        moves[os.path.relpath(image, base)] = os.path.relpath(dest, kb.inbox)
+    return moves
+
+
+@dataclass(frozen=True)
+class Gate:
+    """How the PII gate treats one input: a stored original cannot be masked, nor can a table."""
+
+    keeps_original: bool
+    can_mask: bool = True
+    mask_warnings: bool = False
+
+
+def _pii_gate(kb: Kb, text: str, what: str, gate: Gate) -> tuple[str, list[str]]:
+    """Apply each rule's action to text: block refuses, mask rewrites, warn reports."""
+
+    def action(finding: Finding) -> str:
+        wanted = "mask" if gate.mask_warnings and finding.level == "warn" else finding.action
+        if wanted == "mask" and gate.keeps_original and finding.level == "error":
+            return "block"  # the original would still hold the secret in raw/
+        return wanted if gate.can_mask or wanted != "mask" else "warn"
+
+    found = [(f, action(f)) for f in kb.pii.scan(text)]
+    blocked = [f.label for f, act in found if act == "block"]
+    if blocked:
         msg = (
-            f"blocked: {what} contains possible {', '.join(errors)}. Personal data and credentials "
-            "stay in their system of record; add a pointer card instead (keel new source ...)."
+            f"blocked: {what} contains possible {', '.join(blocked)}. Keep it in its system "
+            "of record and add a pointer card instead (keel new source ...)."
         )
         raise KeelError(msg)
-    warnings = [label for level, label in found if level == "warn"]
-    if warnings:
-        return [f"WARNING: {what} may contain {', '.join(warnings)}. Review before writing docs."]
-    return []
+    output = []
+    masked = {f.label for f, act in found if act == "mask"}
+    if masked:
+        text = kb.pii.mask(text, masked)
+        where = "; raw/ keeps the original" if gate.keeps_original else ""
+        output.append(f"masked {', '.join(sorted(masked))} in {what}{where}")
+    warned = [f.label for f, act in found if act == "warn"]
+    if warned:
+        output.append(
+            f"WARNING: {what} may contain {', '.join(warned)}. Review before writing docs."
+        )
+    return text, output
 
 
 def ingest(kb: Kb, original: Original, sheet: str | None, table: str | None) -> list[str]:
@@ -115,7 +225,7 @@ def ingest(kb: Kb, original: Original, sheet: str | None, table: str | None) -> 
         msg = f"file not found: {original.path}"
         raise KeelError(msg)
     kb.inbox.mkdir(exist_ok=True)
-    original = Original(original.path, slugify(original.domain), original.classification)
+    original = replace(original, domain=slugify(original.domain))
     if original.path.suffix.lower() in db.TABLE_SUFFIXES:
         name = slugify(table or original.path.stem).replace("-", "_")
         return _ingest_table(kb, original, sheet, name)
@@ -126,13 +236,14 @@ def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> 
     src, domain = original.path, original.domain
     columns, rows = db.load_table(kb, src, table, sheet)
     try:
-        output = _pii_gate(kb, db.table_text(kb, table, PII_SAMPLE_ROWS), src.name)
+        sample = db.table_text(kb, table, PII_SAMPLE_ROWS)
+        _, output = _pii_gate(kb, sample, src.name, Gate(keeps_original=True, can_mask=False))
     except KeelError:
         db.drop_table(kb, table)
         raise
     raw, stored = _store_raw(kb, original)
     output.append(stored)
-    card = kb.kb / "data-dictionary" / f"{table.replace('_', '-')}.md"
+    card = kb.kb / "data-dictionary" / f"data-{table.replace('_', '-')}.md"
     if card.exists():
         return [*output, f"table {table} reloaded ({rows} rows); card exists: {kb.rel(card)}"]
     card.parent.mkdir(parents=True, exist_ok=True)
@@ -179,14 +290,27 @@ def _sql_example(table: str) -> str:
 
 def _ingest_document(kb: Kb, original: Original) -> list[str]:
     src, domain = original.path, original.domain
-    converted = _to_markdown(kb, src)
+    converted = _to_markdown(kb, src, original.images)
     if converted is None:
-        msg = "no converter found. Run: bin/setup"
+        msg = 'no converter found. Install one: uv tool install "keel-kb[ingest]"'
         raise KeelError(msg)
-    markdown, tool = converted
-    output = _pii_gate(kb, markdown, src.name)
+    markdown, tool, images, base = converted
+    markdown, output = _pii_gate(
+        kb, markdown, src.name, Gate(keeps_original=True, mask_warnings=original.mask_warnings)
+    )
     raw, stored = _store_raw(kb, original)
     output.append(stored)
+    if images and original.images != "drop":
+        markdown = relink_images(markdown, _store_images(kb, raw, images, base, original))
+        output.append(
+            f"stored {len(images)} images in {kb.rel(raw.parent / (raw.stem + '.assets'))}"
+        )
+    if original.images == "describe" and tool == "docling":
+        markdown = (
+            "<!-- Image descriptions below were written by a model. Check them. -->\n\n" + markdown
+        )
+    if original.images != "drop" and tool == "markitdown" and src.suffix.lower() != ".txt":
+        output.append("images: markitdown does not extract them. Install docling for --images")
     draft = kb.inbox / f"{slugify(src.stem)}.md"
     header = (
         f"<!-- DRAFT from {kb.rel(raw)} via {tool} on {today().isoformat()}. Rewrite into "
@@ -196,23 +320,21 @@ def _ingest_document(kb: Kb, original: Original) -> list[str]:
     return [*output, f"draft ({len(markdown.split())} words, via {tool}): {kb.rel(draft)}"]
 
 
-def capture(kb: Kb, text: str, title: str, author: str) -> Path:
-    """Save the user's exact words as a raw source, unless they hold personal data or secrets."""
+def capture(kb: Kb, text: str, title: str, author: str, via: str = "agent chat") -> Path:
+    """Save exact words, or a command's output when via starts with "cmd:", as a raw source."""
     text = text.strip()
     if not text:
         msg = "pipe the user's exact words on stdin"
         raise KeelError(msg)
-    for level, label in kb.pii.scan(text):
-        if level == "error":
-            msg = f"blocked: input contains a possible {label}. Remove it first."
-            raise KeelError(msg)
-    folder = kb.raw / "chat"
+    text, _ = _pii_gate(kb, text, "the input", Gate(keeps_original=False))
+    kind = "cmd" if via.startswith("cmd:") else "chat"
+    folder = kb.raw / kind
     folder.mkdir(parents=True, exist_ok=True)
     stem = f"{today().isoformat()}-{slugify(title)}"
     path, n = folder / f"{stem}.md", 2
     while path.exists():
         path, n = folder / f"{stem}-{n}.md", n + 1
-    meta = f"captured_at: {_now()}\nauthor: {author}\nvia: agent chat\ntitle: {title}"
+    meta = f"captured_at: {_now()}\nauthor: {author}\nvia: {via}\ntitle: {title}"
     path.write_text(f"---\n{meta}\n---\n\n{text}\n", encoding="utf-8")
-    _manifest_add(kb, path, f"chat:{author}", "internal")
+    manifest_add(kb, path, f"{kind}:{author}", "internal")
     return path

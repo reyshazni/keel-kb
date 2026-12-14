@@ -15,7 +15,7 @@ Open your agent in the `acme-demo` folder and ask:
 Who approves a refund of 500 USD?
 ```
 
-The agent searches, reads one section, and answers: "The store manager approves refunds from 200.01 to 1,000 USD. (finance-approval-limits)". The id at the end links to the note, `kb/docs/finance/approval-limits.md`. Open it to check the answer.
+The agent searches, reads one section, and answers: "The store manager approves refunds from 200.01 to 1,000 USD. (finance-approval-limits)". The id at the end links to the note, `kb/docs/finance/finance-approval-limits.md`. Open it to check the answer.
 
 ## 2. Ask in another language
 

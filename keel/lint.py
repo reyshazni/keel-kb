@@ -11,7 +11,7 @@ from keel.connectors import connector_problems, is_connector
 from keel.frontmatter import Meta
 from keel.graph import RELATIONS, WIKILINK
 from keel.ingest import sha256
-from keel.kb import DATE, Doc, Kb, today
+from keel.kb import CLASSIFICATIONS, DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, today
 from keel.metrics import ENGINES, metric_query
 from keel.pii import Level
 
@@ -30,7 +30,7 @@ TYPES = frozenset(
     }
 )
 STATUSES = frozenset({"draft", "active", "deprecated", "superseded", "archived"})
-CLASSES = frozenset({"public", "internal", "confidential"})  # restricted never lives in the repo
+CLASSES = frozenset(CLASSIFICATIONS)
 # mode local keeps the fields a note needs to be found and trusted, mode git adds team governance.
 REQUIRED_LOCAL = ("id", "title", "summary", "type", "status")
 REQUIRED = (
@@ -47,10 +47,13 @@ REQUIRED = (
     "review_by",
 )
 MAX_WORDS = 1500
-EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:)")
+MAX_INDEX_BYTES = 25 * 1024
 MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 TODO = re.compile(r"\bTODO\b")
+FOOTNOTE_DEF = re.compile(r"^\[\^([^\]]+)\]:\s*(\S+)", re.MULTILINE)
+FOOTNOTE_REF = re.compile(r"\[\^([^\]]+)\](?!:)")
+CODE_BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 RAW_SKIP = frozenset({"MANIFEST.csv", ".gitkeep"})
 
 Issue = tuple[Level, str]
@@ -88,12 +91,12 @@ def lint(kb: Kb) -> Findings:
         findings.add(where, _check_doc(kb, doc, ids, last_seen.get(doc.id)))
         if doc.id:
             last_seen[doc.id] = where
-    chat = kb.raw / "chat"
-    for path in chat.rglob("*.md") if chat.exists() else []:
-        findings.add(
-            kb.rel(path), _check_pii(kb, path.read_text(encoding="utf-8", errors="replace"))
-        )
+    captured = [p for folder in ("chat", "cmd") for p in (kb.raw / folder).rglob("*.md")]
+    for path in captured:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        findings.add(kb.rel(path), _check_pii(kb, text, fixable=False))
     findings.add("raw", _check_raw(kb))
+    findings.add("index", _check_index_size(kb))
     return findings
 
 
@@ -108,6 +111,15 @@ def _check_doc(kb: Kb, doc: Doc, ids: set[str], duplicate_of: str | None) -> Ite
         yield from _check_metric(doc)
     yield from _check_dates(doc)
     yield from _check_references(kb, doc, ids)
+    yield from _check_footnotes(doc)
+    if doc.status == "active" and doc.items("contradicts"):
+        others = ", ".join(doc.items("contradicts"))
+        yield (
+            "warn",
+            f"open conflict with {others}: ask the owner, then set superseded_by or drop it",
+        )
+    if doc.status == "active" and doc.type == "sop":
+        yield from _check_verbatim(kb, doc)
     if doc.status == "active" and TODO.search(doc.text):
         yield "error", "active doc still contains TODO (fill it or set status: draft)"
     words = len(doc.body.split())
@@ -119,6 +131,12 @@ def _check_doc(kb: Kb, doc: Doc, ids: set[str], duplicate_of: str | None) -> Ite
 def _check_fields(kb: Kb, doc: Doc, duplicate_of: str | None) -> Iterator[Issue]:
     if doc.id and not KEBAB.match(doc.id):
         yield "error", f"id '{doc.id}' must be lowercase-kebab"
+    named = doc.path.resolve() == kb.glossary_path.resolve() or doc.path.stem == doc.id
+    if doc.id and not named:
+        yield (
+            "warn",
+            f"file name differs from id: rename to {doc.id}.md so [[{doc.id}]] opens in Obsidian",
+        )
     if doc.id and duplicate_of:
         yield "error", f"duplicate id '{doc.id}' (also {duplicate_of})"
     domains, domain = kb.config.domains, doc.field("domain")
@@ -133,6 +151,16 @@ def _check_fields(kb: Kb, doc: Doc, duplicate_of: str | None) -> Iterator[Issue]
         yield "error", "restricted content must not live in this repo"
     elif classification and classification not in CLASSES:
         yield "error", f"classification '{classification}' not in {sorted(CLASSES)}"
+    elif classification and _above(classification, kb.config.max_classification):
+        ceiling = kb.config.max_classification
+        yield (
+            "error",
+            f"classification '{classification}' is above this KB's max_classification '{ceiling}'",
+        )
+
+
+def _above(classification: str, ceiling: str) -> bool:
+    return CLASSIFICATIONS.index(classification) > CLASSIFICATIONS.index(ceiling)
 
 
 def _check_metric(doc: Doc) -> Iterator[Issue]:
@@ -166,7 +194,18 @@ def _check_references(kb: Kb, doc: Doc, ids: set[str]) -> Iterator[Issue]:
     if kb.config.mode == "git" and doc.type != "source" and doc.status == "active" and not sources:
         yield "error", "active doc needs at least one entry in sources"
     for source in sources:
-        if not EXTERNAL_SOURCE.match(source) and not (kb.root / source).exists():
+        if source.startswith("repo:") and not PINNED_REPO.match(source):
+            yield (
+                "error",
+                f"source '{source}' must pin a commit: repo:<remote>@<40-char sha>:<path>",
+            )
+            continue
+        if EXTERNAL_SOURCE.match(source):
+            continue
+        path = kb.local_source(source)
+        if path is None:
+            yield "error", f"source '{source}' must be a relative path inside the KB"
+        elif not path.exists():
             yield "error", f"source '{source}' does not exist"
     yield from _check_links(doc, ids)
 
@@ -184,9 +223,52 @@ def _check_links(doc: Doc, ids: set[str]) -> Iterator[Issue]:
             yield "error", f"unknown [[{ref}]]"
 
 
-def _check_pii(kb: Kb, text: str) -> Iterator[Issue]:
-    for level, label in kb.pii.scan(text):
-        yield level, f"possible {label}"
+def _check_footnotes(doc: Doc) -> Iterator[Issue]:
+    """Each claim can name its source with a footnote [^n] whose definition is one of `sources`."""
+    defined = dict(FOOTNOTE_DEF.findall(doc.body))
+    sources = set(doc.items("sources"))
+    for label in sorted(set(FOOTNOTE_REF.findall(doc.body)) - set(defined)):
+        yield "error", f"footnote [^{label}] has no definition"
+    for label, target in sorted(defined.items()):
+        if target.rstrip(".,;") not in sources:
+            yield "error", f"footnote [^{label}] cites '{target}', which is not in sources"
+    if doc.status == "active" and len(sources) > 1 and not defined:
+        yield "warn", "several sources but no footnotes: mark which claim comes from which [^1]"
+
+
+def _check_verbatim(kb: Kb, doc: Doc) -> Iterator[Issue]:
+    """Commands in an SOP must be copied from a raw source, never retyped."""
+    paths = (kb.local_source(s) for s in doc.items("sources"))
+    texts = [p.read_text(encoding="utf-8", errors="replace") for p in paths if p and p.is_file()]
+    if not texts:
+        return
+    for block in CODE_BLOCK.findall(doc.body):
+        if block.strip() and not any(block.strip() in text for text in texts):
+            first = block.strip().splitlines()[0][:60]
+            yield "warn", f"code block '{first}' is not in any raw source: copy it exactly"
+
+
+def _check_pii(kb: Kb, text: str, *, fixable: bool = True) -> Iterator[Issue]:
+    """Report each rule by its action; a mask rule left unmasked in a doc is an error to fix."""
+    for finding in kb.pii.scan(text):
+        if finding.action == "block":
+            yield "error", f"possible {finding.label}"
+        elif finding.action == "mask" and fixable:
+            yield "error", f"unmasked {finding.label}: run keel lint --fix-pii"
+        else:
+            yield "warn", f"possible {finding.label}"
+
+
+def fix_pii(kb: Kb) -> list[Path]:
+    """Mask mask-rule matches in kb/ docs, never in raw/; return the files changed."""
+    changed = []
+    for path in kb.doc_paths(include_archive=True):
+        text = path.read_text(encoding="utf-8")
+        masked = kb.pii.mask(text)
+        if masked != text:
+            path.write_text(masked, encoding="utf-8")
+            changed.append(path)
+    return changed
 
 
 def read_manifest(path: Path) -> list[dict[str, str]]:
@@ -197,6 +279,7 @@ def read_manifest(path: Path) -> list[dict[str, str]]:
 
 
 def _check_raw(kb: Kb) -> Iterator[Issue]:
+    cited = {s for d in kb.docs(include_archive=True) for s in d.items("sources")}
     listed = set()
     for row in read_manifest(kb.manifest):
         path = kb.root / row["path"]
@@ -205,10 +288,21 @@ def _check_raw(kb: Kb) -> Iterator[Issue]:
             yield "error", f"{row['path']} listed in MANIFEST but missing"
         elif sha256(path) != row["sha256"]:
             yield "error", f"{row['path']} was MODIFIED (raw/ is immutable; add a new file instead)"
+        elif kb.rel(path) not in cited:
+            yield "warn", f"{row['path']} is captured but no doc cites it: file it with kb-add"
     files = kb.raw.rglob("*") if kb.raw.exists() else []
     for path in files:
         if path.is_file() and path.name not in RAW_SKIP and kb.rel(path) not in listed:
             yield "warn", f"{kb.rel(path)} not in MANIFEST (use keel ingest / keel capture)"
+
+
+def _check_index_size(kb: Kb) -> Iterator[Issue]:
+    """Warn when a generated index is too big to read whole: agents should search instead."""
+    indexes = [kb.kb / "index.md", *kb.kb.glob("docs/*/INDEX*.md")]
+    for path in (p for p in indexes if p.is_file()):
+        size = path.stat().st_size
+        if size > MAX_INDEX_BYTES:
+            yield "warn", f"{kb.rel(path)} is {size // 1024} KB. Agents should use keel search"
 
 
 def stale(kb: Kb, within_days: int) -> list[tuple[int, str, str, str]]:

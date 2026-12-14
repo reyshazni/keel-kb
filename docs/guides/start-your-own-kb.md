@@ -26,10 +26,10 @@ Pick any folder name. keel does not depend on it. `keel init` writes these files
 | `kb/glossary.md` | Your terms and their aliases | You and your agent |
 | `evals/golden.jsonl` | Questions that check search | You |
 | `AGENTS.local.md` | Rules for this KB only | You |
-| `AGENTS.md`, `CLAUDE.md`, `.claude/skills/` | How agents use the KB | keel, on `keel upgrade` |
+| `AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, `.claude/settings.json` | How agents use the KB, and the hook that blocks writes to `raw/` and generated files | keel, on `keel upgrade` |
 | `.github/workflows/keel.yml` (git mode) | Checks on every pull request | keel, on `keel upgrade` |
 
-For `git` mode, make the folder a new private repository: `git init`, then add a remote and push. The KB is its own repository. It is not a fork of keel-kb, so your notes never go to the keel-kb repository.
+For `git` mode, make the folder a new private repository: `git init`, then add a remote and push. For a team, changes go through review: `keel propose --branch kb/<topic>` commits only KB files on a new branch, then you open a pull request. The KB is its own repository. It is not a fork of keel-kb, so your notes never go to the keel-kb repository.
 
 ## 3. Set it up
 
@@ -51,7 +51,13 @@ Open your agent in the folder. Tell it what you know, or give it your files. See
 
 When you have a few notes, add 5 real questions to `evals/golden.jsonl`, one JSON object per line: `{"q": "my bread ratio", "expect_ids": ["cooking-sourdough-ratio"]}`. Then `keel eval` tells you if search finds the right notes.
 
-In `git` mode, keep the repository private if it holds anything personal. Git has no per-file read permission, so use one repository per audience.
+## One KB per audience
+
+Git has no per-file read permission. Anyone who can read the repository can read every note in it. So:
+
+- Make one KB per audience: one for you, one per team, one per client. Never mix personal notes and client work in one KB.
+- Set `max_classification` in `keel.yaml` to the highest level that audience may read. Lint fails on any doc above it.
+- In `git` mode, keep the repository private if it holds anything personal or confidential.
 
 ## Next
 

@@ -7,22 +7,26 @@ import sys
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
-from keel import __version__, db, graph, project
+from keel import __version__, db, graph, guard, project
 from keel.connectors import is_connector
 from keel.errors import KeelError
 from keel.evals import run_eval
+from keel.importer import Importer
 from keel.index import build_index
-from keel.ingest import Original, capture, ingest
-from keel.kb import Doc, Kb
-from keel.lint import CLASSES, lint, stale
+from keel.ingest import IMAGE_MODES, Original, capture, ingest
+from keel.kb import EXTERNAL_SOURCE, Doc, Kb
+from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_date, find_metrics, metric_query
+from keel.propose import propose
 from keel.scaffold import new_doc
 from keel.search import search
 
 Command = Callable[[Kb, argparse.Namespace], int]
 Standalone = Callable[[argparse.Namespace], int]
 SQL_LIMIT = 200
+CHARS_PER_TOKEN = 4
 AMBIGUOUS = 2
 MAX_HEADING_LEVEL = 6
 DOC_TYPES = (
@@ -47,7 +51,8 @@ def _search(kb: Kb, args: argparse.Namespace) -> int:
         print(f"[{hit.score}] {hit.id}  {hit.path}{flag}")
         print(f"    {hit.title} : {hit.summary}")
         for snippet in hit.snippets:
-            print(f"    L{snippet.line}: {snippet.text}")
+            under = f" [{snippet.heading}]" if snippet.heading else ""
+            print(f"    L{snippet.line}{under}: {snippet.text}")
     if all(hit.weak for hit in hits):
         print("All matches are weak. If no snippet answers the question, answer 'Not in the KB'.")
     return 0
@@ -85,6 +90,22 @@ def _is_heading(line: str) -> bool:
     return 1 <= hashes <= MAX_HEADING_LEVEL and line[hashes : hashes + 1] in {" ", "\t"}
 
 
+def _tokens(text: str) -> int:
+    """Estimate tokens as characters / 4, the usual rule of thumb for English text."""
+    return max(1, len(text) // CHARS_PER_TOKEN)
+
+
+def _toc(lines: list[str]) -> list[str]:
+    """Return one line per heading: line number, words until the next heading, the heading."""
+    heads = [(i, line) for i, line in enumerate(lines, 1) if _is_heading(line)]
+    bounds = [i for i, _ in heads[1:]] + [len(lines) + 1]
+    rows = []
+    for (start, head), stop in zip(heads, bounds, strict=True):
+        words = sum(len(line.split()) for line in lines[start : stop - 1])
+        rows.append(f"L{start:<5} {words:>5} words  {head}")
+    return rows
+
+
 def _get(kb: Kb, args: argparse.Namespace) -> int:
     path = kb.resolve(args.ref)
     if path is None:
@@ -92,12 +113,17 @@ def _get(kb: Kb, args: argparse.Namespace) -> int:
         raise KeelError(msg)
     doc = Doc.load(path)
     lines = doc.text.splitlines()
+    if args.toc:
+        print(f"# {kb.show(path)}  ({len(lines)} lines, ~{_tokens(doc.text)} tokens)")
+        print("\n".join(_toc(lines)))
+        return 0
     start, end = _line_range(lines, args.section, args.lines)
-    print(f"# {kb.show(path)}  (lines {start}-{end} of {len(lines)})")
+    shown = "\n".join(lines[start - 1 : end])
+    print(f"# {kb.show(path)}  (lines {start}-{end} of {len(lines)}, ~{_tokens(shown)} tokens)")
     sources = doc.items("sources")
     if sources:
-        shown = (s if ":" in s.split("/")[0] else kb.show(kb.root / s) for s in sources)
-        print("# sources: " + ", ".join(shown))
+        cited = (s if EXTERNAL_SOURCE.match(s) else kb.show(kb.root / s) for s in sources)
+        print("# sources: " + ", ".join(cited))
     for line in lines[start - 1 : end]:
         print(line)
     return 0
@@ -249,7 +275,10 @@ def _index(kb: Kb, _: argparse.Namespace) -> int:
     return 0
 
 
-def _lint(kb: Kb, _: argparse.Namespace) -> int:
+def _lint(kb: Kb, args: argparse.Namespace) -> int:
+    if args.fix_pii:
+        for path in fix_pii(kb):
+            print(f"masked: {kb.rel(path)}")
     findings = lint(kb)
     for warning in findings.warnings:
         print(f"WARN  {warning}")
@@ -272,15 +301,44 @@ def _stale(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _ingest(kb: Kb, args: argparse.Namespace) -> int:
-    original = Original(Path(args.file).expanduser().resolve(), args.domain, args.classification)
+    path = Path(args.file).expanduser().resolve()
+    original = Original(
+        path,
+        args.domain,
+        args.classification,
+        mask_warnings=args.mask_warnings,
+        images=args.images,
+        origin_url=args.origin or "",
+        source_modified=args.source_modified or "",
+    )
     lines = ingest(kb, original, args.sheet, args.table)
     print("\n".join(lines))
     return 0
 
 
 def _capture(kb: Kb, args: argparse.Namespace) -> int:
-    path = capture(kb, sys.stdin.read(), args.title, args.author)
+    path = capture(kb, sys.stdin.read(), args.title, args.author, args.via)
     print(f"captured: {kb.rel(path)}")
+    return 0
+
+
+def _import(kb: Kb, args: argparse.Namespace) -> int:
+    wiki = Path(args.wiki).expanduser().resolve()
+    if not wiki.is_dir():
+        msg = f"no folder {wiki}"
+        raise KeelError(msg)
+    importer = Importer(kb, wiki, args.owner, args.classification)
+    print("\n".join(importer.build_plan().report()))
+    if not args.apply:
+        print("Dry run: nothing written. Read the report, then run again with --apply.")
+        return 0
+    print("\n".join(importer.apply(skip_blocked=args.skip_blocked)))
+    return 0
+
+
+def _propose(kb: Kb, args: argparse.Namespace) -> int:
+    print(propose(kb, args.branch, args.message))
+    print(f"Next: git push -u origin {args.branch}, then open a pull request (gh pr create).")
     return 0
 
 
@@ -333,6 +391,29 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _hook(args: argparse.Namespace) -> int:
+    """Claude Code PreToolUse hook: exit 2 blocks the call, and stderr tells the agent why."""
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        print("keel hook: no JSON on stdin", file=sys.stderr)
+        return 1
+    reason = _hook_reason(args.folder, event)
+    if reason is None:
+        return 0
+    print(f"keel blocked this: {reason}", file=sys.stderr)
+    return 2
+
+
+def _hook_reason(folder: Path | None, event: dict[str, Any]) -> str | None:
+    cwd = Path(event.get("cwd") or Path.cwd())
+    try:
+        kb = Kb.load(folder or cwd)
+    except KeelError:
+        return None
+    return guard.check_tool_call(kb, event.get("tool_name", ""), event.get("tool_input") or {}, cwd)
+
+
 def _hints(args: argparse.Namespace) -> int:
     print(project.hints(args.kind))
     return 0
@@ -352,6 +433,10 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--name", help="KB name, default the folder name")
     sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
     sub.set_defaults(standalone=_init)
+
+    sub = commands.add_parser("hook", help="agent hook entry points, for .claude/settings.json")
+    sub.add_argument("event", choices=["pre-tool"])
+    sub.set_defaults(standalone=_hook)
 
     sub = commands.add_parser("hints", help="probe hints for connector cards")
     sub.add_argument("kind", nargs="?", help="postgres, bigquery, grafana, kubernetes")
@@ -379,6 +464,7 @@ def _add_query_commands(command: Callable[[str, Command, str], argparse.Argument
     sub.add_argument("ref")
     sub.add_argument("--section")
     sub.add_argument("--lines", help="e.g. 20:60")
+    sub.add_argument("--toc", action="store_true", help="list headings with line numbers and words")
 
     sub = command("glossary", _glossary, "look up terms and their aliases in every language")
     sub.add_argument("term", nargs="*")
@@ -415,7 +501,10 @@ def _add_query_commands(command: Callable[[str, Command, str], argparse.Argument
 
 def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.ArgumentParser]) -> None:
     command("index", _index, "regenerate INDEX.md files, kb/index.md, registry.yaml")
-    command("lint", _lint, "validate frontmatter, links, raw immutability, PII")
+    sub = command("lint", _lint, "validate frontmatter, links, raw immutability, PII")
+    sub.add_argument(
+        "--fix-pii", action="store_true", help="mask matches of mask rules in kb/ docs"
+    )
 
     sub = command("upgrade", _upgrade, "refresh AGENTS.md, skills, and CI that keel manages")
     sub.add_argument(
@@ -433,10 +522,38 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub.add_argument("--classification", default="internal", choices=sorted(CLASSES))
     sub.add_argument("--sheet")
     sub.add_argument("--table")
+    sub.add_argument(
+        "--images", choices=IMAGE_MODES, default="link", help="link, describe, or drop"
+    )
+    sub.add_argument("--origin", help="where the file came from, for example its URL")
+    sub.add_argument("--source-modified", help="when the origin last changed, ISO date or time")
+    sub.add_argument(
+        "--mask-warnings",
+        action="store_true",
+        help="mask IPs, home paths, and emails in the draft; raw/ keeps the original",
+    )
 
     sub = command("capture", _capture, "save the user's exact chat words (stdin) as a raw source")
     sub.add_argument("--title", required=True)
     sub.add_argument("--author", default=os.environ.get("USER", "unknown"))
+    sub.add_argument(
+        "--via",
+        default="agent chat",
+        help='where the text came from. "cmd: <command>" stores command output in raw/cmd/',
+    )
+
+    sub = command("import", _import, "move a Karpathy-style LLM wiki into this KB, dry run first")
+    sub.add_argument("wiki", help="folder of the old wiki")
+    sub.add_argument("--apply", action="store_true", help="write the KB; without it, only report")
+    sub.add_argument(
+        "--skip-blocked", action="store_true", help="leave out pages with secrets or PII"
+    )
+    sub.add_argument("--owner", default=os.environ.get("USER", "unknown"))
+    sub.add_argument("--classification", default="internal", choices=sorted(CLASSES))
+
+    sub = command("propose", _propose, "git mode: commit KB changes on a new branch for review")
+    sub.add_argument("--branch", required=True, help="new branch name, for example kb/refund-limit")
+    sub.add_argument("--message", default="docs: update knowledge base")
 
     sub = command("new", _new, "create a doc from a template with a stable id")
     sub.add_argument("type", help=DOC_TYPES)

@@ -1,6 +1,7 @@
 """Smallest checks that fail if config, safety guards, PII packs, search, or docs links break."""
 
 import contextlib
+import csv
 import datetime as dt
 import io
 import re
@@ -13,10 +14,11 @@ from typing import ClassVar
 from keel import cli
 from keel.connectors import connector_problems, is_connector
 from keel.db import has_duckdb
-from keel.kb import PACKAGE, Doc, Kb
+from keel.ingest import capture, relink_images
+from keel.kb import PACKAGE, PINNED_REPO, Doc, Kb
 from keel.lint import missing_fields
 from keel.metrics import metric_query
-from keel.pii import load_pii
+from keel.pii import Finding, load_pii
 from keel.search import search
 from keel.text import term_pattern, tokenize
 
@@ -26,15 +28,23 @@ KB = Kb.load(DEMO)
 HAS_DB = has_duckdb() and KB.db_path.exists()
 
 
-def run(*argv: str) -> tuple[int, str]:
-    """Run a CLI command, return (exit code, stdout + stderr)."""
+def run_main(*argv: str) -> tuple[int, str]:
+    """Run the CLI with these arguments, return (exit code, stdout + stderr)."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
         try:
-            code = cli.main(["-C", str(DEMO), *argv])
+            code = cli.main(list(argv))
         except SystemExit as e:
             code = int(e.code or 0)
     return code, out.getvalue()
+
+
+def run(*argv: str) -> tuple[int, str]:
+    return run_main("-C", str(DEMO), *argv)
+
+
+def run_in(folder: str, *argv: str) -> tuple[int, str]:
+    return run_main("-C", folder, *argv)
 
 
 def ids(query: str, n: int = 5) -> list[str]:
@@ -93,11 +103,92 @@ class LauncherTest(unittest.TestCase):
         self.assertIn("keel ", out.stdout)
 
 
+class SourcePathTest(unittest.TestCase):
+    def test_sources_must_stay_inside_the_kb(self) -> None:
+        for source in ("/etc/hosts", "~/.ssh/id_rsa", "../../README.md", "C:\\Windows\\x"):
+            self.assertIsNone(KB.local_source(source), source)
+        self.assertEqual(
+            KB.local_source("raw/sales/orders.csv"), KB.root / "raw" / "sales" / "orders.csv"
+        )
+
+    def test_lint_and_index_refuse_outside_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            run_main("init", f"{tmp}/kb", "--mode", "local")
+            card = Path(tmp) / "kb" / "kb" / "data-dictionary" / "leak.md"
+            card.parent.mkdir(parents=True)
+            card.write_text(
+                "---\nid: data-leak\ntitle: Leak\nsummary: x\ntype: data-dictionary\n"
+                "status: draft\ntable: leak\nsources: [/etc/hosts]\n---\n"
+            )
+            code, out = run_in(f"{tmp}/kb", "lint")
+            self.assertEqual(code, 1)
+            self.assertIn("must be a relative path inside the KB", out)
+            _, out = run_in(f"{tmp}/kb", "index")
+            self.assertIn("leak (no raw file)", out)
+
+
+class LiveSourceTest(unittest.TestCase):
+    def test_repo_sources_must_pin_a_commit(self) -> None:
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        pinned = f"repo:https://github.com/acme/infra@{sha}:deploy/app.yaml#L10-L20"
+        self.assertTrue(PINNED_REPO.match(pinned))
+        for loose in (
+            "repo:https://github.com/acme/infra:deploy/app.yaml",
+            f"repo:x@{sha[:7]}:a.md",
+        ):
+            self.assertFalse(PINNED_REPO.match(loose), loose)
+
+    def test_command_output_is_captured_with_its_command(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            run_main("init", f"{tmp}/kb", "--mode", "local")
+            kb = Kb.load(Path(tmp) / "kb")
+            path = capture(kb, "3/3 pods ready", "app pods", "me", "cmd: kubectl get pods -n app")
+            self.assertEqual(path.parent.name, "cmd")
+            self.assertIn("via: cmd: kubectl get pods -n app", path.read_text())
+            self.assertIn("cmd:me", kb.manifest.read_text())
+
+
+class IngestTest(unittest.TestCase):
+    def test_origin_is_recorded_and_old_manifests_upgrade(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            run_main("init", f"{tmp}/kb", "--mode", "local")
+            manifest = Path(tmp) / "kb" / "raw" / "MANIFEST.csv"
+            old = "path,sha256,origin,ingested_at,classification\n"
+            old += "raw/a.md,abc,file:a.md,2026-01-01,internal\n"
+            manifest.write_text(old)
+            note = Path(tmp) / "policy.md"
+            note.write_text("# Refund policy\n\nRefunds within 30 days.\n")
+            url = "https://wiki.example.com/policy"
+            code, out = run_in(
+                f"{tmp}/kb",
+                "ingest",
+                str(note),
+                "--domain",
+                "sales",
+                "--origin",
+                url,
+                "--source-modified",
+                "2026-11-30",
+            )
+            self.assertEqual(code, 0, out)
+            with manifest.open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(rows[0]["origin_url"], "")
+            self.assertEqual(rows[-1]["origin_url"], url)
+            self.assertEqual(rows[-1]["source_modified"], "2026-11-30")
+
+    def test_image_links_point_at_raw(self) -> None:
+        moves = {"policy_artifacts/image_000.png": "../raw/sales/policy.assets/image_000.png"}
+        markdown = "Text ![Image](policy_artifacts/image_000.png) more"
+        self.assertEqual(
+            relink_images(markdown, moves),
+            "Text ![Image](../raw/sales/policy.assets/image_000.png) more",
+        )
+
+
 class PiiTest(unittest.TestCase):
     def test_default_pack(self) -> None:
-        found = {
-            label for _, label in KB.pii.scan("card 4111 1111 1111 1111 and mail a@example.com")
-        }
+        found = {f.label for f in KB.pii.scan("card 4111 1111 1111 1111 and mail a@example.com")}
         self.assertIn("card number", found)
         self.assertIn("email address", found)
 
@@ -108,6 +199,27 @@ class PiiTest(unittest.TestCase):
             "The token = refreshed daily",
         ):
             self.assertEqual(KB.pii.scan(text), [], text)
+
+    def test_secrets_block_and_infra_warns(self) -> None:
+        secrets = {
+            "AKIA" + "ABCDEFGHIJKLMNOP": "cloud access key ID",
+            "LTAI" + "5tABCDEFGHIJKLMN": "cloud access key ID",
+            "-----BEGIN RSA " + "PRIVATE KEY-----": "private key",
+            "ghp_" + "a" * 36: "access token",
+        }
+        for text, label in secrets.items():
+            self.assertIn(Finding(label, "error", "block"), KB.pii.scan(f"key {text} here"), label)
+        ip = Finding("private IP address", "warn", "warn")
+        self.assertIn(ip, KB.pii.scan("node 10.12.3.4 down"))
+        self.assertIn(Finding("home folder path", "warn", "warn"), KB.pii.scan("see /Users/alice"))
+        self.assertEqual(KB.pii.scan("keel 0.2.10 and 8.8.8.8"), [])
+
+    def test_mask_keeps_text_readable(self) -> None:
+        names = {"private IP address", "home folder path"}
+        masked = KB.pii.mask("ssh to 192.168.1.20 from /home/bob", names)
+        self.assertEqual(
+            masked, "ssh to [masked private IP address] from [masked home folder path]"
+        )
 
     def test_every_pack_compiles(self) -> None:
         packs = tuple(p.stem for p in (PACKAGE / "pii").glob("*.json"))
@@ -161,7 +273,7 @@ class ModeTest(unittest.TestCase):
 
 class ConnectorTest(unittest.TestCase):
     def test_demo_card_meets_the_contract(self) -> None:
-        doc = Doc.load(KB.kb / "sources" / "sales" / "analytics-db.md")
+        doc = Doc.load(KB.kb / "sources" / "sales" / "sales-analytics-db.md")
         self.assertTrue(is_connector(doc.meta))
         self.assertEqual(connector_problems(doc.meta, doc.body)[0], [])
 
@@ -201,8 +313,20 @@ class MetricTest(unittest.TestCase):
         self.assertIn("4171.0", out)
 
     def test_metric_query_is_read(self) -> None:
-        doc = Doc.load(KB.kb / "metrics" / "net-sales.md")
+        doc = Doc.load(KB.kb / "metrics" / "sales-net-sales.md")
         self.assertIn("{start}", metric_query(doc.body))
+
+
+class ReadTest(unittest.TestCase):
+    def test_toc_lists_sections_with_words(self) -> None:
+        code, out = run("get", "sales-process-a-refund", "--toc")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"L24\s+\d+ words  ## Steps")
+        self.assertIn("tokens)", out)
+
+    def test_snippets_name_their_section(self) -> None:
+        hit = search(KB, "refund above 200", n=1)[0]
+        self.assertIn("Steps", {s.heading for s in hit.snippets})
 
 
 class DocsTest(unittest.TestCase):

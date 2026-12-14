@@ -51,7 +51,7 @@ jobs:
       - name: Demo generated files are committed
         run: |
           d=examples/acme-kb
-          git diff --exit-code -- "$d/kb/index.md" "$d/kb/docs/*/INDEX.md" "$d/registry.yaml" || (echo "Run bin/keel -C $d index and commit" && exit 1)
+          git diff --exit-code -- "$d/kb/index.md" "$d/kb/docs/*/INDEX*.md" "$d/registry.yaml" || (echo "Run bin/keel -C $d index and commit" && exit 1)
       - name: Demo files keel manages are current
         run: bin/keel -C examples/acme-kb upgrade --check
       - name: Unit tests (safety, PII, search, init, upgrade, docs links, style)

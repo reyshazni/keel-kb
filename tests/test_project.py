@@ -2,8 +2,11 @@
 
 import contextlib
 import io
+import shutil
+import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from keel import cli
@@ -75,6 +78,59 @@ class DiscoveryTest(unittest.TestCase):
             with self.assertRaises(KeelError) as raised:
                 Kb.load(Path(tmp))
             self.assertIn("uv tool upgrade keel-kb", str(raised.exception))
+
+
+class IndexTest(unittest.TestCase):
+    def test_big_domain_index_splits_into_parts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            keel("init", f"{tmp}/kb", "--mode", "local")
+            folder = Path(tmp) / "kb" / "kb" / "docs" / "ops"
+            folder.mkdir(parents=True)
+            for i in range(250):
+                note = f"id: ops-n{i:03d}\ntitle: N{i}\nsummary: s\ntype: note\n"
+                note += "domain: ops\nstatus: active"
+                (folder / f"n{i:03d}.md").write_text(f"---\n{note}\n---\n\nbody\n")
+            self.assertEqual(keel("-C", f"{tmp}/kb", "index")[0], 0)
+            self.assertEqual(
+                sorted(p.name for p in folder.glob("INDEX*.md")),
+                ["INDEX-1.md", "INDEX-2.md", "INDEX.md"],
+            )
+            self.assertIn("250 docs in 2 parts", (folder / "INDEX.md").read_text())
+            code, out = keel("-C", f"{tmp}/kb", "lint")
+            self.assertEqual(code, 0, out)
+            self.assertIn("lint: 251 docs", out)
+
+    def test_root_index_sends_agents_to_search(self) -> None:
+        self.assertIn("Agents: run `keel search` first", (DEMO / "kb" / "index.md").read_text())
+
+
+@unittest.skipUnless(shutil.which("git"), "needs git")
+class ProposeTest(unittest.TestCase):
+    def test_propose_commits_only_kb_paths_on_a_branch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "kb"
+            keel("init", str(home), "--mode", "git")
+            git = ["git", "-C", str(home), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+            subprocess.run([*git, "add", "-A"], check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "init"], check=True)
+            note = (
+                "id: ops-a\ntitle: A\nsummary: s\ntype: note\ndomain: ops\nowner: me\nstatus: draft"
+            )
+            note += "\nclassification: internal\nsources: []\nlast_reviewed: 2026-12-14"
+            note += "\nreview_by: 2027-06-14"
+            (home / "kb" / "docs" / "ops").mkdir(parents=True)
+            (home / "kb" / "docs" / "ops" / "a.md").write_text(f"---\n{note}\n---\n\nx\n")
+            (home / "scratch.txt").write_text("not knowledge")
+            env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com"}
+            env |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+            with unittest.mock.patch.dict("os.environ", env):
+                code, out = keel("-C", str(home), "propose", "--branch", "kb/a")
+            self.assertEqual(code, 0, out)
+            show = [*git, "show", "--name-only", "--format=", "HEAD"]
+            files = subprocess.run(show, capture_output=True, text=True, check=True).stdout
+            self.assertIn("kb/docs/ops/a.md", files)
+            self.assertNotIn("scratch.txt", files)
 
 
 class VersionTest(unittest.TestCase):

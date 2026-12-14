@@ -28,21 +28,24 @@ Install with `uv tool install keel-kb`. Every command except `init` and `hints` 
 |---|---|---|---|
 | `init` | `folder`, `--mode git\|local`, `--name N`, `--demo` | `.`, `--mode git` | Makes a KB folder. `--demo` copies the Acme Bikes demo. Refuses a folder that has `keel.yaml` |
 | `upgrade` | `--check` | | Rewrites the files keel manages and prints the diff. `--check` changes nothing and exits 1 if any differ. See [Upgrade](../guides/upgrade.md) |
+| `hook` | `pre-tool` | | A Claude Code PreToolUse hook. It reads the tool call on stdin and exits 2 with a reason when the call writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, or outside the KB. `keel init` registers it in `.claude/settings.json` |
 | `hints` | `kind` | list | Connector probe hints: `postgres`, `bigquery`, `grafana`, `kubernetes` |
-| `search` | `query...`, `-n N`, `--domain D`, `--all`, `--json` | `-n 5` | Ranked docs with title, summary, and 2 snippets. `--all` includes archived docs |
-| `get` | `ref`, `--section HEADING`, `--lines A:B` | whole doc | Prints a doc by id or path, or one section, or a line range |
+| `search` | `query...`, `-n N`, `--domain D`, `--all`, `--json` | `-n 5` | Ranked docs with title, summary, and 2 snippets. Each snippet names its section, ready for `get --section`. `--all` includes archived docs |
+| `get` | `ref`, `--section HEADING`, `--lines A:B`, `--toc` | whole doc | Prints a doc by id or path, or one section, or a line range. The header shows the token estimate (characters / 4). `--toc` lists headings with line numbers and word counts |
 | `glossary` | `term...` | all rows | Glossary rows that match the term or an alias |
 | `source` | `ref`, `--tool NAME` | list all | Lists pointer and connector cards, or prints one. `--tool` prints the connector card for a tool, or exits 1 with a pointer to `kb-connect` |
 | `schema` | `table` | all | Data-dictionary cards and DuckDB columns |
 | `metric` | `ref...`, `--from YYYY-MM-DD`, `--to YYYY-MM-DD` (exclusive) | | Shows a defined metric, or runs it for the period. If the word matches several metrics, lists them and exits 2 |
 | `sql` | `query...`, `--limit N` | `--limit 200` | One read-only `select` or `with` statement over DuckDB tables |
 | `graph` | `neighbors\|path\|orphans\|export\|build`, `ref`, `--to`, `--depth`, `--rel`, `--limit`, `--format mermaid\|dot\|json` | `--depth 1`, `--limit 15`, `--format mermaid` | Graph traversal. See [Doc format](doc-format.md#graph-relations) |
-| `index` | none | | Writes `kb/index.md`, `kb/docs/*/INDEX.md`, `registry.yaml`, `.index/`, and loads DuckDB tables |
-| `lint` | none | | Checks frontmatter, ids, domains, links, relations, raw sha256, PII. Exit 1 on any error |
+| `index` | none | | Writes `kb/index.md`, `kb/docs/*/INDEX.md`, `registry.yaml`, `.index/`, and loads DuckDB tables. A domain with more than 200 docs gets `INDEX-1.md`, `INDEX-2.md`, and so on, listed in its `INDEX.md`. Lint warns when an index passes 25 KB, because agents should search, not read it whole |
+| `lint` | `--fix-pii` | | Checks frontmatter, ids, domains, links, relations, raw sha256, PII. Exit 1 on any error. `--fix-pii` first masks matches of `mask` rules in `kb/` docs, never in `raw/` |
 | `stale` | `--within DAYS` | 30 | Active docs whose `review_by` is within DAYS |
-| `ingest` | `file`, `--domain D` (required), `--classification`, `--sheet`, `--table` | `internal` | Copies the original into `raw/`, then makes an `inbox/` draft or a DuckDB table and a data-dictionary card |
-| `capture` | `--title T` (required), `--author A`, text on stdin | `$USER` | Saves the user's exact words to `raw/chat/` |
-| `new` | `type`, `--domain D`, `--slug S` | | Makes a doc from `templates/<type>.md` (yours, else keel's) with id `<domain>-<slug>` |
+| `ingest` | `file`, `--domain D` (required), `--classification`, `--sheet`, `--table`, `--mask-warnings`, `--images link\|describe\|drop`, `--origin URL`, `--source-modified TIME` | `internal`, `--images link` | Copies the original into `raw/`, then makes an `inbox/` draft or a DuckDB table and a data-dictionary card. Errors (secrets, cards) block. `--mask-warnings` replaces warnings (IPs, home paths, emails) in the draft with `[masked ...]`. `raw/` always keeps the original. `--images link` saves images from PDF, Word, and PowerPoint next to the original in `raw/`, and the draft links to them (needs docling). `describe` also adds model-written descriptions, marked as unverified. `--origin` and `--source-modified` record where the file came from in `raw/MANIFEST.csv` |
+| `capture` | `--title T` (required), `--author A`, `--via V`, text on stdin | `$USER`, `--via "agent chat"` | Saves the user's exact words to `raw/chat/`. With `--via "cmd: <command>"`, saves a command's output to `raw/cmd/` with the command and the time, so a live fact has a dated, hashed source |
+| `import` | `wiki`, `--apply`, `--skip-blocked`, `--owner`, `--classification` | dry run | Moves a Karpathy-style LLM wiki into this KB. See [Upgrade](../guides/upgrade.md#move-from-an-llm-wiki) |
+| `propose` | `--branch B` (required), `--message M` | `docs: update knowledge base` | Git mode only. Runs `index` and `lint`, then commits only `kb/`, `raw/`, `evals/`, and `registry.yaml` on a new branch, and prints the commit. Push it and open a pull request for review |
+| `new` | `type`, `--domain D`, `--slug S` | | Makes `<id>.md` from `templates/<type>.md` (yours, else keel's), with id `<domain>-<slug>` |
 | `eval` | `-k K`, `--min R` | `-k 5`, `--min 0.8` | recall@k and MRR on `evals/golden.jsonl`. Exit 1 below `--min` |
 
 ## Exit codes
@@ -63,4 +66,4 @@ Install with `uv tool install keel-kb`. Every command except `init` and `hints` 
 | id | 3 |
 | body | 1, at most 5 |
 
-Coverage bonus: `4 * covered^2 / groups`. A group is one query term, or one matched glossary row with its aliases. `deprecated` and `superseded` docs score 0.3 times. Ties break on the doc id, so the order is the same on every run.
+Each term's points are multiplied by its IDF, scaled so a term in 1 doc counts 1 and a term in every doc counts almost 0. Coverage bonus: `4 * groups * (covered IDF / total IDF)^2`. With a fresh `.index/search.sqlite`, only the top 200 docs by FTS5 BM25 are scored. A group is one query term, or one matched glossary row with its aliases. `deprecated` and `superseded` docs score 0.3 times. Ties break on the doc id, so the order is the same on every run.
