@@ -281,7 +281,7 @@ def _ingest(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _capture(kb: Kb, args: argparse.Namespace) -> int:
-    path = capture(kb, sys.stdin.read(), args.title, args.author)
+    path = capture(kb, sys.stdin.read(), args.title, args.author, args.via)
     print(f"captured: {kb.rel(path)}")
     return 0
 
@@ -471,6 +471,11 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub = command("capture", _capture, "save the user's exact chat words (stdin) as a raw source")
     sub.add_argument("--title", required=True)
     sub.add_argument("--author", default=os.environ.get("USER", "unknown"))
+    sub.add_argument(
+        "--via",
+        default="agent chat",
+        help='where the text came from. "cmd: <command>" stores command output in raw/cmd/',
+    )
 
     sub = command("new", _new, "create a doc from a template with a stable id")
     sub.add_argument("type", help=DOC_TYPES)

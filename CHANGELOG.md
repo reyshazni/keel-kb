@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Live sources: `repo:<remote>@<40-char sha>:<path>` cites a file in a git repository at one commit. Lint rejects a `repo:` source without the full commit. `keel capture --via "cmd: <command>"` saves command output to `raw/cmd/` with the command, time, and hash. The kb-add skill uses both.
 - Write guard: `.claude/settings.json` is now managed, and it registers `keel hook pre-tool`. The hook blocks agent writes (Edit, Write, and common shell writes such as `cp`, `>`, `sed -i`) to `raw/`, `data/`, `.index/`, generated files, files keel manages, and paths outside the KB. Put your own settings in `.claude/settings.local.json`.
 - PII: the `default` pack now blocks cloud access key IDs (AWS, Alibaba Cloud), private keys, service account keys, and GitHub, GitLab, and Slack tokens. It warns on private IP addresses and home folder paths. `keel ingest --mask-warnings` masks warnings in the draft and keeps `raw/` unchanged.
 - Fix: `sources` must be relative paths inside the KB. Before, an absolute path such as `/etc/hosts` passed lint, and `keel index` loaded it into DuckDB, where `keel sql` could read it.

@@ -25,7 +25,7 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 | `owner` | string | A role or a name |
 | `status` | enum | `draft`, `active`, `deprecated`, `superseded`, `archived` |
 | `classification` | enum | `public`, `internal`, `confidential`. `restricted` is never allowed in the repo |
-| `sources` | list | Relative paths inside the KB, such as `raw/...`, or URLs (`https://`, `gdrive:`, `sheet:`, `db:`). Absolute paths, `~`, and `../` paths fail lint and are never loaded. An active doc needs at least one, except a `source` card |
+| `sources` | list | Relative paths inside the KB, such as `raw/...`, URLs (`https://`, `gdrive:`, `sheet:`, `db:`), or a file in a git repository pinned to one commit: `repo:<remote>@<40-char sha>:<path>`, optionally with `#L10-L20`. A `repo:` source without the full commit fails lint. Absolute paths, `~`, and `../` paths fail lint and are never loaded. An active doc needs at least one, except a `source` card |
 | `last_reviewed` | date | `YYYY-MM-DD` |
 | `review_by` | date | `YYYY-MM-DD`. `keel new` sets it to today plus `review_months` |
 | `aliases` | list | Synonyms in every configured language |

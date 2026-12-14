@@ -8,6 +8,8 @@ description: Add or update knowledge from the user's chat text or from a file (P
 Goal: turn the user's input into a correct, reviewed KB doc with a traceable source. Never invent content.
 
 ## 1. Capture the source (always first)
+- **Live fact** (a cluster, a dashboard, a database): run the read-only command, then save its output with `keel capture --title "<what>" --via "cmd: <the command>"`. Cite the file it prints. Never cite a live system without a capture.
+- **File in a git repository**: cite it pinned, `repo:<remote>@<full commit sha>:<path>#L10-L20`. Get the sha with `git rev-parse HEAD` in that repository.
 - **Chat text**: pipe the user's exact words (verbatim, not your paraphrase) into
   `keel capture --title "<short title>"` . Use a heredoc: `keel capture --title "x" <<'TXT' ... TXT`.
 - **File**: `keel ingest "<path>" --domain <domain> [--classification internal|confidential]`

@@ -11,7 +11,7 @@ from keel.connectors import connector_problems, is_connector
 from keel.frontmatter import Meta
 from keel.graph import RELATIONS, WIKILINK
 from keel.ingest import sha256
-from keel.kb import DATE, EXTERNAL_SOURCE, Doc, Kb, today
+from keel.kb import DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, today
 from keel.metrics import ENGINES, metric_query
 from keel.pii import Level
 
@@ -87,8 +87,8 @@ def lint(kb: Kb) -> Findings:
         findings.add(where, _check_doc(kb, doc, ids, last_seen.get(doc.id)))
         if doc.id:
             last_seen[doc.id] = where
-    chat = kb.raw / "chat"
-    for path in chat.rglob("*.md") if chat.exists() else []:
+    captured = [p for folder in ("chat", "cmd") for p in (kb.raw / folder).rglob("*.md")]
+    for path in captured:
         findings.add(
             kb.rel(path), _check_pii(kb, path.read_text(encoding="utf-8", errors="replace"))
         )
@@ -165,6 +165,12 @@ def _check_references(kb: Kb, doc: Doc, ids: set[str]) -> Iterator[Issue]:
     if kb.config.mode == "git" and doc.type != "source" and doc.status == "active" and not sources:
         yield "error", "active doc needs at least one entry in sources"
     for source in sources:
+        if source.startswith("repo:") and not PINNED_REPO.match(source):
+            yield (
+                "error",
+                f"source '{source}' must pin a commit: repo:<remote>@<40-char sha>:<path>",
+            )
+            continue
         if EXTERNAL_SOURCE.match(source):
             continue
         path = kb.local_source(source)

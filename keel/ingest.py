@@ -200,8 +200,8 @@ def _ingest_document(kb: Kb, original: Original) -> list[str]:
     return [*output, f"draft ({len(markdown.split())} words, via {tool}): {kb.rel(draft)}"]
 
 
-def capture(kb: Kb, text: str, title: str, author: str) -> Path:
-    """Save the user's exact words as a raw source, unless they hold personal data or secrets."""
+def capture(kb: Kb, text: str, title: str, author: str, via: str = "agent chat") -> Path:
+    """Save exact words, or a command's output when via starts with "cmd:", as a raw source."""
     text = text.strip()
     if not text:
         msg = "pipe the user's exact words on stdin"
@@ -210,13 +210,14 @@ def capture(kb: Kb, text: str, title: str, author: str) -> Path:
         if level == "error":
             msg = f"blocked: input contains a possible {label}. Remove it first."
             raise KeelError(msg)
-    folder = kb.raw / "chat"
+    kind = "cmd" if via.startswith("cmd:") else "chat"
+    folder = kb.raw / kind
     folder.mkdir(parents=True, exist_ok=True)
     stem = f"{today().isoformat()}-{slugify(title)}"
     path, n = folder / f"{stem}.md", 2
     while path.exists():
         path, n = folder / f"{stem}-{n}.md", n + 1
-    meta = f"captured_at: {_now()}\nauthor: {author}\nvia: agent chat\ntitle: {title}"
+    meta = f"captured_at: {_now()}\nauthor: {author}\nvia: {via}\ntitle: {title}"
     path.write_text(f"---\n{meta}\n---\n\n{text}\n", encoding="utf-8")
-    _manifest_add(kb, path, f"chat:{author}", "internal")
+    _manifest_add(kb, path, f"{kind}:{author}", "internal")
     return path

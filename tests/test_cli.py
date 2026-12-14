@@ -13,7 +13,8 @@ from typing import ClassVar
 from keel import cli
 from keel.connectors import connector_problems, is_connector
 from keel.db import has_duckdb
-from keel.kb import PACKAGE, Doc, Kb
+from keel.ingest import capture
+from keel.kb import PACKAGE, PINNED_REPO, Doc, Kb
 from keel.lint import missing_fields
 from keel.metrics import metric_query
 from keel.pii import load_pii
@@ -123,6 +124,27 @@ class SourcePathTest(unittest.TestCase):
             self.assertIn("must be a relative path inside the KB", out)
             _, out = run_in(f"{tmp}/kb", "index")
             self.assertIn("leak (no raw file)", out)
+
+
+class LiveSourceTest(unittest.TestCase):
+    def test_repo_sources_must_pin_a_commit(self) -> None:
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        pinned = f"repo:https://github.com/acme/infra@{sha}:deploy/app.yaml#L10-L20"
+        self.assertTrue(PINNED_REPO.match(pinned))
+        for loose in (
+            "repo:https://github.com/acme/infra:deploy/app.yaml",
+            f"repo:x@{sha[:7]}:a.md",
+        ):
+            self.assertFalse(PINNED_REPO.match(loose), loose)
+
+    def test_command_output_is_captured_with_its_command(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            run_main("init", f"{tmp}/kb", "--mode", "local")
+            kb = Kb.load(Path(tmp) / "kb")
+            path = capture(kb, "3/3 pods ready", "app pods", "me", "cmd: kubectl get pods -n app")
+            self.assertEqual(path.parent.name, "cmd")
+            self.assertIn("via: cmd: kubectl get pods -n app", path.read_text())
+            self.assertIn("cmd:me", kb.manifest.read_text())
 
 
 class PiiTest(unittest.TestCase):
