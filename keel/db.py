@@ -146,7 +146,8 @@ def load_tables(kb: Kb, docs: list[Doc]) -> str:
     loaded = []
     for card in cards:
         table = card.field("table")
-        raw = next((kb.root / s for s in card.items("sources") if (kb.root / s).is_file()), None)
+        paths = (kb.local_source(s) for s in card.items("sources"))
+        raw = next((p for p in paths if p is not None and p.is_file()), None)
         if raw is None:
             loaded.append(f"{table} (no raw file)")
             continue

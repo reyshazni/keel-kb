@@ -11,7 +11,7 @@ from keel.connectors import connector_problems, is_connector
 from keel.frontmatter import Meta
 from keel.graph import RELATIONS, WIKILINK
 from keel.ingest import sha256
-from keel.kb import DATE, Doc, Kb, today
+from keel.kb import DATE, EXTERNAL_SOURCE, Doc, Kb, today
 from keel.metrics import ENGINES, metric_query
 from keel.pii import Level
 
@@ -47,7 +47,6 @@ REQUIRED = (
     "review_by",
 )
 MAX_WORDS = 1500
-EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:)")
 MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 TODO = re.compile(r"\bTODO\b")
@@ -166,7 +165,12 @@ def _check_references(kb: Kb, doc: Doc, ids: set[str]) -> Iterator[Issue]:
     if kb.config.mode == "git" and doc.type != "source" and doc.status == "active" and not sources:
         yield "error", "active doc needs at least one entry in sources"
     for source in sources:
-        if not EXTERNAL_SOURCE.match(source) and not (kb.root / source).exists():
+        if EXTERNAL_SOURCE.match(source):
+            continue
+        path = kb.local_source(source)
+        if path is None:
+            yield "error", f"source '{source}' must be a relative path inside the KB"
+        elif not path.exists():
             yield "error", f"source '{source}' does not exist"
     yield from _check_links(doc, ids)
 

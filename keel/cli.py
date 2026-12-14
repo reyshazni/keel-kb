@@ -14,7 +14,7 @@ from keel.errors import KeelError
 from keel.evals import run_eval
 from keel.index import build_index
 from keel.ingest import Original, capture, ingest
-from keel.kb import Doc, Kb
+from keel.kb import EXTERNAL_SOURCE, Doc, Kb
 from keel.lint import CLASSES, lint, stale
 from keel.metrics import bind_period, check_date, find_metrics, metric_query
 from keel.scaffold import new_doc
@@ -96,7 +96,7 @@ def _get(kb: Kb, args: argparse.Namespace) -> int:
     print(f"# {kb.show(path)}  (lines {start}-{end} of {len(lines)})")
     sources = doc.items("sources")
     if sources:
-        shown = (s if ":" in s.split("/")[0] else kb.show(kb.root / s) for s in sources)
+        shown = (s if EXTERNAL_SOURCE.match(s) else kb.show(kb.root / s) for s in sources)
         print("# sources: " + ", ".join(shown))
     for line in lines[start - 1 : end]:
         print(line)

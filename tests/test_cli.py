@@ -26,15 +26,23 @@ KB = Kb.load(DEMO)
 HAS_DB = has_duckdb() and KB.db_path.exists()
 
 
-def run(*argv: str) -> tuple[int, str]:
-    """Run a CLI command, return (exit code, stdout + stderr)."""
+def run_main(*argv: str) -> tuple[int, str]:
+    """Run the CLI with these arguments, return (exit code, stdout + stderr)."""
     out = io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
         try:
-            code = cli.main(["-C", str(DEMO), *argv])
+            code = cli.main(list(argv))
         except SystemExit as e:
             code = int(e.code or 0)
     return code, out.getvalue()
+
+
+def run(*argv: str) -> tuple[int, str]:
+    return run_main("-C", str(DEMO), *argv)
+
+
+def run_in(folder: str, *argv: str) -> tuple[int, str]:
+    return run_main("-C", folder, *argv)
 
 
 def ids(query: str, n: int = 5) -> list[str]:
@@ -91,6 +99,30 @@ class LauncherTest(unittest.TestCase):
             )
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("keel ", out.stdout)
+
+
+class SourcePathTest(unittest.TestCase):
+    def test_sources_must_stay_inside_the_kb(self) -> None:
+        for source in ("/etc/hosts", "~/.ssh/id_rsa", "../../README.md", "C:\\Windows\\x"):
+            self.assertIsNone(KB.local_source(source), source)
+        self.assertEqual(
+            KB.local_source("raw/sales/orders.csv"), KB.root / "raw" / "sales" / "orders.csv"
+        )
+
+    def test_lint_and_index_refuse_outside_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            run_main("init", f"{tmp}/kb", "--mode", "local")
+            card = Path(tmp) / "kb" / "kb" / "data-dictionary" / "leak.md"
+            card.parent.mkdir(parents=True)
+            card.write_text(
+                "---\nid: data-leak\ntitle: Leak\nsummary: x\ntype: data-dictionary\n"
+                "status: draft\ntable: leak\nsources: [/etc/hosts]\n---\n"
+            )
+            code, out = run_in(f"{tmp}/kb", "lint")
+            self.assertEqual(code, 1)
+            self.assertIn("must be a relative path inside the KB", out)
+            _, out = run_in(f"{tmp}/kb", "index")
+            self.assertIn("leak (no raw file)", out)
 
 
 class PiiTest(unittest.TestCase):

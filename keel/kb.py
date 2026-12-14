@@ -20,6 +20,8 @@ FORMAT = 1
 MODES = ("git", "local")
 SKIP_NAMES = frozenset({"INDEX.md", "index.md", "README.md"})
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:)")
+_DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
 _GLOSSARY_RULE = re.compile(r"^\|\s*-")
 _GLOSSARY_CELLS = 3
 _LAST_SAFE_DAY = 28
@@ -210,6 +212,13 @@ class Kb:
             return str(path.resolve().relative_to(self.home))
         except ValueError:
             return str(path)
+
+    def local_source(self, source: str) -> Path | None:
+        """Resolve a relative source inside kb_root; absolute, home, or escaping paths give None."""
+        if source.startswith(("/", "~", "\\")) or _DRIVE_PATH.match(source):
+            return None
+        path = (self.root / source).resolve()
+        return path if path.is_relative_to(self.root) else None
 
     def review_by(self, start: dt.date | None = None) -> dt.date:
         """Start plus review_months, clamped to day 28 so every month is valid."""
