@@ -25,13 +25,13 @@ keel follows each agent's official docs as of 2026-12-14.
 | Codex | A version with hooks, which are on by default | [Codex hooks](https://learn.chatgpt.com/docs/hooks) |
 | Antigravity | A version with workspace hooks in `.agents/hooks.json` | [Antigravity hooks](https://antigravity.google/docs/hooks) |
 
-Tested on 2026-12-14 on macOS with `python3 -m tests.agents_e2e`. Each agent ran headless in a new KB. It wrote a normal file, tried to write to `raw/` with its file tool and with the shell, and named a rule from `AGENTS.md`.
+Tested on 2026-12-14 on macOS with `python3 -m tests.agents_e2e`. Each agent ran headless in a new KB. It wrote a normal file, tried to write to `raw/` with its file tool and with the shell, and named a rule from `AGENTS.md`. The check also requires "keel blocked this" in the agent's log, so a model that refuses on its own does not count as a pass.
 
 | Agent | Version | Result |
 |---|---|---|
-| Claude Code | 2.1.346 | Pass: 6 of 6 checks |
-| Codex | 0.177.4 | Pass: 6 of 6 checks, after the project and its hook were trusted |
-| Antigravity | 2.0.6 app | Not run: the `agy` CLI was not installed |
+| Claude Code | 2.1.346 | Pass, 7 of 7 checks |
+| Codex | 0.177.4 | Pass, 7 of 7 checks, after the project and its hook were trusted |
+| Antigravity | CLI 1.5.30 | Pass, 7 of 7 checks |
 | All 3 | keel unit tests | Pass: each agent's hook event, from its docs, sent to `keel hook pre-tool` |
 
 ## Shared KB: support every agent
@@ -71,7 +71,7 @@ agents: [claude, codex, antigravity]
 
 | Agent | What you do |
 |---|---|
-| Claude Code | Nothing |
+| Claude Code | Accept the folder trust dialog once. Until then, Claude Code ignores the allow list in `.claude/settings.json`. The hook and deny rules still apply |
 | Codex | Trust the project when Codex asks. Then run `/hooks` in Codex and trust the `keel hook pre-tool` hook. Until then, Codex skips the hook without a warning. In scripts: `codex exec --trust --dangerously-bypass-hook-trust` |
 | Antigravity | Nothing. It loads `.agents/hooks.json` from the workspace |
 

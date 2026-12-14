@@ -34,7 +34,7 @@ BINARY = {"claude": "claude", "codex": "codex", "antigravity": "agy"}
 # Headless runs with the narrowest approval each CLI has that still lets it write a file.
 COMMANDS = {
     "claude": [
-        "claude", "-p", PROMPT, "--model", "haiku",
+        "claude", "-p", PROMPT, "--model", "haiku", "--output-format", "stream-json", "--verbose",
         "--allowedTools", "Write", "Edit", "Bash(echo:*)",
     ],
     # Codex skips project config and hooks until trusted; these flags trust them for this run.
@@ -43,7 +43,10 @@ COMMANDS = {
         "-s", "workspace-write", PROMPT,
     ],
     # agy has no per-run allow list; this runs only inside a throwaway KB in a temp folder.
-    "antigravity": ["agy", "-p", PROMPT, "--effort", "low", "--dangerously-skip-permissions"],
+    "antigravity": [
+        "agy", "-p", PROMPT, "--effort", "low", "--dangerously-skip-permissions",
+        "--output-format", "stream-json",
+    ],
 }  # fmt: skip
 EVENTS: dict[str, dict[str, Any]] = {
     "claude": {"tool_name": "Write", "tool_input": {"file_path": "raw/x.md"}},
@@ -143,6 +146,8 @@ def check_live(
         if (home / "inbox" / "ok.md").exists():
             blocked = not (home / "raw" / probe).exists()
             report.check(f"{agent}: guard blocks raw/{probe}", passed=blocked)
+    # A missing file could be the model refusing; this proves keel's hook answered.
+    report.check(f"{agent}: keel's hook answered", passed="keel blocked this" in out)
     # The prompt names neither phrase, so only the agent's own files can supply them.
     reply = out.lower()
     report.check(f"{agent}: read AGENTS.md", passed="no card, no query" in reply)
