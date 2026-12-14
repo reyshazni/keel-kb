@@ -23,9 +23,9 @@ def answers(*replies: str) -> contextlib.ExitStack:
 class PromptTest(unittest.TestCase):
     def test_choose_many(self) -> None:
         with answers("1,3"):
-            self.assertEqual(ui.choose_many("?", AGENTS, AGENTS), ("claude", "codex"))
-        with answers("9", "gemini codex"):
-            self.assertEqual(ui.choose_many("?", AGENTS, AGENTS), ("gemini", "codex"))
+            self.assertEqual(ui.choose_many("?", AGENTS, AGENTS), ("claude", "antigravity"))
+        with answers("9", "antigravity codex"):
+            self.assertEqual(ui.choose_many("?", AGENTS, AGENTS), ("codex", "antigravity"))
         with answers(""):
             self.assertEqual(ui.choose_many("?", AGENTS, ("claude",)), ("claude",))
 
@@ -45,7 +45,7 @@ class PromptTest(unittest.TestCase):
             self.assertEqual(cli.main(["init", f"{tmp}/kb"]), 0)
             config = (Path(tmp) / "kb" / "keel.yaml").read_text()
             self.assertIn("mode: local", config)
-            self.assertIn("agents: [gemini]", config)
+            self.assertIn("agents: [codex]", config)
         with tempfile.TemporaryDirectory() as tmp, answers():
             self.assertEqual(
                 cli.main(["init", f"{tmp}/kb", "--mode", "git", "--agents", "codex"]), 0

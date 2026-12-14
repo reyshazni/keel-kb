@@ -17,7 +17,6 @@ DEMO_SKIP = frozenset({"data", ".index", "__pycache__"})
 # Each agent's own files, by path in the KB and asset name. Skills go to .agents/skills for all.
 AGENT_FILES = {
     "claude": {"CLAUDE.md": "CLAUDE.md", ".claude/settings.json": "settings.json"},
-    "gemini": {".gemini/settings.json": "gemini-settings.json"},
     "codex": {".codex/hooks.json": "codex-hooks.json"},
     "antigravity": {".agents/hooks.json": "antigravity-hooks.json"},
 }

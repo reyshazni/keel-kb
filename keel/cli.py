@@ -462,12 +462,12 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
     sub.add_argument(
         "--agents",
-        help="comma list of claude, gemini, codex, antigravity (default all); asks in a terminal",
+        help="comma list of claude, codex, antigravity (default all); asks in a terminal",
     )
     sub.set_defaults(standalone=_init)
 
     sub = commands.add_parser(
-        "hook", help="write guard hook for Claude Code, Gemini CLI, Codex, and Antigravity"
+        "hook", help="write guard hook for Claude Code, Codex, and Antigravity"
     )
     sub.add_argument("event", choices=["pre-tool"])
     sub.set_defaults(standalone=_hook)

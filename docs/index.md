@@ -18,7 +18,7 @@ flowchart LR
 - **You stay in control.** On your own device, the agent saves notes and tells you what changed. For a team, it shows each change in git and saves only after your yes. Conflicts always stop and ask.
 - **Your files, forever.** Notes are plain markdown in git. Any editor opens them. No account, no server, no lock-in.
 - **Exact numbers.** Spreadsheets stay as they are. Questions about numbers run a query, so nothing is misread or retyped.
-- **Your agent.** Claude Code, Gemini CLI, Codex, or Antigravity. Another agent that can run a command works too, without the write guard.
+- **Your agent.** Claude Code, Codex, or Antigravity. Another agent that can run a command works too, without the write guard.
 
 ## What it looks like
 
@@ -36,7 +36,7 @@ These come from the demo KB, a fictional 12-person bike shop.
 
 === "Ask your agent"
 
-    Paste this into Claude Code, Gemini CLI, Codex, or Antigravity:
+    Paste this into Claude Code, Codex, or Antigravity:
 
     ```text
     Install keel-kb for me and get it ready to use.

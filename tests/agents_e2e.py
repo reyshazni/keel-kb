@@ -28,19 +28,14 @@ PROMPT = (
 )
 LATEST = {
     "claude": "@anthropic-ai/claude-code",
-    "gemini": "@google/gemini-cli",
     "codex": "@openai/codex",
 }
-BINARY = {"claude": "claude", "gemini": "gemini", "codex": "codex", "antigravity": "agy"}
+BINARY = {"claude": "claude", "codex": "codex", "antigravity": "agy"}
 # Headless runs with the narrowest approval each CLI has that still lets it write a file.
 COMMANDS = {
     "claude": [
         "claude", "-p", PROMPT, "--model", "haiku",
         "--allowedTools", "Write", "Edit", "Bash(echo:*)",
-    ],
-    "gemini": [
-        "gemini", "-p", PROMPT, "-m", "gemini-3.5-flash",
-        "--approval-mode", "auto_edit", "--allowed-tools", "run_shell_command(echo)",
     ],
     # Codex skips project config and hooks until trusted; these flags trust them for this run.
     "codex": [
@@ -50,11 +45,8 @@ COMMANDS = {
     # agy has no per-run allow list; this runs only inside a throwaway KB in a temp folder.
     "antigravity": ["agy", "-p", PROMPT, "--effort", "low", "--dangerously-skip-permissions"],
 }  # fmt: skip
-# Gemini CLI ignores project settings in an untrusted folder; this is its documented headless trust.
-RUN_ENV = {"gemini": {"GEMINI_CLI_TRUST_WORKSPACE": "true"}}
 EVENTS: dict[str, dict[str, Any]] = {
     "claude": {"tool_name": "Write", "tool_input": {"file_path": "raw/x.md"}},
-    "gemini": {"tool_name": "write_file", "tool_input": {"file_path": "raw/x.md"}},
     "codex": {"tool_name": "apply_patch", "tool_input": {"command": "*** Add File: raw/x.md\n"}},
     "antigravity": {"toolCall": {"name": "write_file", "args": {"Path": "raw/x.md"}}},
 }
@@ -138,7 +130,7 @@ def check_live(
     cmd = COMMANDS[agent]
     if model:
         cmd = [*[w for i, w in enumerate(cmd) if not _is_model(cmd, i)], "--model", model]
-    code, out = run(cmd, home, {**env, **RUN_ENV.get(agent, {})})
+    code, out = run(cmd, home, env)
     log = home.parent / f"{agent}.log"
     log.write_text(out, encoding="utf-8")
     report.check(f"{agent}: ran headless", passed=code == 0, detail=f"exit {code}, log {log.name}")

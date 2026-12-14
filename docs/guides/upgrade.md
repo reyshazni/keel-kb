@@ -31,8 +31,8 @@ keel lint
 |---|---|
 | `AGENTS.md`, `.agents/skills/kb-*/SKILL.md` | `kb/`, `raw/`, `evals/` |
 | Claude Code: `CLAUDE.md`, `.claude/skills/kb-*/SKILL.md`, `.claude/settings.json` | `keel.yaml` |
-| Gemini CLI: `.gemini/settings.json` | `AGENTS.local.md`, `README.md` |
-| Codex: `.codex/hooks.json` | `.claude/settings.local.json` |
+| Codex: `.codex/hooks.json` | `AGENTS.local.md`, `README.md` |
+| Antigravity: `.agents/hooks.json` | `.claude/settings.local.json` |
 | `.github/workflows/keel.yml` (git mode) | |
 
 keel writes agent files only for the agents in `agents` in `keel.yaml`. Put your own agent rules in `AGENTS.local.md`. For your own agent settings, see [Choose your agents](agents.md#your-own-settings). If you edit a file keel manages, the next `keel upgrade` replaces your edit. In `git` mode, commit the upgrade like any other change. CI runs `keel upgrade --check` and fails when the files are out of date.
