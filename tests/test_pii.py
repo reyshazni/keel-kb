@@ -62,6 +62,17 @@ class PolicyTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
+    def test_a_secret_points_to_the_keychain(self) -> None:
+        source = Path(self.tmp.name) / "notes.md"
+        source.write_text("deploy key AKIA" + "ABCDEFGHIJKLMNOP\n")
+        code, out = keel("-C", str(self.home), "ingest", str(source), "--domain", "ops")
+        self.assertEqual(code, 1)
+        self.assertIn("keel hints secrets", out)
+        code, out = keel("hints", "secrets")
+        self.assertEqual(code, 0)
+        self.assertIn("security add-generic-password", out)
+        self.assertIn("secret-tool store", out)
+
     def configure(self, **settings: str) -> Kb:
         config = self.home / "keel.yaml"
         lines = [
@@ -104,7 +115,7 @@ class PolicyTest(unittest.TestCase):
             capture(kb, f"key {KEY}", "key", "me")
 
     def test_lint_fix_pii_masks_docs(self) -> None:
-        self.configure(pii_packs="[default]", pii_warnings="mask", pii_mask="stars")
+        self.configure(pii_packs="[default, infra]", pii_warnings="mask", pii_mask="stars")
         doc = self.home / "kb" / "docs" / "ops" / "ops-db.md"
         doc.parent.mkdir(parents=True)
         meta = "id: ops-db\ntitle: DB\nsummary: s\ntype: note\nstatus: draft"

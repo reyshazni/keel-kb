@@ -51,7 +51,8 @@ The git tag is the version. Nothing else sets it: `pyproject.toml` keeps `0.0.0`
 | Tag format | `v` + SemVer: `v0.0.1`. Release candidate: `v0.0.1rc1` (no hyphen) |
 | Where | A commit on `main` that passed CI. `release.yml` refuses other commits |
 | Notes | `CHANGELOG.md` must have a `## X.Y.Z (YYYY-MM-DD)` section, or the release fails |
-| Patch `vX.Y.Z+1` | Bug fix only |
+| While at `0.0.x` | Any change, also a breaking one, ships as a patch: the design is still settling. Mark breaking changes with "Breaking:" in `CHANGELOG.md` |
+| Patch `vX.Y.Z+1` | Bug fix only, from `0.1.0` on |
 | Minor `vX.Y+1.0` | New feature. Before 1.0, also a breaking change, with "Breaking:" notes and `keel migrate` |
 | Major | After 1.0, any breaking change |
 

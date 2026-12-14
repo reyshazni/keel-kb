@@ -11,7 +11,8 @@ repos: []
 languages: [en]
 # Leave empty to allow any domain, or list them to make lint check every doc.
 domains: []
-# Packs from keel, or your own in pii/<name>.json next to this file. Add id for Indonesia.
+# Packs from keel, or your own in pii/<name>.json next to this file. default: cards, IBAN, secrets.
+# Add contact (email, phone), id (Indonesian NIK, NPWP), or infra (private IPs, home paths).
 pii_packs: [default]
 # What a match does: block, mask, warn, or off. Errors are secrets and cards; warnings are IPs, emails, paths.
 pii_errors: block

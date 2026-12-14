@@ -80,7 +80,11 @@ Masking never changes a file in `raw/`.
 
 Each rule is `[label, regex, check, action]`. `check` is `"luhn"` for card numbers, or `null`. `action` is optional and overrides `pii_errors` or `pii_warnings` for that one rule.
 
-| Pack | Errors | Warnings |
-|---|---|---|
-| `default` | card number, IBAN, credential-looking string, cloud access key ID (AWS, Alibaba Cloud), private key, service account key, GitHub, GitLab, and Slack tokens | phone with country code, email, private IP address, home folder path (`/Users/<name>`, `/home/<name>`, `C:\Users\<name>`) |
-| `id` (Indonesia) | NIK (16 digits), NPWP | Indonesian phone number, passport-like number |
+| Pack | Errors | Warnings | On by default |
+|---|---|---|---|
+| `default` | card number, IBAN. Secrets: credential-looking string, cloud access key ID (AWS, Alibaba Cloud), private key, service account key, GitHub, GitLab, and Slack tokens, meeting passcodes in text and in Teams, Zoom, and Webex links | | Yes |
+| `contact` | | phone with country code, email | No |
+| `infra` | | private IP address, home folder path (`/Users/<name>`, `/home/<name>`) | No |
+| `id` (Indonesia) | NIK (16 digits), NPWP | Indonesian phone number, passport-like number | No |
+
+Turn packs on in `keel.yaml`, for example `pii_packs: [default, contact, id]`. When keel finds a secret, it tells you to store it in your keychain. `keel hints secrets` shows the commands for macOS (`security`) and Linux (`secret-tool`). Windows is not supported yet.

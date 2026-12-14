@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from keel import db
 from keel.errors import KeelError
 from keel.kb import Kb, today
-from keel.pii import Finding
+from keel.pii import KEYCHAIN_HINT, Finding
 from keel.text import slugify
 
 if TYPE_CHECKING:
@@ -204,6 +204,8 @@ def _pii_gate(kb: Kb, text: str, what: str, gate: Gate) -> tuple[str, list[str]]
             f"blocked: {what} contains possible {', '.join(blocked)}. Keep it in its system "
             "of record and add a pointer card instead (keel new source ...)."
         )
+        if any(f.secret for f, act in found if act == "block"):
+            msg += f" {KEYCHAIN_HINT}"
         raise KeelError(msg)
     output = []
     masked = {f.label for f, act in found if act == "mask"}
