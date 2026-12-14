@@ -71,7 +71,7 @@ Or paste one prompt into your agent and let it install and walk you through it: 
 
 ## Status
 
-Version 0.1, not yet released. The CLI and the note format are stable enough to try. Answer-quality benchmarks are still in progress, and the [benchmark page](https://reyshazni.github.io/keel-kb/concepts/benchmark/) says what is measured and what is not.
+Version 0.1, not yet released. The CLI and the note format are stable enough to try. The [benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) measures retrieval only.
 
 ---
 
