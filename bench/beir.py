@@ -20,6 +20,8 @@ REPO = Path(__file__).resolve().parent.parent
 WORK = REPO / "bench" / ".work"
 sys.path.insert(0, str(REPO / "bench"))
 from stats import mean_ci, paired_p  # noqa: E402
+sys.path.insert(0, str(REPO / "keel"))
+from cli import CJK, STOPWORDS_BY_LANG, cjk_bigrams  # noqa: E402
 
 K = 10
 
@@ -28,7 +30,7 @@ def slug(x):
     return "d-" + re.sub(r"[^a-z0-9]+", "-", str(x).lower()).strip("-")
 
 
-def make_kit(root, docs):
+def make_kit(root, docs, lang="en"):
     """A private copy of the keel CLI whose kb_root holds `docs` as markdown (id, title, body)."""
     kit = root / "kit"
     if not (kit / "kb" / "docs").exists():
@@ -43,11 +45,14 @@ def make_kit(root, docs):
     for d in ("bin", "keel", "pii"):  # copies, not symlinks: cli.py finds keel.yaml next to its real path
         shutil.rmtree(kit / d, ignore_errors=True)
         shutil.copytree(REPO / d, kit / d)
-    (kit / "keel.yaml").write_text("name: bench\nkb_root: .\nmode: local\nlanguages: [en]\npii_packs: [default]\n")
+    lang = lang if lang in STOPWORDS_BY_LANG else "en"
+    (kit / "keel.yaml").write_text("name: bench\nkb_root: .\nmode: local\nlanguages: [{}]\npii_packs: [default]\n".format(lang))
     return kit
 
 
-def load_beir(name):
+def load_beir(name, sample_queries=0, max_docs=0, seed=7):
+    """BEIR layout. With sampling: keep `sample_queries` random questions, their relevant docs,
+    and random other docs up to `max_docs` (the other docs act as distractors)."""
     root = WORK / "beir" / name
     if not root.exists():
         sys.exit("missing {}: download it, see docs/concepts/benchmark.md".format(root))
@@ -61,7 +66,16 @@ def load_beir(name):
         qid, did, score = line.rstrip("\n").split("\t")
         if int(score) > 0:
             gold.setdefault(qid, {})[slug(did)] = int(score)
-    qs = [(qid, queries[qid], g) for qid, g in sorted(gold.items())]
+    qs = [(qid, queries[qid], g) for qid, g in sorted(gold.items()) if qid in queries]
+    if sample_queries:
+        import random
+        rnd = random.Random(seed)
+        qs = rnd.sample(qs, min(sample_queries, len(qs)))
+        needed = {d for _, _, g in qs for d in g}
+        rel = [d for d in docs if d[0] in needed]
+        rest = [d for d in docs if d[0] not in needed]
+        rnd.shuffle(rest)
+        docs = rel + rest[:max(0, max_docs - len(rel))]
     return root, docs, qs
 
 
@@ -96,7 +110,11 @@ def keel_system(kit):
 
 
 def tokens(text):
-    return re.findall(r"\w+", text.lower())
+    """BM25 tokens: \\w+ words, with Chinese and Japanese runs split into bigrams like keel-kb does."""
+    out = []
+    for t in re.findall(r"\w+", text.lower()):
+        out += cjk_bigrams(t) if CJK.fullmatch(t) else [t]
+    return out
 
 
 def bm25_system(docs):
@@ -112,6 +130,7 @@ def bm25_system(docs):
 
 
 def dense_system(docs, model="BAAI/bge-small-en-v1.5"):
+    """English model by default; multilingual datasets use the multilingual model."""
     import numpy as np
     from fastembed import TextEmbedding
     emb = TextEmbedding(model, cache_dir=str(WORK / "models"))
@@ -129,20 +148,21 @@ QMD = WORK / "qmd" / "node_modules" / ".bin" / "qmd"
 
 
 def qmd_system(root, docs, mode):
-    """qmd (https://github.com/tobi/qmd) with a project-local index. mode: search (BM25) or query (full pipeline)."""
+    """qmd (https://github.com/tobi/qmd), one named index per dataset (qmd init would share the git root's).
+    mode: search (BM25 only) or query (expansion + vectors + reranker)."""
     kit = make_kit(root, docs)
-    qd = root / "qmd"
-    if not (qd / ".qmd").exists():
-        qd.mkdir(exist_ok=True)
-        for cmd in (["init"], ["collection", "add", str(kit / "kb" / "docs"), "--name", "kb"]):
-            subprocess.run([str(QMD)] + cmd, cwd=qd, check=True, capture_output=True)
-    if mode == "query" and not (qd / ".embedded").exists():
-        subprocess.run([str(QMD), "embed", "--timeout", "0"], cwd=qd, check=True, capture_output=True)
-        (qd / ".embedded").touch()
+    idx = ["--index", "bench-" + root.name]
+    listed = subprocess.run([str(QMD)] + idx + ["collection", "list"], capture_output=True, text=True).stdout
+    if "kb" not in listed.split():
+        subprocess.run([str(QMD)] + idx + ["collection", "add", str(kit / "kb" / "docs"), "--name", "kb"],
+                       check=True, capture_output=True)
+    if mode == "query" and not (root / ".qmd-embedded").exists():
+        subprocess.run([str(QMD)] + idx + ["embed", "--timeout", "0"], check=True, capture_output=True)
+        (root / ".qmd-embedded").touch()
 
     def search(q):
-        out = subprocess.run([str(QMD), mode, q, "--format", "json", "--full-path", "-n", str(K)],
-                             cwd=qd, capture_output=True, text=True)
+        out = subprocess.run([str(QMD)] + idx + [mode, q, "--format", "json", "--full-path", "-n", str(K)],
+                             capture_output=True, text=True)
         try:
             return [Path(r["file"]).stem for r in json.loads(out.stdout or "[]")]
         except (ValueError, KeyError, TypeError):
@@ -162,12 +182,20 @@ def per_query(got, gold):
 
 
 def run(dataset, systems, max_queries):
-    root, docs, qs = load_k8s() if dataset == "k8s" else load_beir(dataset.split(":", 1)[1])
+    lang = "en"
+    if dataset == "k8s":
+        root, docs, qs = load_k8s()
+    elif dataset.startswith("miracl:"):
+        lang = dataset.split(":", 1)[1]
+        root, docs, qs = load_beir("miracl-" + lang, sample_queries=100, max_docs=10000)
+    else:
+        root, docs, qs = load_beir(dataset.split(":", 1)[1])
     if max_queries:
         qs = qs[:max_queries]
     print("{}: {} docs, {} test queries".format(dataset, len(docs), len(qs)), file=sys.stderr)
-    makers = {"keel": lambda: keel_system(make_kit(root, docs)), "bm25": lambda: bm25_system(docs),
-              "dense": lambda: dense_system(docs),
+    makers = {"keel": lambda: keel_system(make_kit(root, docs, lang)), "bm25": lambda: bm25_system(docs),
+              "dense": lambda: dense_system(docs, "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+                                            if lang != "en" else "BAAI/bge-small-en-v1.5"),
               "qmd-search": lambda: qmd_system(root, docs, "search"),
               "qmd-query": lambda: qmd_system(root, docs, "query")}
     out = REPO / "bench" / "results" / (dataset.replace(":", "-") + ".json")
@@ -188,6 +216,9 @@ def run(dataset, systems, max_queries):
             "seconds_per_query": round((time.perf_counter() - t) / max(len(qs), 1), 3),
             **{m: [round(x, 3) for x in mean_ci([r[m] for r in rows])] for m in ("ndcg10", "recall10", "mrr10")}}
         print("  {:6} nDCG@10 {:.3f}".format(name, report["systems"][name]["ndcg10"][0]), file=sys.stderr)
+        if not max_queries:
+            cache.write_text(json.dumps(scores))
+            out.write_text(json.dumps(report, indent=1))
     if not max_queries:
         cache.write_text(json.dumps(scores))
     if "keel" in scores:
