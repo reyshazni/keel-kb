@@ -15,6 +15,17 @@ Date: 2026-12-14. Status: accepted. Amends ADR 0002.
 - Still no embeddings. ADR 0002 stands for that part.
 
 ## Consequences
-- Local sample, 60 questions each: SciFact 0.478 to 0.576, NFCorpus 0.300 to 0.311, Kubernetes 0.259 to 0.246. The full benchmark on GitHub runners replaces these numbers.
+- Local sample, the same 60 questions per dataset, nDCG@10 before and after:
+
+  | Dataset | Before | After |
+  |---|---|---|
+  | SciFact | 0.478 | 0.576 |
+  | MIRACL en | 0.736 | 0.784 |
+  | MIRACL ja | 0.740 | 0.784 |
+  | MIRACL zh | 0.527 | 0.552 |
+  | NFCorpus | 0.300 | 0.311 |
+  | Kubernetes | 0.259 | 0.246 |
+
+  The full benchmark on GitHub runners replaces these numbers.
 - A KB needs `keel index` after edits for fast search. Search stays correct without it, only slower.
 - The index is a cache in `.index/`, never committed.
