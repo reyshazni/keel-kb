@@ -63,18 +63,20 @@ keel index && keel lint
 
 | Old wiki | keel KB |
 |---|---|
-| Pages in `wiki/` or at the root, by folder | `kb/docs/<folder>/<id>.md`, the id from the file name |
+| Pages in `wiki/` or at the root, by folder | `kb/docs/<folder>/<id>.md`, the id from the file name. `--domain <name>` puts every page in one domain |
 | `raw/` files | `raw/import/<wiki>/`, each with a sha256 in `raw/MANIFEST.csv` |
 | `index.md`, `log.md` | Kept in `raw/import/<wiki>/` as history. keel builds its own index |
 | `[[page]]`, `[[page\|text]]` | `[[id]]`, `text [[id]]` |
 | `![[image.png]]` | A markdown image link into `raw/import/` |
-| `sources` paths in `raw/` | The new `raw/import/...` paths |
+| `sources` paths in `raw/` | The new `raw/import/...` paths, also paths with spaces |
+| `sources` that name a page, such as `[[page]] Q6` | `related: [id]` |
+| `related`, `superseded_by`, `depends_on`, `part_of`, `next`, `uses`, `contradicts` | The same fields, with the new ids |
 | `sources` paths in a local git clone | `repo:<remote>@<commit>:<path>` |
 | `(conf 0.9, src: X, 2026-11-02)` claim tags | Footnotes `[^s1]` with the date kept |
 | Other frontmatter (`confidence`, `tags`, ...) | Kept as `x_confidence`, `x_tags`, never dropped |
 | Sources keel cannot pin (live commands, missing clones) | Kept in `x_unresolved_sources` and listed in the report |
 
-The report lists every link with no target, every source keel cannot pin, and every page with secrets or PII. A page with secrets blocks `--apply` until you fix it in the old wiki or pass `--skip-blocked`. An import never overwrites a doc that someone edited.
+The report lists every link with no target, every source keel cannot pin, and every page or raw file with secrets or PII, with line numbers. A blocked file stops `--apply` until you fix it in the old wiki, accept a false positive with `pii_allow`, or pass `--skip-blocked`. An import never overwrites a doc that someone edited. See [Move an earlier wiki in](organize-your-kb.md#move-an-earlier-wiki-in) for how to read the report.
 
 ## Move from a copy of the keel-kb repository
 
