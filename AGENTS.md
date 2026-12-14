@@ -15,7 +15,7 @@ flowchart LR
 | Path | What it holds |
 |---|---|
 | `keel.yaml` | KB name, `kb_root`, `mode` (git or local), languages, domains, PII packs, review period |
-| `bin/keel`, `keel/cli.py` | The CLI. Stdlib Python 3.11+. DuckDB and markitdown are optional |
+| `bin/keel`, `keel/` | The CLI. Stdlib Python 3.11+ package, entry point `keel/cli.py`. DuckDB and markitdown are optional |
 | `<kb_root>/kb/` | Source of truth: `docs/<domain>/`, `decisions/`, `sources/` (pointer cards), `data-dictionary/`, `glossary.md` |
 | `<kb_root>/raw/` | Immutable originals with `MANIFEST.csv` (sha256) |
 | `<kb_root>/evals/golden.jsonl` | Retrieval regression cases |
@@ -31,7 +31,7 @@ bin/setup                 # one time: .venv, duckdb, markitdown, then index, lin
 bin/keel index            # regenerate INDEX.md files, registry.yaml, graph, DuckDB tables
 bin/keel lint             # frontmatter, links, raw immutability, PII
 bin/keel eval             # retrieval recall@5 and MRR on evals/golden.jsonl, zero LLM tokens
-python3 -m unittest discover -s tests
+.venv/bin/python3 -m unittest
 ```
 
 If `bin/setup` ends with `SETUP FAILED`, show that line to the user and do what it says. Never install Python packages another way.

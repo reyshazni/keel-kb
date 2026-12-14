@@ -1,8 +1,20 @@
-## What and why
+## What
 
-## Checks
+<!-- Points only, no paragraphs. One change per point. -->
+-
 
-- [ ] `bin/keel index && bin/keel lint && bin/keel eval` pass
-- [ ] `python3 -m unittest discover -s tests` passes
-- [ ] If search scoring changed: `bench/results/retrieval.json` updated
-- [ ] No real organization data, real names, personal data, or secrets
+## Why
+
+<!-- The problem or the need, one point each. Link the issue if there is one. -->
+-
+
+## How
+
+<!-- The approach, the files it touches, and how you tested it. -->
+-
+
+## Risk and Mitigation
+
+<!-- One point per risk: what can break, for whom, and what reduces or detects it. Write "None" only if you looked. -->
+- Risk:
+  - Mitigation:

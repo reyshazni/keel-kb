@@ -29,5 +29,18 @@
       "Read(.env.*)",
       "Bash(git push --force:*)"
     ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/python-check.sh"
+          }
+        ]
+      }
+    ]
   }
 }

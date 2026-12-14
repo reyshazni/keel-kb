@@ -1,0 +1,232 @@
+"""Doc graph: typed frontmatter relations, [[id]] links, and glossary-term mentions."""
+
+import json
+import re
+from collections import deque
+from collections.abc import Iterable
+from typing import TypedDict
+
+from keel.errors import KeelError
+from keel.kb import Doc, Kb
+
+# Typed relations, frontmatter lists of doc ids; edges point from this doc to the listed ids.
+RELATIONS = {
+    "related": "related to",
+    "depends_on": "requires (do/know this first)",
+    "part_of": "is a step/part of",
+    "next": "is followed by",
+    "uses": "uses source/table",
+    "supersedes": "replaces",
+    "superseded_by": "replaced by",
+}
+WIKILINK = re.compile(r"\[\[([a-z0-9-]+)\]\]")
+_MIN_TERM_CHARS = 2
+_UNSAFE_ID_CHARS = re.compile(r"[^A-Za-z0-9_]")
+
+Edge = tuple[str, str, str]
+
+
+class Node(TypedDict):
+    kind: str
+    title: str
+    summary: str
+    status: str
+    domain: str
+    path: str
+
+
+class Graph(TypedDict):
+    nodes: dict[str, Node]
+    edges: list[Edge]
+
+
+def build_graph(kb: Kb, docs: list[Doc]) -> Graph:
+    nodes: dict[str, Node] = {
+        d.id: Node(
+            kind=d.field("type", "doc"),
+            title=d.field("title"),
+            summary=d.field("summary"),
+            status=d.status,
+            domain=d.field("domain"),
+            path=kb.rel(d.path),
+        )
+        for d in docs
+        if d.id
+    }
+    edges: list[Edge] = []
+    for doc in (d for d in docs if d.id):
+        edges += [(doc.id, r, dst) for r in RELATIONS for dst in doc.items(r) if dst in nodes]
+        for dst in sorted(set(WIKILINK.findall(doc.body))):
+            if dst in nodes and dst != doc.id and (doc.id, "related", dst) not in edges:
+                edges.append((doc.id, "links_to", dst))
+    _add_terms(kb, docs, nodes, edges)
+    return Graph(nodes=nodes, edges=edges)
+
+
+def _add_terms(kb: Kb, docs: list[Doc], nodes: dict[str, Node], edges: list[Edge]) -> None:
+    """Add a node per glossary term that a doc mentions, with an edge from each such doc."""
+    glossary_id = next((i for i, n in nodes.items() if n["path"].endswith("kb/glossary.md")), None)
+    for row in kb.glossary():
+        patterns = [
+            re.compile(rf"(?<!\w){re.escape(n)}(?!\w)", re.IGNORECASE)
+            for n in row.names
+            if len(n) >= _MIN_TERM_CHARS
+        ]
+        mentioned = [
+            d.id
+            for d in docs
+            if d.id and d.id != glossary_id and any(p.search(_term_text(d)) for p in patterns)
+        ]
+        if mentioned:
+            term_id = f"term:{row.term}"
+            nodes[term_id] = Node(
+                kind="term",
+                title=row.term,
+                summary=row.meaning,
+                status="",
+                domain="",
+                path="kb/glossary.md",
+            )
+            edges += [(d, "mentions", term_id) for d in mentioned]
+
+
+def _term_text(doc: Doc) -> str:
+    return " ".join([doc.field("title"), " ".join(doc.items("aliases")), doc.body])
+
+
+def save_graph(kb: Kb, graph: Graph) -> None:
+    kb.index_dir.mkdir(exist_ok=True)
+    text = json.dumps(graph, ensure_ascii=False, indent=1)
+    (kb.index_dir / "graph.json").write_text(text, encoding="utf-8")
+
+
+def load_graph(kb: Kb) -> Graph:
+    """Return the graph from the last `keel index`, else build a fresh one."""
+    try:
+        raw = json.loads((kb.index_dir / "graph.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return build_graph(kb, kb.docs())
+    return Graph(nodes=raw["nodes"], edges=[(s, r, d) for s, r, d in raw["edges"]])
+
+
+def find_node(kb: Kb, graph: Graph, ref: str) -> str:
+    """Return the node id for a doc id, a term, or a glossary alias."""
+    if ref in graph["nodes"]:
+        return ref
+    term = f"term:{ref}".lower()
+    found = next((n for n in graph["nodes"] if n.lower() == term), None)
+    if found:
+        return found
+    for row in kb.glossary():
+        if ref.lower() in (n.lower() for n in row.names):
+            if f"term:{row.term}" in graph["nodes"]:
+                return f"term:{row.term}"
+            msg = f"'{ref}' is in the glossary ({row.term}) but no doc mentions it yet."
+            raise KeelError(msg)
+    msg = f"'{ref}' is not a doc id or glossary term in the graph. Use `bin/keel search` first."
+    raise KeelError(msg)
+
+
+def describe(graph: Graph, node_id: str) -> str:
+    node = graph["nodes"].get(node_id)
+    if node is None:
+        return f"{node_id} : "
+    flag = "" if node["status"] in {"active", ""} else f" [{node['status'].upper()}]"
+    return f"{node_id}{flag} : {node['summary'] or node['title']}"
+
+
+def neighbors(graph: Graph, start: str, depth: int, relation: str | None, limit: int) -> list[str]:
+    """Lines for a breadth-first walk, at most `limit` new nodes per node and per level."""
+    lines = [describe(graph, start)]
+    seen, frontier = {start}, [start]
+    for level in range(1, depth + 1):
+        indent, found = "  " * level, []
+        for current in frontier:
+            prefix, shown = current if level > 1 else "", 0
+            for src, rel, dst in graph["edges"]:
+                if shown >= limit:
+                    lines.append(f"{'  ' * (level + 1)}... more, narrow with --rel")
+                    break
+                if relation and rel != relation:
+                    continue
+                if src == current and dst not in seen:
+                    lines.append(f"{indent}{prefix} --{rel}--> {describe(graph, dst)}")
+                    found.append(dst)
+                elif dst == current and src not in seen:
+                    lines.append(f"{indent}{prefix} <--{rel}-- {describe(graph, src)}")
+                    found.append(src)
+                else:
+                    continue
+                seen.add(found[-1])
+                shown += 1
+        frontier = found[:limit]
+    if len(seen) == 1:
+        lines.append("  (no connections)")
+    return lines
+
+
+def _walk(edges: Iterable[Edge], start: str, goal: str) -> dict[str, tuple[str, str] | None]:
+    """Breadth-first predecessors from start, edges followed in both directions."""
+    adjacent: dict[str, list[tuple[str, str]]] = {}
+    for src, rel, dst in edges:
+        adjacent.setdefault(src, []).append((dst, f"--{rel}-->"))
+        adjacent.setdefault(dst, []).append((src, f"<--{rel}--"))
+    previous: dict[str, tuple[str, str] | None] = {start: None}
+    queue = deque([start])
+    while queue:
+        current = queue.popleft()
+        if current == goal:
+            break
+        for nxt, label in adjacent.get(current, []):
+            if nxt not in previous:
+                previous[nxt] = (current, label)
+                queue.append(nxt)
+    return previous
+
+
+def shortest_path(graph: Graph, start: str, goal: str) -> list[str] | None:
+    """Lines for the shortest path; term mentions are used only when explicit links have none."""
+    previous = _walk((e for e in graph["edges"] if e[1] != "mentions"), start, goal)
+    if goal not in previous:
+        previous = _walk(graph["edges"], start, goal)
+    if goal not in previous:
+        return None
+    steps, current = [], goal
+    while (step := previous[current]) is not None:
+        parent, label = step
+        steps.append(f"  {label} {describe(graph, current)}")
+        current = parent
+    return [describe(graph, start), *reversed(steps)]
+
+
+def orphans(graph: Graph) -> list[str]:
+    linked = {node for src, _, dst in graph["edges"] for node in (src, dst)}
+    return [
+        describe(graph, n)
+        for n, node in sorted(graph["nodes"].items())
+        if node["kind"] != "term" and n not in linked and not node["path"].endswith("glossary.md")
+    ]
+
+
+def to_mermaid(graph: Graph) -> list[str]:
+    def safe(node_id: str) -> str:
+        return _UNSAFE_ID_CHARS.sub("_", node_id)
+
+    lines = ["graph LR"]
+    for node_id, node in graph["nodes"].items():
+        label = (node["title"] or node_id).replace('"', "'")
+        shape = f'(("{label}"))' if node["kind"] == "term" else f'["{label}"]'
+        lines.append(f"  {safe(node_id)}{shape}")
+    lines += [f"  {safe(s)} -->|{r}| {safe(d)}" for s, r, d in graph["edges"]]
+    return lines
+
+
+def to_dot(graph: Graph) -> list[str]:
+    lines = ["digraph kb {", "  rankdir=LR;"]
+    for node_id, node in graph["nodes"].items():
+        label = (node["title"] or node_id).replace('"', "'")
+        shape = "ellipse" if node["kind"] == "term" else "box"
+        lines.append(f'  "{node_id}" [label="{label}", shape={shape}];')
+    lines += [f'  "{s}" -> "{d}" [label="{r}"];' for s, r, d in graph["edges"]]
+    lines.append("}")
+    return lines

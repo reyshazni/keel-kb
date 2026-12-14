@@ -1,0 +1,242 @@
+"""The knowledge base on disk: keel.yaml, paths, docs, and the glossary."""
+
+import datetime as dt
+import json
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+from typing import Self
+
+from keel.errors import KeelError
+from keel.frontmatter import Meta, as_list, parse_frontmatter
+from keel.pii import PiiScanner, load_pii
+from keel.text import STOPWORDS_BY_LANG
+
+TOOL = Path(__file__).resolve().parent.parent
+MODES = ("git", "local")
+SKIP_NAMES = frozenset({"INDEX.md", "index.md", "README.md"})
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_GLOSSARY_RULE = re.compile(r"^\|\s*-")
+_GLOSSARY_CELLS = 3
+_LAST_SAFE_DAY = 28
+_DEFAULT_REVIEW_MONTHS = 6
+
+
+def today() -> dt.date:
+    return dt.datetime.now(dt.UTC).astimezone().date()
+
+
+def _text(raw: Meta, key: str, default: str) -> str:
+    value = raw.get(key)
+    return value if isinstance(value, str) and value else default
+
+
+@dataclass(frozen=True)
+class Config:
+    name: str
+    kb_root: str
+    mode: str
+    languages: tuple[str, ...]
+    domains: tuple[str, ...]
+    pii_packs: tuple[str, ...]
+    review_months: int
+
+    @classmethod
+    def load(cls, path: Path) -> Self:
+        """Read keel.yaml, which uses the same YAML subset as doc frontmatter."""
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        raw = parse_frontmatter(f"---\n{text}\n---")[0]
+        config = cls(
+            name=_text(raw, "name", "Knowledge base"),
+            kb_root=_text(raw, "kb_root", "."),
+            mode=_text(raw, "mode", "git"),
+            languages=tuple(as_list(raw.get("languages")) or ["en"]),
+            domains=tuple(as_list(raw.get("domains"))),
+            pii_packs=tuple(as_list(raw.get("pii_packs")) or ["default"]),
+            review_months=int(_text(raw, "review_months", str(_DEFAULT_REVIEW_MONTHS))),
+        )
+        if config.mode not in MODES:
+            msg = f"keel.yaml mode must be git or local, got '{config.mode}'"
+            raise KeelError(msg)
+        return config
+
+
+@dataclass(frozen=True)
+class Doc:
+    path: Path
+    meta: Meta
+    body: str
+    text: str
+    offset: int
+
+    @classmethod
+    def load(cls, path: Path) -> Self:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        meta, body, offset = parse_frontmatter(text)
+        return cls(path, meta, body, text, offset)
+
+    @property
+    def id(self) -> str:
+        return self.field("id")
+
+    @property
+    def type(self) -> str:
+        return self.field("type")
+
+    @property
+    def status(self) -> str:
+        return self.field("status")
+
+    def field(self, key: str, default: str = "") -> str:
+        """One frontmatter value as text, a list reads as its comma-joined items."""
+        value = self.meta.get(key)
+        if value is None:
+            return default
+        return ", ".join(value) if isinstance(value, list) else value
+
+    def items(self, key: str) -> list[str]:
+        return as_list(self.meta.get(key))
+
+
+@dataclass(frozen=True)
+class GlossaryRow:
+    term: str
+    aliases: tuple[str, ...]
+    meaning: str
+
+    @property
+    def names(self) -> list[str]:
+        return [self.term, *self.aliases]
+
+
+@dataclass(frozen=True)
+class Kb:
+    tool: Path
+    config: Config
+
+    @classmethod
+    def load(cls, tool: Path = TOOL) -> Self:
+        return cls(tool, Config.load(tool / "keel.yaml"))
+
+    @cached_property
+    def root(self) -> Path:
+        return (self.tool / self.config.kb_root).resolve()
+
+    @property
+    def kb(self) -> Path:
+        return self.root / "kb"
+
+    @property
+    def raw(self) -> Path:
+        return self.root / "raw"
+
+    @property
+    def data(self) -> Path:
+        return self.root / "data"
+
+    @property
+    def index_dir(self) -> Path:
+        return self.root / ".index"
+
+    @property
+    def inbox(self) -> Path:
+        return self.root / "inbox"
+
+    @property
+    def evals(self) -> Path:
+        return self.root / "evals" / "golden.jsonl"
+
+    @property
+    def manifest(self) -> Path:
+        return self.raw / "MANIFEST.csv"
+
+    @property
+    def db_path(self) -> Path:
+        return self.data / "kb.duckdb"
+
+    @property
+    def glossary_path(self) -> Path:
+        return self.kb / "glossary.md"
+
+    @property
+    def templates(self) -> Path:
+        return self.tool / "templates"
+
+    @cached_property
+    def stopwords(self) -> frozenset[str]:
+        empty: frozenset[str] = frozenset()
+        return empty.union(*(STOPWORDS_BY_LANG.get(lang, empty) for lang in self.config.languages))
+
+    @cached_property
+    def pii(self) -> PiiScanner:
+        return load_pii(self.tool / "pii", self.config.pii_packs)
+
+    def rel(self, path: Path) -> str:
+        """Path relative to kb_root, as stored in indexes and the manifest."""
+        try:
+            return str(path.resolve().relative_to(self.root))
+        except ValueError:
+            return str(path)
+
+    def show(self, path: Path) -> str:
+        """Path relative to the toolkit root, so it opens from where bin/keel runs."""
+        try:
+            return str(path.resolve().relative_to(self.tool))
+        except ValueError:
+            return str(path)
+
+    def review_by(self, start: dt.date | None = None) -> dt.date:
+        """Start plus review_months, clamped to day 28 so every month is valid."""
+        day = start or today()
+        months = day.month - 1 + self.config.review_months
+        return dt.date(day.year + months // 12, months % 12 + 1, min(day.day, _LAST_SAFE_DAY))
+
+    def doc_paths(self, *, include_archive: bool = False) -> Iterator[Path]:
+        if not self.kb.exists():
+            return
+        for path in sorted(self.kb.rglob("*.md")):
+            archived = "archive" in path.relative_to(self.kb).parts
+            if path.name not in SKIP_NAMES and (include_archive or not archived):
+                yield path
+
+    def docs(self, *, include_archive: bool = False) -> list[Doc]:
+        return [Doc.load(p) for p in self.doc_paths(include_archive=include_archive)]
+
+    def by_id(self) -> dict[str, Doc]:
+        return {d.id: d for d in self.docs(include_archive=True) if d.id}
+
+    def glossary(self) -> list[GlossaryRow]:
+        """Rows of the kb/glossary.md table: | Term | Aliases (comma separated) | Meaning |."""
+        if not self.glossary_path.exists():
+            return []
+        rows = []
+        for line in self.glossary_path.read_text(encoding="utf-8").splitlines():
+            if not line.startswith("|") or _GLOSSARY_RULE.match(line):
+                continue
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) < _GLOSSARY_CELLS or cells[0].lower() == "term":
+                continue
+            aliases = tuple(a.strip() for a in cells[1].split(",") if a.strip())
+            rows.append(GlossaryRow(cells[0], aliases, cells[2]))
+        return rows
+
+    def resolve(self, ref: str) -> Path | None:
+        """Find a doc by id or by a path inside kb_root; paths outside it are refused."""
+        path = (self.root / ref).resolve()
+        if path.is_file() and path.is_relative_to(self.root):
+            return path
+        cached = self._cached_id(ref)
+        if cached:
+            return cached
+        doc = self.by_id().get(ref)
+        return doc.path if doc else None
+
+    def _cached_id(self, ref: str) -> Path | None:
+        ids = self.index_dir / "ids.json"
+        try:
+            hit = json.loads(ids.read_text(encoding="utf-8")).get(ref)
+        except (OSError, ValueError):
+            return None
+        return self.root / hit if hit and (self.root / hit).is_file() else None
