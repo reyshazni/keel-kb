@@ -1,0 +1,72 @@
+"""Tokens, term patterns, and slugs shared by search, the graph, and the benchmark."""
+
+import re
+
+# To add a language, add a line here (https://reyshazni.github.io/keel-kb/guides/customize/).
+STOPWORDS_BY_LANG: dict[str, frozenset[str]] = {
+    "en": frozenset(
+        (
+            "a an the of to in on for and or is are be with how what when who which do does can "
+            "i we our my at by from as it this that"
+        ).split()
+    ),
+    "es": frozenset(
+        (
+            "el la los las un una de del al y o en con por para que qué como cómo cuando cuándo "
+            "quien quién es son se lo su sus mi"
+        ).split()
+    ),
+    "id": frozenset(
+        (
+            "yang dan di ke dari untuk dengan atau ini itu apa bagaimana kapan siapa adalah ada "
+            "pada tidak kalau jika gimana gak ga nya"
+        ).split()
+    ),
+}
+
+_CJK_RANGES = "\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
+CJK = re.compile(f"[{_CJK_RANGES}]+")
+_CJK_SPLIT = re.compile(f"([{_CJK_RANGES}]+)")
+_HIRAGANA = re.compile("^[\u3040-\u309f]+$")
+_CJK_FUNCTION_CHARS = frozenset("的是在了吗呢么什哪里个这那有和与也就都")
+_WORD = re.compile(r"[\w/.-]+")
+_BIGRAM = 2
+_SLUG_CHARS = 60
+
+
+def is_cjk(text: str) -> bool:
+    return CJK.search(text) is not None
+
+
+def cjk_bigrams(run: str) -> list[str]:
+    """Split a CJK run into overlapping 2-character pieces, minus hiragana and function pieces."""
+    grams = [run] if len(run) < _BIGRAM else [run[i : i + _BIGRAM] for i in range(len(run) - 1)]
+    return [g for g in grams if not _HIRAGANA.match(g) and not set(g) <= _CJK_FUNCTION_CHARS]
+
+
+def tokenize(text: str) -> list[str]:
+    tokens: list[str] = []
+    for word in _WORD.findall(text.lower()):
+        if not is_cjk(word):
+            tokens.append(word)
+            continue
+        for part in _CJK_SPLIT.split(word):
+            if CJK.fullmatch(part):
+                tokens += cjk_bigrams(part)
+            elif part:
+                tokens.append(part)
+    return tokens
+
+
+def term_pattern(term: str) -> re.Pattern[str]:
+    """CJK pieces match anywhere, other terms must start at a word boundary."""
+    return re.compile(re.escape(term) if is_cjk(term) else rf"(?<!\w){re.escape(term)}")
+
+
+def word_pattern(word: str, flags: int = 0) -> re.Pattern[str]:
+    return re.compile(rf"(?<!\w){re.escape(word)}(?!\w)", flags)
+
+
+def slugify(text: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9]+", "-", text.lower()).strip("-")
+    return slug[:_SLUG_CHARS] or "untitled"

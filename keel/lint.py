@@ -1,0 +1,223 @@
+"""KB checks: frontmatter, references, links, metrics, connectors, raw immutability, and PII."""
+
+import csv
+import datetime as dt
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from keel.connectors import connector_problems, is_connector
+from keel.frontmatter import Meta
+from keel.graph import RELATIONS, WIKILINK
+from keel.ingest import sha256
+from keel.kb import DATE, Doc, Kb, today
+from keel.metrics import ENGINES, metric_query
+from keel.pii import Level
+
+TYPES = frozenset(
+    {
+        "note",
+        "metric",
+        "sop",
+        "policy",
+        "guide",
+        "faq",
+        "reference",
+        "decision",
+        "source",
+        "data-dictionary",
+    }
+)
+STATUSES = frozenset({"draft", "active", "deprecated", "superseded", "archived"})
+CLASSES = frozenset({"public", "internal", "confidential"})  # restricted never lives in the repo
+# mode local keeps the fields a note needs to be found and trusted, mode git adds team governance.
+REQUIRED_LOCAL = ("id", "title", "summary", "type", "status")
+REQUIRED = (
+    "id",
+    "title",
+    "summary",
+    "type",
+    "domain",
+    "owner",
+    "status",
+    "classification",
+    "sources",
+    "last_reviewed",
+    "review_by",
+)
+MAX_WORDS = 1500
+EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:)")
+MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
+KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+TODO = re.compile(r"\bTODO\b")
+RAW_SKIP = frozenset({"MANIFEST.csv", ".gitkeep"})
+
+Issue = tuple[Level, str]
+
+
+@dataclass
+class Findings:
+    docs: int = 0
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    def add(self, where: str, issues: Iterator[Issue]) -> None:
+        for level, message in issues:
+            (self.errors if level == "error" else self.warnings).append(f"{where}: {message}")
+
+
+def missing_fields(meta: Meta, mode: str) -> list[str]:
+    required = REQUIRED if mode == "git" else REQUIRED_LOCAL
+    return [
+        k for k in required if k not in meta or meta[k] == "" or (k != "sources" and meta[k] == [])
+    ]
+
+
+def lint(kb: Kb) -> Findings:
+    findings = Findings()
+    docs = kb.docs(include_archive=True)
+    findings.docs = len(docs)
+    ids = {d.id for d in docs}
+    last_seen: dict[str, str] = {}
+    for doc in docs:
+        where = kb.rel(doc.path)
+        if not doc.meta:
+            findings.errors.append(f"{where}: missing frontmatter")
+            continue
+        findings.add(where, _check_doc(kb, doc, ids, last_seen.get(doc.id)))
+        if doc.id:
+            last_seen[doc.id] = where
+    chat = kb.raw / "chat"
+    for path in chat.rglob("*.md") if chat.exists() else []:
+        findings.add(
+            kb.rel(path), _check_pii(kb, path.read_text(encoding="utf-8", errors="replace"))
+        )
+    findings.add("raw", _check_raw(kb))
+    return findings
+
+
+def _check_doc(kb: Kb, doc: Doc, ids: set[str], duplicate_of: str | None) -> Iterator[Issue]:
+    yield from (("error", f"missing '{k}'") for k in missing_fields(doc.meta, kb.config.mode))
+    yield from _check_fields(kb, doc, duplicate_of)
+    if is_connector(doc.meta):
+        errors, warnings = connector_problems(doc.meta, doc.body)
+        yield from (("error", e) for e in errors)
+        yield from (("warn", w) for w in warnings)
+    if doc.type == "metric":
+        yield from _check_metric(doc)
+    yield from _check_dates(doc)
+    yield from _check_references(kb, doc, ids)
+    if doc.status == "active" and TODO.search(doc.text):
+        yield "error", "active doc still contains TODO (fill it or set status: draft)"
+    words = len(doc.body.split())
+    if words > MAX_WORDS:
+        yield "warn", f"{words} words, split into atomic docs (target < 800)"
+    yield from _check_pii(kb, doc.text)
+
+
+def _check_fields(kb: Kb, doc: Doc, duplicate_of: str | None) -> Iterator[Issue]:
+    if doc.id and not KEBAB.match(doc.id):
+        yield "error", f"id '{doc.id}' must be lowercase-kebab"
+    if doc.id and duplicate_of:
+        yield "error", f"duplicate id '{doc.id}' (also {duplicate_of})"
+    domains, domain = kb.config.domains, doc.field("domain")
+    if domains and domain and domain not in domains:
+        yield "error", f"domain '{domain}' not in keel.yaml domains {list(domains)}"
+    if doc.type and doc.type not in TYPES:
+        yield "error", f"type '{doc.type}' not in {sorted(TYPES)}"
+    if doc.status and doc.status not in STATUSES:
+        yield "error", f"status '{doc.status}' not in {sorted(STATUSES)}"
+    classification = doc.field("classification")
+    if classification == "restricted":
+        yield "error", "restricted content must not live in this repo"
+    elif classification and classification not in CLASSES:
+        yield "error", f"classification '{classification}' not in {sorted(CLASSES)}"
+
+
+def _check_metric(doc: Doc) -> Iterator[Issue]:
+    engine, query = doc.field("engine"), metric_query(doc.body)
+    if engine not in ENGINES:
+        yield "error", f"metric engine '{engine}' not in {sorted(ENGINES)}"
+    if not doc.field("unit"):
+        yield "error", "metric needs a unit, for example USD or orders"
+    if not query:
+        yield "error", "metric needs a ## Query section with a code block"
+    elif engine == "keel-sql" and not ("{start}" in query and "{end}" in query):
+        yield "error", "keel-sql metric query must filter on {start} and {end}"
+
+
+def _check_dates(doc: Doc) -> Iterator[Issue]:
+    for key in ("last_reviewed", "review_by"):
+        value = doc.field(key)
+        if value and not DATE.match(value):
+            yield "error", f"{key} must be YYYY-MM-DD"
+    review_by = doc.field("review_by")
+    overdue = DATE.match(review_by) and dt.date.fromisoformat(review_by) < today()
+    if overdue and doc.status == "active":
+        yield "warn", f"STALE, review_by {review_by} passed (owner: {doc.field('owner')})"
+
+
+def _check_references(kb: Kb, doc: Doc, ids: set[str]) -> Iterator[Issue]:
+    successor = doc.field("superseded_by")
+    if doc.status == "superseded" and (not successor or successor not in ids):
+        yield "error", f"superseded but superseded_by '{successor}' is not a known id"
+    sources = doc.items("sources")
+    if kb.config.mode == "git" and doc.type != "source" and doc.status == "active" and not sources:
+        yield "error", "active doc needs at least one entry in sources"
+    for source in sources:
+        if not EXTERNAL_SOURCE.match(source) and not (kb.root / source).exists():
+            yield "error", f"source '{source}' does not exist"
+    yield from _check_links(doc, ids)
+
+
+def _check_links(doc: Doc, ids: set[str]) -> Iterator[Issue]:
+    for link in MD_LINK.findall(doc.body):
+        if not link.startswith(("http://", "https://")) and not (doc.path.parent / link).exists():
+            yield "error", f"broken link {link}"
+    for relation in RELATIONS:
+        for ref in doc.items(relation):
+            if ref and ref not in ids:
+                yield "error", f"{relation} -> unknown id '{ref}'"
+    for ref in WIKILINK.findall(doc.body):
+        if ref not in ids:
+            yield "error", f"unknown [[{ref}]]"
+
+
+def _check_pii(kb: Kb, text: str) -> Iterator[Issue]:
+    for level, label in kb.pii.scan(text):
+        yield level, f"possible {label}"
+
+
+def read_manifest(path: Path) -> list[dict[str, str]]:
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def _check_raw(kb: Kb) -> Iterator[Issue]:
+    listed = set()
+    for row in read_manifest(kb.manifest):
+        path = kb.root / row["path"]
+        listed.add(row["path"])
+        if not path.exists():
+            yield "error", f"{row['path']} listed in MANIFEST but missing"
+        elif sha256(path) != row["sha256"]:
+            yield "error", f"{row['path']} was MODIFIED (raw/ is immutable; add a new file instead)"
+    files = kb.raw.rglob("*") if kb.raw.exists() else []
+    for path in files:
+        if path.is_file() and path.name not in RAW_SKIP and kb.rel(path) not in listed:
+            yield "warn", f"{kb.rel(path)} not in MANIFEST (use keel ingest / keel capture)"
+
+
+def stale(kb: Kb, within_days: int) -> list[tuple[int, str, str, str]]:
+    """(days left, owner, id, path) for active docs due for review within the window."""
+    rows = []
+    for doc in kb.docs():
+        review_by = doc.field("review_by")
+        if doc.status == "active" and DATE.match(review_by):
+            days = (dt.date.fromisoformat(review_by) - today()).days
+            if days <= within_days:
+                rows.append((days, doc.field("owner", "None"), doc.id, kb.rel(doc.path)))
+    return sorted(rows)

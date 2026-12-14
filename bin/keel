@@ -3,4 +3,4 @@
 # Uses the repo .venv made by bin/setup (duckdb, markitdown) when it exists, else plain python3 (stdlib commands still work).
 d="$(cd "$(dirname "$0")/.." && pwd)"
 [ -x "$d/.venv/bin/python3" ] && PATH="$d/.venv/bin:$PATH" && export PATH
-exec python3 "$d/keel/cli.py" "$@"
+PYTHONPATH="$d${PYTHONPATH:+:$PYTHONPATH}" exec python3 -P -m keel "$@"
