@@ -1,0 +1,4 @@
+# Each domain has an owner who approves changes.
+# Replace the placeholders with GitHub usernames or teams, then uncomment.
+# *                                       @your-org/kb-maintainers
+# /examples/acme-kb/kb/docs/finance/      @your-finance-lead

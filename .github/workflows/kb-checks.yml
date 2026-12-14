@@ -1,0 +1,32 @@
+name: kb-checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 1 * * 1"   # Mondays 01:00 UTC: staleness report
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: DuckDB for tables
+        run: pip install duckdb==2.0.1
+      - name: Index is up to date
+        run: |
+          root=$(sed -n 's/^kb_root: *//p' keel.yaml)
+          python3 keel/cli.py index
+          git diff --exit-code -- "$root/kb/index.md" "$root/kb/docs/*/INDEX.md" "$root/registry.yaml" || (echo "Run bin/keel index and commit" && exit 1)
+      - name: Lint (frontmatter, links, raw immutability, PII)
+        run: python3 keel/cli.py lint
+      - name: Retrieval regression
+        run: python3 keel/cli.py eval --min 0.8
+      - name: Table query
+        run: python3 keel/cli.py sql "select count(*) from orders"
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests
+      - name: Stale docs
+        run: python3 keel/cli.py stale --within 14

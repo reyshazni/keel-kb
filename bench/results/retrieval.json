@@ -1,0 +1,4738 @@
+{
+ "date": "2026-12-14",
+ "k": 5,
+ "questions": 48,
+ "platform": "macOS-26.1",
+ "python": "3.12.10",
+ "systems": {
+  "keel-kb": {
+   "index_seconds": 1.25,
+   "p50_ms_per_query": 391.8,
+   "llm_tokens": 0,
+   "summary": {
+    "exact": {
+     "hit1": 0.875,
+     "hit5": 1.0,
+     "rr": 0.938,
+     "recall5": 1.0,
+     "n": 8
+    },
+    "multihop": {
+     "hit1": 0.75,
+     "hit5": 1.0,
+     "rr": 0.854,
+     "recall5": 0.833,
+     "n": 8
+    },
+    "multilingual": {
+     "hit1": 0.75,
+     "hit5": 1.0,
+     "rr": 0.875,
+     "recall5": 1.0,
+     "n": 8
+    },
+    "paraphrase": {
+     "hit1": 0.625,
+     "hit5": 0.75,
+     "rr": 0.688,
+     "recall5": 0.75,
+     "n": 8
+    },
+    "table": {
+     "hit1": 0.625,
+     "hit5": 1.0,
+     "rr": 0.754,
+     "recall5": 1.0,
+     "n": 8
+    },
+    "unanswerable": {
+     "abstain": 0.5,
+     "n": 8
+    },
+    "answerable": {
+     "hit1": 0.725,
+     "hit5": 0.95,
+     "rr": 0.822,
+     "recall5": 0.917,
+     "n": 40
+    }
+   },
+   "per_question": [
+    {
+     "type": "exact",
+     "q": "what is the refund window",
+     "got": [
+      "sales-process-a-refund",
+      "data-orders",
+      "sales-handle-a-return",
+      "finance-approval-limits",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how much does a tune-up cost",
+     "got": [
+      "operations-do-a-tune-up",
+      "company-glossary",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what float do we leave in the drawer",
+     "got": [
+      "finance-close-the-day",
+      "company-glossary",
+      "hr-staff-roster"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "frame warranty period",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "company-glossary",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "opening hours of the store",
+     "got": [
+      "company-about-acme-bikes",
+      "sales-handle-a-return",
+      "finance-close-the-day",
+      "operations-order-stock-from-a-supplier",
+      "sales-process-a-refund"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "staff discount on own purchases",
+     "got": [
+      "finance-approval-limits",
+      "hr-staff-roster",
+      "company-about-acme-bikes",
+      "sales-process-a-refund",
+      "company-how-this-kb-works"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how long is store credit valid",
+     "got": [
+      "sales-handle-a-return",
+      "company-glossary",
+      "sales-process-a-refund",
+      "company-about-acme-bikes",
+      "finance-close-the-day"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what day are suppliers paid",
+     "got": [
+      "finance-close-the-day",
+      "finance-pay-suppliers-weekly",
+      "operations-order-stock-from-a-supplier",
+      "company-glossary",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "a customer wants their money back for something they bought last week",
+     "got": [
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "company-glossary",
+      "finance-pay-suppliers-weekly",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "the drawer is short by 8 dollars tonight, who do I tell",
+     "got": [
+      "finance-close-the-day",
+      "company-glossary",
+      "company-how-this-kb-works"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "someone's carbon frame cracked after two years",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "when must the mechanic phone the owner of the bike before starting work",
+     "got": [
+      "company-about-acme-bikes",
+      "operations-receive-a-bike-for-service",
+      "company-how-this-kb-works",
+      "company-glossary",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how worn can a chain get before we swap it",
+     "got": [
+      "operations-do-a-tune-up",
+      "sales-process-a-refund",
+      "hr-staff-roster",
+      "operations-receive-a-bike-for-service",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "we are running low on brake pads, what do I do",
+     "got": [
+      "operations-do-a-tune-up"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how big is the team",
+     "got": [
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "an invoice got approved on Wednesday evening, when does the vendor get money",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "operations-order-stock-from-a-supplier",
+      "company-glossary",
+      "sales-process-a-refund",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto tiempo tengo para pedir un reembolso?",
+     "got": [
+      "sales-process-a-refund",
+      "company-glossary",
+      "data-orders",
+      "sales-handle-a-return",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "precio de la puesta a punto",
+     "got": [
+      "operations-do-a-tune-up",
+      "company-glossary",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dinero dejo en el fondo de caja?",
+     "got": [
+      "company-glossary",
+      "finance-close-the-day",
+      "sales-pos-system",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dura la garantía del cuadro?",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "company-glossary",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿qué día se paga a los proveedores?",
+     "got": [
+      "finance-close-the-day",
+      "finance-pay-suppliers-weekly",
+      "company-glossary"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cómo abro una orden de servicio?",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "company-glossary",
+      "sales-pos-system",
+      "operations-do-a-tune-up"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "límite de aprobación del gerente de tienda",
+     "got": [
+      "finance-approval-limits",
+      "company-glossary",
+      "sales-process-a-refund",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿dónde está la nómina del personal?",
+     "got": [
+      "hr-staff-roster"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "total web sales in November 2026",
+     "got": [
+      "data-orders",
+      "sales-process-a-refund",
+      "sales-pos-system",
+      "finance-pay-suppliers-weekly",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many orders were refunded",
+     "got": [
+      "data-orders",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many tune-ups did we sell in October",
+     "got": [
+      "data-orders",
+      "company-about-acme-bikes",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "which bike model sold the most units",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "company-about-acme-bikes",
+      "data-orders",
+      "operations-order-stock-from-a-supplier",
+      "company-glossary"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "store sales total for November",
+     "got": [
+      "data-orders",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "finance-close-the-day",
+      "company-about-acme-bikes"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "revenue from service in both months",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "operations-do-a-tune-up",
+      "company-glossary",
+      "sales-pos-system",
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.2,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many inner tubes were sold online",
+     "got": [
+      "company-about-acme-bikes",
+      "data-orders",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "largest single order value",
+     "got": [
+      "data-orders",
+      "operations-order-stock-from-a-supplier",
+      "sales-pos-system",
+      "company-glossary",
+      "sales-process-a-refund"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a 1,299 USD bike from 10 days ago is returned unridden, who must approve the money back",
+     "got": [
+      "sales-process-a-refund",
+      "company-glossary",
+      "finance-approval-limits",
+      "operations-receive-a-bike-for-service",
+      "company-about-acme-bikes"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "what happens after a bike is booked in for service",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "company-about-acme-bikes",
+      "company-glossary",
+      "finance-pay-suppliers-weekly",
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "who approves a 6,000 USD purchase order and when is it paid",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "finance-approval-limits",
+      "data-orders",
+      "sales-process-a-refund",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.6666666666666666,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "before handling a warranty claim, what process must run first",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "company-glossary",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "which system holds the report I count the drawer against",
+     "got": [
+      "sales-pos-system",
+      "finance-close-the-day",
+      "company-glossary",
+      "data-orders",
+      "hr-staff-roster"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a return is older than 30 days and the customer wants cash, what do we give and for how long is it valid",
+     "got": [
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "finance-close-the-day",
+      "company-glossary",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a sales staffer wants to give 15% off, who approves",
+     "got": [
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "finance-approval-limits",
+      "data-orders",
+      "finance-close-the-day"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "where do refund records live and which table counts them",
+     "got": [
+      "sales-process-a-refund",
+      "data-orders",
+      "sales-pos-system",
+      "company-how-this-kb-works",
+      "hr-staff-roster"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the parental leave policy",
+     "got": [
+      "finance-close-the-day",
+      "hr-staff-roster"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we sell scooters",
+     "got": [
+      "company-about-acme-bikes",
+      "company-glossary"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the wifi password",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": true
+    },
+    {
+     "type": "unanswerable",
+     "q": "how many parking spaces does the store have",
+     "got": [
+      "company-about-acme-bikes",
+      "sales-handle-a-return",
+      "finance-close-the-day",
+      "operations-order-stock-from-a-supplier",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "¿cuál es la política de vacaciones?",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": true
+    },
+    {
+     "type": "unanswerable",
+     "q": "who is our insurance broker",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": true
+    },
+    {
+     "type": "unanswerable",
+     "q": "what was revenue in 2024",
+     "got": [
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we ship internationally",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": true
+    }
+   ]
+  },
+  "BM25 (rank_bm25)": {
+   "index_seconds": 0.01,
+   "p50_ms_per_query": 0.0,
+   "llm_tokens": 0,
+   "summary": {
+    "exact": {
+     "hit1": 0.875,
+     "hit5": 1.0,
+     "rr": 0.938,
+     "recall5": 1.0,
+     "n": 8
+    },
+    "multihop": {
+     "hit1": 0.75,
+     "hit5": 1.0,
+     "rr": 0.875,
+     "recall5": 0.896,
+     "n": 8
+    },
+    "multilingual": {
+     "hit1": 0.375,
+     "hit5": 1.0,
+     "rr": 0.688,
+     "recall5": 1.0,
+     "n": 8
+    },
+    "paraphrase": {
+     "hit1": 0.75,
+     "hit5": 0.875,
+     "rr": 0.775,
+     "recall5": 0.875,
+     "n": 8
+    },
+    "table": {
+     "hit1": 0.375,
+     "hit5": 0.875,
+     "rr": 0.562,
+     "recall5": 0.875,
+     "n": 8
+    },
+    "unanswerable": {
+     "abstain": 0.0,
+     "n": 8
+    },
+    "answerable": {
+     "hit1": 0.625,
+     "hit5": 0.95,
+     "rr": 0.767,
+     "recall5": 0.929,
+     "n": 40
+    }
+   },
+   "per_question": [
+    {
+     "type": "exact",
+     "q": "what is the refund window",
+     "got": [
+      "sales-process-a-refund",
+      "sales-pos-system",
+      "sales-handle-a-return",
+      "company-how-this-kb-works",
+      "hr-staff-roster"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how much does a tune-up cost",
+     "got": [
+      "operations-do-a-tune-up",
+      "company-how-this-kb-works",
+      "sales-handle-a-warranty-claim",
+      "company-glossary",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what float do we leave in the drawer",
+     "got": [
+      "finance-close-the-day",
+      "company-glossary",
+      "hr-staff-roster",
+      "operations-do-a-tune-up",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "frame warranty period",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "company-glossary",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "opening hours of the store",
+     "got": [
+      "company-about-acme-bikes",
+      "finance-pay-suppliers-weekly",
+      "sales-pos-system",
+      "finance-close-the-day",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "staff discount on own purchases",
+     "got": [
+      "finance-approval-limits",
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "sales-handle-a-warranty-claim",
+      "hr-staff-roster"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how long is store credit valid",
+     "got": [
+      "sales-handle-a-return",
+      "company-glossary",
+      "sales-process-a-refund",
+      "company-how-this-kb-works",
+      "company-about-acme-bikes"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what day are suppliers paid",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "finance-pay-suppliers-weekly",
+      "finance-close-the-day",
+      "operations-do-a-tune-up",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "a customer wants their money back for something they bought last week",
+     "got": [
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "company-glossary",
+      "sales-process-a-refund",
+      "company-how-this-kb-works"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "the drawer is short by 8 dollars tonight, who do I tell",
+     "got": [
+      "finance-close-the-day",
+      "sales-pos-system",
+      "operations-do-a-tune-up",
+      "company-glossary",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "someone's carbon frame cracked after two years",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "operations-do-a-tune-up",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "when must the mechanic phone the owner of the bike before starting work",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "operations-do-a-tune-up",
+      "finance-pay-suppliers-weekly",
+      "sales-handle-a-warranty-claim",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how worn can a chain get before we swap it",
+     "got": [
+      "operations-do-a-tune-up",
+      "operations-receive-a-bike-for-service",
+      "company-about-acme-bikes",
+      "sales-process-a-refund",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "we are running low on brake pads, what do I do",
+     "got": [
+      "operations-do-a-tune-up",
+      "company-about-acme-bikes",
+      "sales-pos-system",
+      "operations-receive-a-bike-for-service",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.2,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how big is the team",
+     "got": [
+      "company-how-this-kb-works",
+      "sales-process-a-refund",
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-warranty-claim",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "an invoice got approved on Wednesday evening, when does the vendor get money",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "company-glossary",
+      "operations-order-stock-from-a-supplier",
+      "company-how-this-kb-works"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto tiempo tengo para pedir un reembolso?",
+     "got": [
+      "company-glossary",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "precio de la puesta a punto",
+     "got": [
+      "operations-do-a-tune-up",
+      "company-glossary",
+      "company-about-acme-bikes",
+      "sales-pos-system",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dinero dejo en el fondo de caja?",
+     "got": [
+      "company-glossary",
+      "finance-close-the-day",
+      "sales-handle-a-return",
+      "sales-pos-system",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dura la garantía del cuadro?",
+     "got": [
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "company-about-acme-bikes",
+      "finance-close-the-day"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿qué día se paga a los proveedores?",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "finance-close-the-day",
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "operations-do-a-tune-up"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cómo abro una orden de servicio?",
+     "got": [
+      "company-glossary",
+      "operations-receive-a-bike-for-service",
+      "company-how-this-kb-works",
+      "finance-close-the-day",
+      "company-about-acme-bikes"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "límite de aprobación del gerente de tienda",
+     "got": [
+      "company-glossary",
+      "finance-approval-limits",
+      "finance-close-the-day",
+      "sales-handle-a-return",
+      "company-about-acme-bikes"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿dónde está la nómina del personal?",
+     "got": [
+      "hr-staff-roster",
+      "company-about-acme-bikes",
+      "finance-close-the-day",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "total web sales in November 2026",
+     "got": [
+      "data-orders",
+      "company-about-acme-bikes",
+      "sales-process-a-refund",
+      "company-how-this-kb-works",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many orders were refunded",
+     "got": [
+      "sales-process-a-refund",
+      "data-orders",
+      "operations-order-stock-from-a-supplier",
+      "sales-pos-system",
+      "company-how-this-kb-works"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many tune-ups did we sell in October",
+     "got": [
+      "company-about-acme-bikes",
+      "operations-do-a-tune-up",
+      "data-orders",
+      "operations-receive-a-bike-for-service",
+      "company-glossary"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "which bike model sold the most units",
+     "got": [
+      "data-orders",
+      "operations-receive-a-bike-for-service",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "store sales total for November",
+     "got": [
+      "data-orders",
+      "sales-handle-a-return",
+      "sales-pos-system",
+      "sales-process-a-refund",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "revenue from service in both months",
+     "got": [
+      "operations-do-a-tune-up",
+      "company-glossary",
+      "data-orders",
+      "sales-handle-a-return",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many inner tubes were sold online",
+     "got": [
+      "company-about-acme-bikes",
+      "sales-process-a-refund",
+      "data-orders",
+      "company-how-this-kb-works",
+      "hr-staff-roster"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "largest single order value",
+     "got": [
+      "company-glossary",
+      "operations-do-a-tune-up",
+      "company-about-acme-bikes",
+      "operations-order-stock-from-a-supplier",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a 1,299 USD bike from 10 days ago is returned unridden, who must approve the money back",
+     "got": [
+      "sales-process-a-refund",
+      "company-glossary",
+      "finance-approval-limits",
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "what happens after a bike is booked in for service",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "finance-pay-suppliers-weekly",
+      "sales-handle-a-warranty-claim",
+      "operations-do-a-tune-up",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "who approves a 6,000 USD purchase order and when is it paid",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "finance-approval-limits",
+      "sales-process-a-refund",
+      "company-glossary",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.6666666666666666,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "before handling a warranty claim, what process must run first",
+     "got": [
+      "sales-handle-a-return",
+      "sales-handle-a-warranty-claim",
+      "finance-pay-suppliers-weekly",
+      "operations-receive-a-bike-for-service",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "which system holds the report I count the drawer against",
+     "got": [
+      "finance-close-the-day",
+      "sales-pos-system",
+      "company-glossary",
+      "data-orders",
+      "hr-staff-roster"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a return is older than 30 days and the customer wants cash, what do we give and for how long is it valid",
+     "got": [
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "sales-pos-system",
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a sales staffer wants to give 15% off, who approves",
+     "got": [
+      "sales-handle-a-return",
+      "finance-approval-limits",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "where do refund records live and which table counts them",
+     "got": [
+      "data-orders",
+      "company-how-this-kb-works",
+      "hr-staff-roster",
+      "sales-pos-system",
+      "operations-do-a-tune-up"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the parental leave policy",
+     "got": [
+      "hr-staff-roster",
+      "finance-close-the-day",
+      "sales-pos-system",
+      "company-how-this-kb-works",
+      "operations-do-a-tune-up"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we sell scooters",
+     "got": [
+      "company-about-acme-bikes",
+      "operations-do-a-tune-up",
+      "operations-receive-a-bike-for-service",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the wifi password",
+     "got": [
+      "sales-pos-system",
+      "company-how-this-kb-works",
+      "hr-staff-roster",
+      "operations-do-a-tune-up",
+      "sales-handle-a-return"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "how many parking spaces does the store have",
+     "got": [
+      "sales-pos-system",
+      "company-how-this-kb-works",
+      "hr-staff-roster",
+      "sales-process-a-refund",
+      "finance-close-the-day"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "¿cuál es la política de vacaciones?",
+     "got": [
+      "company-about-acme-bikes",
+      "company-glossary",
+      "finance-close-the-day",
+      "finance-approval-limits",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "who is our insurance broker",
+     "got": [
+      "finance-approval-limits",
+      "sales-process-a-refund",
+      "company-about-acme-bikes",
+      "operations-order-stock-from-a-supplier",
+      "sales-handle-a-return"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what was revenue in 2024",
+     "got": [
+      "data-orders",
+      "hr-staff-roster",
+      "company-how-this-kb-works",
+      "sales-pos-system",
+      "operations-do-a-tune-up"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we ship internationally",
+     "got": [
+      "company-about-acme-bikes",
+      "operations-do-a-tune-up",
+      "operations-receive-a-bike-for-service",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    }
+   ]
+  },
+  "Dense bge-small-en": {
+   "index_seconds": 10.97,
+   "p50_ms_per_query": 3.8,
+   "llm_tokens": 0,
+   "summary": {
+    "exact": {
+     "hit1": 0.75,
+     "hit5": 0.875,
+     "rr": 0.792,
+     "recall5": 0.812,
+     "n": 8
+    },
+    "multihop": {
+     "hit1": 0.75,
+     "hit5": 1.0,
+     "rr": 0.833,
+     "recall5": 0.875,
+     "n": 8
+    },
+    "multilingual": {
+     "hit1": 0.375,
+     "hit5": 0.5,
+     "rr": 0.417,
+     "recall5": 0.5,
+     "n": 8
+    },
+    "paraphrase": {
+     "hit1": 0.625,
+     "hit5": 0.875,
+     "rr": 0.692,
+     "recall5": 0.875,
+     "n": 8
+    },
+    "table": {
+     "hit1": 0.75,
+     "hit5": 0.875,
+     "rr": 0.812,
+     "recall5": 0.875,
+     "n": 8
+    },
+    "unanswerable": {
+     "abstain": 0.0,
+     "n": 8
+    },
+    "answerable": {
+     "hit1": 0.65,
+     "hit5": 0.825,
+     "rr": 0.709,
+     "recall5": 0.787,
+     "n": 40
+    }
+   },
+   "per_question": [
+    {
+     "type": "exact",
+     "q": "what is the refund window",
+     "got": [
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-approval-limits",
+      "data-orders",
+      "finance-close-the-day"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how much does a tune-up cost",
+     "got": [
+      "operations-do-a-tune-up",
+      "sales-handle-a-warranty-claim",
+      "operations-receive-a-bike-for-service",
+      "sales-process-a-refund",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what float do we leave in the drawer",
+     "got": [
+      "finance-close-the-day",
+      "sales-handle-a-return",
+      "operations-receive-a-bike-for-service",
+      "sales-process-a-refund",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "frame warranty period",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "opening hours of the store",
+     "got": [
+      "finance-close-the-day",
+      "operations-receive-a-bike-for-service",
+      "sales-pos-system",
+      "sales-handle-a-return",
+      "hr-staff-roster"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "staff discount on own purchases",
+     "got": [
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-approval-limits",
+      "operations-receive-a-bike-for-service",
+      "hr-staff-roster"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how long is store credit valid",
+     "got": [
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "finance-approval-limits",
+      "finance-close-the-day",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what day are suppliers paid",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "operations-order-stock-from-a-supplier",
+      "finance-close-the-day",
+      "operations-receive-a-bike-for-service",
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "a customer wants their money back for something they bought last week",
+     "got": [
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "sales-handle-a-warranty-claim",
+      "operations-receive-a-bike-for-service",
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "the drawer is short by 8 dollars tonight, who do I tell",
+     "got": [
+      "finance-close-the-day",
+      "sales-handle-a-return",
+      "operations-receive-a-bike-for-service",
+      "operations-do-a-tune-up",
+      "sales-process-a-refund"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "someone's carbon frame cracked after two years",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-return",
+      "operations-do-a-tune-up",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "when must the mechanic phone the owner of the bike before starting work",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-warranty-claim",
+      "operations-do-a-tune-up",
+      "finance-pay-suppliers-weekly",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how worn can a chain get before we swap it",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "operations-receive-a-bike-for-service",
+      "operations-do-a-tune-up",
+      "sales-handle-a-return",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "we are running low on brake pads, what do I do",
+     "got": [
+      "operations-do-a-tune-up",
+      "sales-handle-a-warranty-claim",
+      "operations-receive-a-bike-for-service",
+      "company-how-this-kb-works",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how big is the team",
+     "got": [
+      "hr-staff-roster",
+      "operations-receive-a-bike-for-service",
+      "data-orders",
+      "company-how-this-kb-works",
+      "company-about-acme-bikes"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.2,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "an invoice got approved on Wednesday evening, when does the vendor get money",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "finance-close-the-day",
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto tiempo tengo para pedir un reembolso?",
+     "got": [
+      "sales-handle-a-return",
+      "company-glossary",
+      "sales-process-a-refund",
+      "operations-receive-a-bike-for-service",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "precio de la puesta a punto",
+     "got": [
+      "sales-pos-system",
+      "operations-receive-a-bike-for-service",
+      "company-glossary",
+      "finance-close-the-day",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dinero dejo en el fondo de caja?",
+     "got": [
+      "company-glossary",
+      "sales-handle-a-return",
+      "sales-pos-system",
+      "finance-pay-suppliers-weekly",
+      "finance-approval-limits"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dura la garantía del cuadro?",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "company-glossary",
+      "sales-process-a-refund",
+      "finance-approval-limits",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿qué día se paga a los proveedores?",
+     "got": [
+      "sales-pos-system",
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "company-glossary",
+      "finance-approval-limits"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cómo abro una orden de servicio?",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-return",
+      "company-glossary",
+      "sales-pos-system",
+      "sales-process-a-refund"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "límite de aprobación del gerente de tienda",
+     "got": [
+      "finance-approval-limits",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "company-glossary",
+      "finance-close-the-day"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿dónde está la nómina del personal?",
+     "got": [
+      "finance-approval-limits",
+      "company-glossary",
+      "sales-pos-system",
+      "sales-handle-a-return",
+      "finance-close-the-day"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "total web sales in November 2026",
+     "got": [
+      "data-orders",
+      "finance-close-the-day",
+      "finance-approval-limits",
+      "sales-pos-system",
+      "sales-process-a-refund"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many orders were refunded",
+     "got": [
+      "data-orders",
+      "sales-process-a-refund",
+      "finance-approval-limits",
+      "sales-handle-a-return",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many tune-ups did we sell in October",
+     "got": [
+      "operations-do-a-tune-up",
+      "data-orders",
+      "sales-process-a-refund",
+      "sales-handle-a-warranty-claim",
+      "finance-approval-limits"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "which bike model sold the most units",
+     "got": [
+      "company-about-acme-bikes",
+      "operations-receive-a-bike-for-service",
+      "operations-order-stock-from-a-supplier",
+      "sales-handle-a-warranty-claim",
+      "operations-do-a-tune-up"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "store sales total for November",
+     "got": [
+      "data-orders",
+      "sales-pos-system",
+      "finance-close-the-day",
+      "sales-process-a-refund",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "revenue from service in both months",
+     "got": [
+      "data-orders",
+      "operations-receive-a-bike-for-service",
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many inner tubes were sold online",
+     "got": [
+      "data-orders",
+      "company-about-acme-bikes",
+      "company-glossary",
+      "operations-order-stock-from-a-supplier",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "largest single order value",
+     "got": [
+      "data-orders",
+      "operations-order-stock-from-a-supplier",
+      "sales-pos-system",
+      "finance-approval-limits",
+      "sales-process-a-refund"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a 1,299 USD bike from 10 days ago is returned unridden, who must approve the money back",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "operations-receive-a-bike-for-service",
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "what happens after a bike is booked in for service",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-warranty-claim",
+      "operations-do-a-tune-up",
+      "finance-pay-suppliers-weekly",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "who approves a 6,000 USD purchase order and when is it paid",
+     "got": [
+      "finance-approval-limits",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier",
+      "finance-pay-suppliers-weekly",
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "before handling a warranty claim, what process must run first",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "operations-receive-a-bike-for-service",
+      "operations-do-a-tune-up"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "which system holds the report I count the drawer against",
+     "got": [
+      "finance-close-the-day",
+      "sales-pos-system",
+      "hr-staff-roster",
+      "data-orders",
+      "company-how-this-kb-works"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a return is older than 30 days and the customer wants cash, what do we give and for how long is it valid",
+     "got": [
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "sales-handle-a-warranty-claim",
+      "finance-approval-limits",
+      "finance-close-the-day"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a sales staffer wants to give 15% off, who approves",
+     "got": [
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-approval-limits",
+      "operations-receive-a-bike-for-service",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "where do refund records live and which table counts them",
+     "got": [
+      "data-orders",
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-approval-limits",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the parental leave policy",
+     "got": [
+      "finance-close-the-day",
+      "finance-approval-limits",
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-return",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we sell scooters",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "operations-receive-a-bike-for-service",
+      "operations-do-a-tune-up",
+      "sales-handle-a-warranty-claim",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the wifi password",
+     "got": [
+      "company-how-this-kb-works",
+      "operations-receive-a-bike-for-service",
+      "sales-pos-system",
+      "hr-staff-roster",
+      "finance-close-the-day"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "how many parking spaces does the store have",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "hr-staff-roster",
+      "sales-pos-system",
+      "operations-order-stock-from-a-supplier",
+      "finance-close-the-day"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "¿cuál es la política de vacaciones?",
+     "got": [
+      "company-glossary",
+      "finance-close-the-day",
+      "finance-approval-limits",
+      "sales-pos-system",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "who is our insurance broker",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "finance-approval-limits",
+      "sales-handle-a-return",
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what was revenue in 2024",
+     "got": [
+      "data-orders",
+      "sales-process-a-refund",
+      "finance-approval-limits",
+      "finance-close-the-day",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we ship internationally",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "data-orders",
+      "operations-receive-a-bike-for-service",
+      "sales-process-a-refund",
+      "sales-handle-a-return"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    }
+   ]
+  },
+  "Dense multilingual-MiniLM": {
+   "index_seconds": 25.93,
+   "p50_ms_per_query": 3.3,
+   "llm_tokens": 0,
+   "summary": {
+    "exact": {
+     "hit1": 0.625,
+     "hit5": 0.875,
+     "rr": 0.698,
+     "recall5": 0.812,
+     "n": 8
+    },
+    "multihop": {
+     "hit1": 0.625,
+     "hit5": 1.0,
+     "rr": 0.76,
+     "recall5": 0.688,
+     "n": 8
+    },
+    "multilingual": {
+     "hit1": 0.625,
+     "hit5": 0.875,
+     "rr": 0.692,
+     "recall5": 0.875,
+     "n": 8
+    },
+    "paraphrase": {
+     "hit1": 0.5,
+     "hit5": 0.875,
+     "rr": 0.619,
+     "recall5": 0.875,
+     "n": 8
+    },
+    "table": {
+     "hit1": 0.25,
+     "hit5": 0.875,
+     "rr": 0.525,
+     "recall5": 0.875,
+     "n": 8
+    },
+    "unanswerable": {
+     "abstain": 0.0,
+     "n": 8
+    },
+    "answerable": {
+     "hit1": 0.525,
+     "hit5": 0.9,
+     "rr": 0.659,
+     "recall5": 0.825,
+     "n": 40
+    }
+   },
+   "per_question": [
+    {
+     "type": "exact",
+     "q": "what is the refund window",
+     "got": [
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-approval-limits",
+      "finance-close-the-day",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how much does a tune-up cost",
+     "got": [
+      "operations-do-a-tune-up",
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "finance-approval-limits",
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what float do we leave in the drawer",
+     "got": [
+      "finance-close-the-day",
+      "sales-handle-a-return",
+      "sales-handle-a-warranty-claim",
+      "operations-order-stock-from-a-supplier",
+      "operations-do-a-tune-up"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "frame warranty period",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "finance-approval-limits",
+      "finance-pay-suppliers-weekly",
+      "finance-close-the-day",
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "opening hours of the store",
+     "got": [
+      "finance-close-the-day",
+      "operations-order-stock-from-a-supplier",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "staff discount on own purchases",
+     "got": [
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "hr-staff-roster",
+      "finance-approval-limits",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.25,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how long is store credit valid",
+     "got": [
+      "finance-close-the-day",
+      "finance-pay-suppliers-weekly",
+      "sales-handle-a-return",
+      "sales-handle-a-warranty-claim",
+      "finance-approval-limits"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what day are suppliers paid",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier",
+      "data-orders",
+      "finance-close-the-day"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "a customer wants their money back for something they bought last week",
+     "got": [
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-close-the-day",
+      "finance-pay-suppliers-weekly",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "the drawer is short by 8 dollars tonight, who do I tell",
+     "got": [
+      "finance-close-the-day",
+      "finance-approval-limits",
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "operations-do-a-tune-up"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "someone's carbon frame cracked after two years",
+     "got": [
+      "finance-close-the-day",
+      "company-about-acme-bikes",
+      "operations-receive-a-bike-for-service",
+      "finance-pay-suppliers-weekly",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.2,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "when must the mechanic phone the owner of the bike before starting work",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "finance-pay-suppliers-weekly",
+      "company-about-acme-bikes",
+      "company-how-this-kb-works",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how worn can a chain get before we swap it",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "operations-do-a-tune-up",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.25,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "we are running low on brake pads, what do I do",
+     "got": [
+      "operations-do-a-tune-up",
+      "sales-handle-a-warranty-claim",
+      "finance-pay-suppliers-weekly",
+      "company-about-acme-bikes",
+      "company-how-this-kb-works"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how big is the team",
+     "got": [
+      "hr-staff-roster",
+      "company-about-acme-bikes",
+      "operations-order-stock-from-a-supplier",
+      "sales-process-a-refund",
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "an invoice got approved on Wednesday evening, when does the vendor get money",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier",
+      "sales-handle-a-return",
+      "finance-close-the-day"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto tiempo tengo para pedir un reembolso?",
+     "got": [
+      "sales-process-a-refund",
+      "finance-pay-suppliers-weekly",
+      "finance-approval-limits",
+      "sales-handle-a-return",
+      "finance-close-the-day"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "precio de la puesta a punto",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-close-the-day",
+      "finance-approval-limits"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dinero dejo en el fondo de caja?",
+     "got": [
+      "finance-close-the-day",
+      "sales-process-a-refund",
+      "finance-approval-limits",
+      "finance-pay-suppliers-weekly",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dura la garantía del cuadro?",
+     "got": [
+      "finance-approval-limits",
+      "finance-close-the-day",
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.2,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿qué día se paga a los proveedores?",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "finance-close-the-day",
+      "sales-process-a-refund",
+      "sales-pos-system",
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cómo abro una orden de servicio?",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "sales-pos-system",
+      "operations-receive-a-bike-for-service",
+      "operations-do-a-tune-up",
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "límite de aprobación del gerente de tienda",
+     "got": [
+      "finance-approval-limits",
+      "operations-order-stock-from-a-supplier",
+      "sales-handle-a-return",
+      "sales-handle-a-warranty-claim",
+      "finance-close-the-day"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿dónde está la nómina del personal?",
+     "got": [
+      "hr-staff-roster",
+      "company-how-this-kb-works",
+      "sales-pos-system",
+      "operations-receive-a-bike-for-service",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "total web sales in November 2026",
+     "got": [
+      "data-orders",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "finance-close-the-day",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many orders were refunded",
+     "got": [
+      "sales-process-a-refund",
+      "data-orders",
+      "sales-handle-a-return",
+      "operations-order-stock-from-a-supplier",
+      "finance-approval-limits"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many tune-ups did we sell in October",
+     "got": [
+      "operations-do-a-tune-up",
+      "data-orders",
+      "operations-order-stock-from-a-supplier",
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "which bike model sold the most units",
+     "got": [
+      "company-about-acme-bikes",
+      "operations-receive-a-bike-for-service",
+      "finance-pay-suppliers-weekly",
+      "company-how-this-kb-works",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "store sales total for November",
+     "got": [
+      "sales-handle-a-return",
+      "operations-order-stock-from-a-supplier",
+      "sales-process-a-refund",
+      "finance-close-the-day",
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.2,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "revenue from service in both months",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "data-orders",
+      "sales-process-a-refund",
+      "finance-close-the-day",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many inner tubes were sold online",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "data-orders",
+      "sales-process-a-refund",
+      "finance-close-the-day",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "largest single order value",
+     "got": [
+      "data-orders",
+      "operations-order-stock-from-a-supplier",
+      "sales-pos-system",
+      "sales-process-a-refund",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a 1,299 USD bike from 10 days ago is returned unridden, who must approve the money back",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "finance-pay-suppliers-weekly",
+      "company-about-acme-bikes",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.25,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "what happens after a bike is booked in for service",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "finance-pay-suppliers-weekly",
+      "company-about-acme-bikes",
+      "operations-order-stock-from-a-supplier",
+      "company-how-this-kb-works"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "who approves a 6,000 USD purchase order and when is it paid",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "finance-approval-limits",
+      "sales-process-a-refund",
+      "data-orders",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "before handling a warranty claim, what process must run first",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "operations-order-stock-from-a-supplier",
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "which system holds the report I count the drawer against",
+     "got": [
+      "finance-close-the-day",
+      "operations-do-a-tune-up",
+      "sales-handle-a-return",
+      "sales-pos-system",
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a return is older than 30 days and the customer wants cash, what do we give and for how long is it valid",
+     "got": [
+      "sales-process-a-refund",
+      "finance-close-the-day",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "finance-approval-limits"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a sales staffer wants to give 15% off, who approves",
+     "got": [
+      "sales-process-a-refund",
+      "finance-approval-limits",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "where do refund records live and which table counts them",
+     "got": [
+      "data-orders",
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "finance-approval-limits",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the parental leave policy",
+     "got": [
+      "hr-staff-roster",
+      "finance-approval-limits",
+      "sales-process-a-refund",
+      "operations-do-a-tune-up",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we sell scooters",
+     "got": [
+      "company-about-acme-bikes",
+      "finance-pay-suppliers-weekly",
+      "operations-order-stock-from-a-supplier",
+      "sales-pos-system",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the wifi password",
+     "got": [
+      "operations-do-a-tune-up",
+      "hr-staff-roster",
+      "operations-receive-a-bike-for-service",
+      "company-how-this-kb-works",
+      "finance-approval-limits"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "how many parking spaces does the store have",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "sales-pos-system",
+      "company-how-this-kb-works",
+      "finance-close-the-day",
+      "company-about-acme-bikes"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "¿cuál es la política de vacaciones?",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "finance-close-the-day",
+      "finance-approval-limits",
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "who is our insurance broker",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "finance-approval-limits",
+      "operations-order-stock-from-a-supplier",
+      "sales-handle-a-return",
+      "sales-process-a-refund"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what was revenue in 2024",
+     "got": [
+      "finance-close-the-day",
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "finance-approval-limits",
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we ship internationally",
+     "got": [
+      "data-orders",
+      "finance-approval-limits",
+      "sales-handle-a-warranty-claim",
+      "operations-order-stock-from-a-supplier",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    }
+   ]
+  },
+  "Basic Memory text": {
+   "index_seconds": 6.2,
+   "p50_ms_per_query": 4338.6,
+   "llm_tokens": 0,
+   "summary": {
+    "exact": {
+     "hit1": 0.875,
+     "hit5": 1.0,
+     "rr": 0.938,
+     "recall5": 1.0,
+     "n": 8
+    },
+    "multihop": {
+     "hit1": 0.375,
+     "hit5": 0.5,
+     "rr": 0.438,
+     "recall5": 0.438,
+     "n": 8
+    },
+    "multilingual": {
+     "hit1": 0.0,
+     "hit5": 0.25,
+     "rr": 0.125,
+     "recall5": 0.25,
+     "n": 8
+    },
+    "paraphrase": {
+     "hit1": 0.5,
+     "hit5": 0.625,
+     "rr": 0.525,
+     "recall5": 0.625,
+     "n": 8
+    },
+    "table": {
+     "hit1": 0.625,
+     "hit5": 1.0,
+     "rr": 0.775,
+     "recall5": 1.0,
+     "n": 8
+    },
+    "unanswerable": {
+     "abstain": 0.5,
+     "n": 8
+    },
+    "answerable": {
+     "hit1": 0.475,
+     "hit5": 0.675,
+     "rr": 0.56,
+     "recall5": 0.662,
+     "n": 40
+    }
+   },
+   "per_question": [
+    {
+     "type": "exact",
+     "q": "what is the refund window",
+     "got": [
+      "sales-process-a-refund",
+      "data-orders",
+      "sales-handle-a-return",
+      "sales-pos-system",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how much does a tune-up cost",
+     "got": [
+      "operations-do-a-tune-up",
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "operations-receive-a-bike-for-service",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what float do we leave in the drawer",
+     "got": [
+      "finance-close-the-day",
+      "company-glossary",
+      "hr-staff-roster"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "frame warranty period",
+     "got": [
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "opening hours of the store",
+     "got": [
+      "company-about-acme-bikes",
+      "finance-pay-suppliers-weekly",
+      "sales-handle-a-return",
+      "hr-staff-roster",
+      "sales-process-a-refund"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "staff discount on own purchases",
+     "got": [
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how long is store credit valid",
+     "got": [
+      "sales-handle-a-return",
+      "company-glossary",
+      "sales-process-a-refund",
+      "company-about-acme-bikes",
+      "hr-staff-roster"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what day are suppliers paid",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "finance-pay-suppliers-weekly",
+      "finance-close-the-day",
+      "company-glossary",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "a customer wants their money back for something they bought last week",
+     "got": [
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "company-glossary",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "the drawer is short by 8 dollars tonight, who do I tell",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": true
+    },
+    {
+     "type": "paraphrase",
+     "q": "someone's carbon frame cracked after two years",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "when must the mechanic phone the owner of the bike before starting work",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "company-about-acme-bikes",
+      "sales-handle-a-warranty-claim",
+      "company-how-this-kb-works",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.2,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how worn can a chain get before we swap it",
+     "got": [
+      "operations-do-a-tune-up",
+      "hr-staff-roster",
+      "sales-process-a-refund",
+      "sales-pos-system",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "we are running low on brake pads, what do I do",
+     "got": [
+      "operations-do-a-tune-up"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how big is the team",
+     "got": [
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "an invoice got approved on Wednesday evening, when does the vendor get money",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "company-glossary",
+      "sales-process-a-refund",
+      "hr-staff-roster",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto tiempo tengo para pedir un reembolso?",
+     "got": [
+      "data-orders",
+      "company-glossary",
+      "operations-order-stock-from-a-supplier",
+      "company-how-this-kb-works"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "precio de la puesta a punto",
+     "got": [
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dinero dejo en el fondo de caja?",
+     "got": [
+      "company-glossary",
+      "company-how-this-kb-works",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dura la garantía del cuadro?",
+     "got": [
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿qué día se paga a los proveedores?",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "data-orders",
+      "company-glossary",
+      "company-how-this-kb-works",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cómo abro una orden de servicio?",
+     "got": [
+      "company-glossary",
+      "operations-receive-a-bike-for-service",
+      "finance-pay-suppliers-weekly",
+      "sales-pos-system",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "límite de aprobación del gerente de tienda",
+     "got": [
+      "company-glossary",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "sales-pos-system",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿dónde está la nómina del personal?",
+     "got": [
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "total web sales in November 2026",
+     "got": [
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many orders were refunded",
+     "got": [
+      "data-orders",
+      "sales-process-a-refund",
+      "sales-pos-system",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many tune-ups did we sell in October",
+     "got": [
+      "operations-do-a-tune-up",
+      "data-orders",
+      "company-glossary",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "which bike model sold the most units",
+     "got": [
+      "data-orders",
+      "company-about-acme-bikes",
+      "operations-receive-a-bike-for-service",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "store sales total for November",
+     "got": [
+      "data-orders",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "company-about-acme-bikes",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "revenue from service in both months",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "operations-do-a-tune-up",
+      "company-glossary",
+      "sales-handle-a-return",
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.2,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many inner tubes were sold online",
+     "got": [
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "largest single order value",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "data-orders",
+      "company-glossary",
+      "operations-do-a-tune-up",
+      "company-about-acme-bikes"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a 1,299 USD bike from 10 days ago is returned unridden, who must approve the money back",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": true
+    },
+    {
+     "type": "multihop",
+     "q": "what happens after a bike is booked in for service",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "company-about-acme-bikes",
+      "finance-pay-suppliers-weekly",
+      "company-glossary",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "who approves a 6,000 USD purchase order and when is it paid",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": true
+    },
+    {
+     "type": "multihop",
+     "q": "before handling a warranty claim, what process must run first",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "which system holds the report I count the drawer against",
+     "got": [
+      "finance-close-the-day",
+      "company-glossary",
+      "sales-pos-system",
+      "company-how-this-kb-works",
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a return is older than 30 days and the customer wants cash, what do we give and for how long is it valid",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": true
+    },
+    {
+     "type": "multihop",
+     "q": "a sales staffer wants to give 15% off, who approves",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": true
+    },
+    {
+     "type": "multihop",
+     "q": "where do refund records live and which table counts them",
+     "got": [
+      "hr-staff-roster",
+      "data-orders",
+      "company-how-this-kb-works",
+      "sales-process-a-refund",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the parental leave policy",
+     "got": [
+      "hr-staff-roster",
+      "finance-close-the-day"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we sell scooters",
+     "got": [
+      "company-glossary"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the wifi password",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": true
+    },
+    {
+     "type": "unanswerable",
+     "q": "how many parking spaces does the store have",
+     "got": [
+      "sales-handle-a-return",
+      "company-about-acme-bikes",
+      "hr-staff-roster",
+      "sales-process-a-refund",
+      "finance-approval-limits"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "¿cuál es la política de vacaciones?",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "who is our insurance broker",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": true
+    },
+    {
+     "type": "unanswerable",
+     "q": "what was revenue in 2024",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": true
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we ship internationally",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": true
+    }
+   ]
+  },
+  "Basic Memory hybrid": {
+   "index_seconds": 6.15,
+   "p50_ms_per_query": 4853.3,
+   "llm_tokens": 0,
+   "summary": {
+    "exact": {
+     "hit1": 0.875,
+     "hit5": 1.0,
+     "rr": 0.938,
+     "recall5": 1.0,
+     "n": 8
+    },
+    "multihop": {
+     "hit1": 0.75,
+     "hit5": 1.0,
+     "rr": 0.875,
+     "recall5": 0.875,
+     "n": 8
+    },
+    "multilingual": {
+     "hit1": 0.0,
+     "hit5": 0.375,
+     "rr": 0.167,
+     "recall5": 0.375,
+     "n": 8
+    },
+    "paraphrase": {
+     "hit1": 0.5,
+     "hit5": 0.75,
+     "rr": 0.588,
+     "recall5": 0.75,
+     "n": 8
+    },
+    "table": {
+     "hit1": 0.625,
+     "hit5": 1.0,
+     "rr": 0.775,
+     "recall5": 1.0,
+     "n": 8
+    },
+    "unanswerable": {
+     "abstain": 0.125,
+     "n": 8
+    },
+    "answerable": {
+     "hit1": 0.55,
+     "hit5": 0.825,
+     "rr": 0.668,
+     "recall5": 0.8,
+     "n": 40
+    }
+   },
+   "per_question": [
+    {
+     "type": "exact",
+     "q": "what is the refund window",
+     "got": [
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "data-orders",
+      "finance-approval-limits",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how much does a tune-up cost",
+     "got": [
+      "operations-do-a-tune-up",
+      "sales-handle-a-warranty-claim",
+      "finance-approval-limits",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what float do we leave in the drawer",
+     "got": [
+      "finance-close-the-day",
+      "company-glossary",
+      "company-how-this-kb-works",
+      "sales-handle-a-return",
+      "hr-staff-roster"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "frame warranty period",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "sales-process-a-refund",
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-return",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "opening hours of the store",
+     "got": [
+      "company-about-acme-bikes",
+      "company-glossary",
+      "finance-close-the-day",
+      "operations-receive-a-bike-for-service",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "staff discount on own purchases",
+     "got": [
+      "finance-approval-limits",
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "company-how-this-kb-works",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "how long is store credit valid",
+     "got": [
+      "sales-handle-a-return",
+      "company-glossary",
+      "sales-process-a-refund",
+      "finance-approval-limits",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "exact",
+     "q": "what day are suppliers paid",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "finance-pay-suppliers-weekly",
+      "finance-close-the-day",
+      "company-glossary",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "a customer wants their money back for something they bought last week",
+     "got": [
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "company-glossary",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "the drawer is short by 8 dollars tonight, who do I tell",
+     "got": [
+      "company-glossary",
+      "finance-close-the-day",
+      "company-how-this-kb-works"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "someone's carbon frame cracked after two years",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "when must the mechanic phone the owner of the bike before starting work",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "company-about-acme-bikes",
+      "sales-handle-a-warranty-claim",
+      "company-how-this-kb-works",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.2,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how worn can a chain get before we swap it",
+     "got": [
+      "operations-do-a-tune-up",
+      "operations-receive-a-bike-for-service",
+      "company-glossary",
+      "sales-process-a-refund",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "we are running low on brake pads, what do I do",
+     "got": [
+      "operations-do-a-tune-up",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "how big is the team",
+     "got": [
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "paraphrase",
+     "q": "an invoice got approved on Wednesday evening, when does the vendor get money",
+     "got": [
+      "finance-pay-suppliers-weekly",
+      "sales-process-a-refund",
+      "company-glossary",
+      "sales-handle-a-return",
+      "sales-pos-system"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto tiempo tengo para pedir un reembolso?",
+     "got": [
+      "data-orders",
+      "company-glossary",
+      "operations-order-stock-from-a-supplier",
+      "company-how-this-kb-works",
+      "sales-handle-a-return"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "precio de la puesta a punto",
+     "got": [
+      "company-glossary",
+      "operations-receive-a-bike-for-service",
+      "data-orders",
+      "operations-order-stock-from-a-supplier",
+      "sales-handle-a-warranty-claim"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dinero dejo en el fondo de caja?",
+     "got": [
+      "company-glossary",
+      "sales-handle-a-return",
+      "operations-receive-a-bike-for-service",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cuánto dura la garantía del cuadro?",
+     "got": [
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿qué día se paga a los proveedores?",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "data-orders",
+      "company-glossary",
+      "company-how-this-kb-works",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿cómo abro una orden de servicio?",
+     "got": [
+      "company-glossary",
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "límite de aprobación del gerente de tienda",
+     "got": [
+      "company-glossary",
+      "sales-handle-a-return",
+      "finance-approval-limits",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.3333333333333333,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multilingual",
+     "q": "¿dónde está la nómina del personal?",
+     "got": [
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": 0.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "total web sales in November 2026",
+     "got": [
+      "data-orders",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many orders were refunded",
+     "got": [
+      "data-orders",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier",
+      "sales-pos-system",
+      "finance-approval-limits"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many tune-ups did we sell in October",
+     "got": [
+      "operations-do-a-tune-up",
+      "data-orders",
+      "company-glossary",
+      "finance-pay-suppliers-weekly",
+      "finance-approval-limits"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "which bike model sold the most units",
+     "got": [
+      "data-orders",
+      "company-about-acme-bikes",
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-warranty-claim",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "store sales total for November",
+     "got": [
+      "data-orders",
+      "finance-approval-limits",
+      "sales-pos-system",
+      "company-glossary",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "revenue from service in both months",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "operations-do-a-tune-up",
+      "company-glossary",
+      "sales-handle-a-return",
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.2,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "how many inner tubes were sold online",
+     "got": [
+      "data-orders",
+      "operations-receive-a-bike-for-service",
+      "finance-approval-limits",
+      "company-glossary",
+      "company-about-acme-bikes"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "table",
+     "q": "largest single order value",
+     "got": [
+      "operations-order-stock-from-a-supplier",
+      "data-orders",
+      "company-glossary",
+      "operations-do-a-tune-up",
+      "company-about-acme-bikes"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a 1,299 USD bike from 10 days ago is returned unridden, who must approve the money back",
+     "got": [
+      "sales-process-a-refund",
+      "sales-handle-a-warranty-claim",
+      "operations-receive-a-bike-for-service",
+      "company-glossary",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "what happens after a bike is booked in for service",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "sales-handle-a-warranty-claim",
+      "company-about-acme-bikes",
+      "sales-process-a-refund",
+      "company-glossary"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 0.5,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "who approves a 6,000 USD purchase order and when is it paid",
+     "got": [
+      "finance-approval-limits",
+      "sales-process-a-refund",
+      "operations-order-stock-from-a-supplier",
+      "finance-pay-suppliers-weekly",
+      "data-orders"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "before handling a warranty claim, what process must run first",
+     "got": [
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "finance-pay-suppliers-weekly",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "which system holds the report I count the drawer against",
+     "got": [
+      "finance-close-the-day",
+      "company-glossary",
+      "sales-pos-system",
+      "company-how-this-kb-works",
+      "sales-handle-a-return"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a return is older than 30 days and the customer wants cash, what do we give and for how long is it valid",
+     "got": [
+      "sales-process-a-refund",
+      "sales-handle-a-return",
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "a sales staffer wants to give 15% off, who approves",
+     "got": [
+      "finance-approval-limits",
+      "sales-handle-a-return",
+      "sales-process-a-refund",
+      "company-how-this-kb-works",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": true,
+     "hit5": true,
+     "rr": 1.0,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "multihop",
+     "q": "where do refund records live and which table counts them",
+     "got": [
+      "hr-staff-roster",
+      "data-orders",
+      "company-how-this-kb-works",
+      "sales-process-a-refund",
+      "sales-pos-system"
+     ],
+     "hit1": false,
+     "hit5": true,
+     "rr": 0.5,
+     "recall5": 1.0,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the parental leave policy",
+     "got": [
+      "hr-staff-roster",
+      "finance-close-the-day"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we sell scooters",
+     "got": [
+      "company-glossary",
+      "sales-pos-system",
+      "operations-receive-a-bike-for-service"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what is the wifi password",
+     "got": [],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": true
+    },
+    {
+     "type": "unanswerable",
+     "q": "how many parking spaces does the store have",
+     "got": [
+      "sales-handle-a-return",
+      "company-about-acme-bikes",
+      "finance-approval-limits",
+      "hr-staff-roster",
+      "company-glossary"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "¿cuál es la política de vacaciones?",
+     "got": [
+      "operations-receive-a-bike-for-service",
+      "company-glossary",
+      "sales-handle-a-warranty-claim",
+      "sales-handle-a-return",
+      "finance-pay-suppliers-weekly"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "who is our insurance broker",
+     "got": [
+      "company-how-this-kb-works",
+      "sales-handle-a-return",
+      "finance-approval-limits",
+      "operations-order-stock-from-a-supplier"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "what was revenue in 2024",
+     "got": [
+      "data-orders",
+      "company-glossary"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    },
+    {
+     "type": "unanswerable",
+     "q": "do we ship internationally",
+     "got": [
+      "data-orders"
+     ],
+     "hit1": false,
+     "hit5": false,
+     "rr": 0.0,
+     "recall5": null,
+     "abstained": false
+    }
+   ]
+  }
+ }
+}

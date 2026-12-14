@@ -1,0 +1,31 @@
+order_id,order_date,channel,category,item,qty,unit_price_usd,total_usd,refunded
+A-1001,2026-10-02,store,bike,City Cruiser 3,1,649.00,649.00,false
+A-1002,2026-10-03,web,parts,Inner tube 700c,4,7.50,30.00,false
+A-1003,2026-10-04,store,service,Tune-up,1,79.00,79.00,false
+A-1004,2026-10-06,store,parts,Chain 11-speed,1,42.00,42.00,false
+A-1005,2026-10-08,web,bike,Gravel One,1,1299.00,1299.00,false
+A-1006,2026-10-10,store,service,Tune-up,1,79.00,79.00,false
+A-1007,2026-10-11,web,parts,Brake pads,2,18.00,36.00,true
+A-1008,2026-10-14,store,bike,Kids Bike 20,1,289.00,289.00,false
+A-1009,2026-10-16,store,parts,Helmet M,1,65.00,65.00,false
+A-1010,2026-10-18,web,bike,City Cruiser 3,1,649.00,649.00,true
+A-1011,2026-10-21,store,service,Wheel truing,1,35.00,35.00,false
+A-1012,2026-10-23,web,parts,Bottle cage,3,12.00,36.00,false
+A-1013,2026-10-25,store,bike,E-Commuter 500,1,2199.00,2199.00,false
+A-1014,2026-10-28,store,service,Tune-up,1,79.00,79.00,false
+A-1015,2026-10-30,web,parts,Lights set,1,54.00,54.00,false
+A-1016,2026-11-02,store,bike,Gravel One,1,1299.00,1299.00,false
+A-1017,2026-11-03,web,parts,Inner tube 700c,6,7.50,45.00,false
+A-1018,2026-11-05,store,service,Tune-up,1,79.00,79.00,false
+A-1019,2026-11-07,web,bike,Kids Bike 20,1,289.00,289.00,false
+A-1020,2026-11-09,store,parts,Chain 11-speed,2,42.00,84.00,false
+A-1021,2026-11-11,web,bike,E-Commuter 500,1,2199.00,2199.00,true
+A-1022,2026-11-13,store,service,Brake bleed,1,45.00,45.00,false
+A-1023,2026-11-15,web,parts,Helmet M,2,65.00,130.00,false
+A-1024,2026-11-17,store,bike,City Cruiser 3,1,649.00,649.00,false
+A-1025,2026-11-19,store,service,Tune-up,1,79.00,79.00,false
+A-1026,2026-11-21,web,parts,Lights set,2,54.00,108.00,false
+A-1027,2026-11-23,store,parts,Brake pads,1,18.00,18.00,false
+A-1028,2026-11-25,web,bike,Gravel One,1,1299.00,1299.00,false
+A-1029,2026-11-27,store,service,Wheel truing,1,35.00,35.00,false
+A-1030,2026-11-29,web,parts,Bottle cage,1,12.00,12.00,false

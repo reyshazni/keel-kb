@@ -1,0 +1,10 @@
+{
+  "errors": [
+    ["NIK (16 digits)", "(?<![\\d.])\\d{16}(?![\\d.])"],
+    ["NPWP", "\\b\\d{2}\\.\\d{3}\\.\\d{3}\\.\\d-\\d{3}\\.\\d{3}\\b"]
+  ],
+  "warnings": [
+    ["Indonesian phone number", "(?:\\+62|\\b08)\\d{8,12}\\b"],
+    ["passport-like number", "\\b[A-Z]\\d{7}\\b"]
+  ]
+}

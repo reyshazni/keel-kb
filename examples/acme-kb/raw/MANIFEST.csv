@@ -1,0 +1,3 @@
+path,sha256,origin,ingested_at,classification
+raw/company/acme-handbook.md,03c0f252cd4444493b1686e3b7f12418192984be1ae0205e948332b65fc82614,file:acme-handbook.md,2026-11-20T10:00:00,internal
+raw/sales/orders.csv,0227d642d7f3586169779f019f96f84f163c039009a77fe04ddab3c31f7edf90,file:orders.csv,2026-11-20T10:00:00,internal

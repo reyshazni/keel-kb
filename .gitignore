@@ -1,0 +1,14 @@
+# generated, rebuildable
+.venv/
+data/
+.index/
+inbox/.docling/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+.env.*
+.claude/settings.local.json
+inbox/*.md
+!inbox/.gitkeep
+bench/.work/

@@ -1,0 +1,4 @@
+# Benchmark-only packages. bin/keel never needs them.
+rank-bm25==0.2.2
+fastembed==0.9.1
+duckdb==2.0.1

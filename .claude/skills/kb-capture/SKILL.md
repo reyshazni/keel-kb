@@ -1,0 +1,12 @@
+---
+name: kb-capture
+description: After a discussion, store only the decisions and facts the user explicitly stated into the KB. Use without being asked when a discussion reaches decisions or agreed facts about how the company works (the skill asks before storing anything), when the user wraps up ("deal", "done", "that is it"), or on /kb-capture, "capture this". Example triggers in other languages: Spanish "listo, guárdalo"; Indonesian "oke itu aja", "simpan hasil diskusi ini".
+---
+
+# kb-capture
+
+1. List, as bullets, only statements the **user** made or explicitly confirmed in this conversation ("yes, do that" counts for the specific thing confirmed). Exclude your own suggestions, options the user did not pick, and brainstorming.
+2. Show the list and ask: "Store these? Edit anything?" Wait for approval.
+3. For the approved bullets, pipe the user's original wording (quote their messages) into `bin/keel capture --title "<topic>"`.
+4. Continue with the `kb-add` flow from step 2 (search, decide, write, validate, show diff, commit on approval).
+5. Decisions go to `bin/keel new decision --domain <d> --slug <s>` with who decided and when.

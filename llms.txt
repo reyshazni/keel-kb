@@ -1,0 +1,34 @@
+# keel-kb
+
+> A company knowledge base in plain markdown and git, for people and AI agents. One CLI, bin/keel, does search, section reads, a relation graph, SQL over tables, lint, PII checks, and a retrieval eval with no LLM tokens.
+
+Agents start with AGENTS.md. The demo KB is examples/acme-kb, a fictional bicycle shop.
+
+## Docs
+
+- [AGENTS.md](AGENTS.md): answer protocol, answer contract, hard rules, skill routing
+- [Tutorial: first KB](docs/tutorials/first-kb.md): clone to first answered question
+- [CLI reference](docs/reference/cli.md): every command and flag
+- [Frontmatter reference](docs/reference/frontmatter.md): required fields and lint rules
+- [Configuration reference](docs/reference/configuration.md): keel.yaml and PII packs
+- [Graph relations](docs/reference/graph-relations.md): part_of, depends_on, next, uses, related
+- [Skills](docs/reference/skills.md): kb-add, kb-capture, kb-review
+
+## How-to
+
+- [Add knowledge](docs/how-to/add-knowledge.md)
+- [Ingest a file](docs/how-to/ingest-a-file.md)
+- [Query tables with SQL](docs/how-to/query-tables-with-sql.md)
+- [Add a language](docs/how-to/add-a-language.md)
+- [Add a PII pack](docs/how-to/add-a-pii-pack.md)
+- [Use with other agents](docs/how-to/use-with-other-agents.md)
+- [Start your own KB](docs/how-to/start-your-own-kb.md)
+
+## Optional
+
+- [What agent-native means](docs/explanation/agent-native.md): agent-native KB against apps that call the LLM
+- [Architecture](docs/explanation/architecture.md)
+- [Benchmark](docs/explanation/benchmark.md): evaluation plan and retrieval results
+- [Comparison](docs/explanation/comparison.md)
+- [Limitations](docs/explanation/limitations.md)
+- [Decisions](docs/adr/)

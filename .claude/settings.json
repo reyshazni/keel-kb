@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bin/keel search:*)",
+      "Bash(bin/keel get:*)",
+      "Bash(bin/keel glossary:*)",
+      "Bash(bin/keel source:*)",
+      "Bash(bin/keel schema:*)",
+      "Bash(bin/keel sql:*)",
+      "Bash(bin/keel index)",
+      "Bash(bin/keel lint)",
+      "Bash(bin/keel stale:*)",
+      "Bash(bin/keel eval:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ],
+    "deny": [
+      "Edit(**/raw/**)",
+      "Write(**/raw/**)",
+      "Edit(**/data/**)",
+      "Write(**/data/**)",
+      "Edit(**/.index/**)",
+      "Write(**/.index/**)",
+      "Edit(**/kb/index.md)",
+      "Edit(**/kb/docs/*/INDEX.md)",
+      "Edit(**/registry.yaml)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Bash(git push --force:*)"
+    ]
+  }
+}

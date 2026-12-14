@@ -1,0 +1,11 @@
+// One JSON per line: {"q": "question as people ask it", "expect_ids": ["doc-id"]}. Add real questions from staff. Run: bin/keel eval
+{"q": "who approves a refund of 500 dollars", "expect_ids": ["finance-approval-limits", "sales-process-a-refund"]}
+{"q": "¿quién aprueba un reembolso grande?", "expect_ids": ["sales-process-a-refund", "finance-approval-limits"]}
+{"q": "how long is the frame warranty", "expect_ids": ["sales-handle-a-warranty-claim"]}
+{"q": "cuánto cuesta una puesta a punto", "expect_ids": ["operations-do-a-tune-up"]}
+{"q": "what time do we send the end of day report", "expect_ids": ["finance-close-the-day"]}
+{"q": "when are suppliers paid", "expect_ids": ["finance-pay-suppliers-weekly"]}
+{"q": "customer wants to return a helmet after 40 days", "expect_ids": ["sales-handle-a-return", "sales-process-a-refund"]}
+{"q": "where do staff phone numbers live", "expect_ids": ["hr-staff-roster"]}
+{"q": "which table has web sales by month", "expect_ids": ["data-orders"]}
+{"q": "how do I book a bike in for repair", "expect_ids": ["operations-receive-a-bike-for-service"]}

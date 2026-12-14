@@ -1,0 +1,4 @@
+# Python packages for bin/keel. Installed into .venv by bin/setup. Pinned so every machine gets the same versions.
+duckdb==2.0.1
+openpyxl==3.1.5
+markitdown[all]==0.1.10
