@@ -2,7 +2,7 @@
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -61,6 +61,7 @@ class Finding:
     label: str
     level: Level
     action: str
+    lines: tuple[int, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)
@@ -74,11 +75,13 @@ class PiiScanner:
 
     def scan(self, text: str) -> list[Finding]:
         """Return one finding per rule that matches; rules switched off never match."""
-        return [
-            Finding(r.label, r.level, r.action)
-            for r in self.rules
-            if r.action != "off" and r.hits(text)
-        ]
+        findings = []
+        for rule in self.rules:
+            hits = rule.hits(text) if rule.action != "off" else []
+            if hits:
+                lines = tuple(sorted({text.count("\n", 0, m.start()) + 1 for m in hits}))
+                findings.append(Finding(rule.label, rule.level, rule.action, lines))
+        return findings
 
     def mask(self, text: str, rules: set[str] | None = None) -> str:
         """Mask matches of rules whose action is mask, or of the named rules."""
