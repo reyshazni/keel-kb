@@ -1,0 +1,37 @@
+# Code standard for every change, human or agent. CI, the agent hook, and tests/test_style.py enforce it.
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["bench/.work", "site"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "COM812",  # conflicts with ruff format
+  "CPY001",  # LICENSE covers every file
+  "D100", "D101", "D102", "D103", "D104", "D105", "D107",  # names carry intent, docstrings are optional
+  "S603",    # subprocess calls pass argument lists, never a shell
+  "SIM905",  # stopword lists read best as one space-separated string
+]
+
+[tool.ruff.lint.per-file-ignores]
+"keel/cli.py" = ["T201"]
+"bench/**" = ["T201", "S311"]
+"tests/**" = ["S101", "PLR2004", "PT009", "PT027"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+files = ["keel", "bench", "tests"]
+exclude = ["bench/\\.work/"]
+
+[[tool.mypy.overrides]]
+module = ["fastembed", "numpy", "rank_bm25"]
+ignore_missing_imports = true
+
+[tool.ruff.lint.flake8-tidy-imports]
+banned-module-level-imports = ["duckdb", "fastembed", "numpy", "rank_bm25"]  # optional, import where used

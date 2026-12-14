@@ -6,6 +6,28 @@ on:
   schedule:
     - cron: "0 1 * * 1"   # Mondays 01:00 UTC: staleness report
 jobs:
+  code:
+    # The code standard: ruff with every rule, mypy strict, one-line comments. Config: pyproject.toml.
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout does not support SHA-256 repositories (https://reyshazni.github.io/keel-kb/adr/0005-sha256-object-format/).
+      - name: Checkout (SHA-256 repository)
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin "${{ github.ref }}"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Dev tools
+        run: bin/setup --dev
+      - name: Format
+        run: .venv/bin/ruff format --check .
+      - name: Lint
+        run: .venv/bin/ruff check --output-format github .
+      - name: Types
+        run: .venv/bin/mypy
   checks:
     strategy:
       fail-fast: false
@@ -30,8 +52,8 @@ jobs:
         run: |
           root=$(sed -n 's/^kb_root: *//p' keel.yaml)
           git diff --exit-code -- "$root/kb/index.md" "$root/kb/docs/*/INDEX.md" "$root/registry.yaml" || (echo "Run bin/keel index and commit" && exit 1)
-      - name: Unit tests (safety guards, PII, search, docs links)
-        run: .venv/bin/python3 -m unittest discover -s tests -v
+      - name: Unit tests (safety guards, PII, search, docs links, style)
+        run: .venv/bin/python3 -m unittest -v
       - name: Retrieval regression
         run: bin/keel eval --min 0.8
       - name: Table query
