@@ -407,26 +407,35 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _hook(args: argparse.Namespace) -> int:
-    """Pre-tool hook for Claude Code, Gemini CLI, and Codex: exit 2 blocks, stderr says why."""
+    """Pre-tool hook: exit 2 and stderr block a call, or a deny JSON on stdout for Antigravity."""
     try:
         event = json.load(sys.stdin)
     except ValueError:
         print("keel hook: no JSON on stdin", file=sys.stderr)
         return 1
-    reason = _hook_reason(args.folder, event)
+    # Antigravity sends toolCall and ignores exit codes, so it gets a JSON decision.
+    antigravity = isinstance(event.get("toolCall"), dict)
+    call = event["toolCall"] if antigravity else {}
+    tool = call.get("name", "") if antigravity else event.get("tool_name", "")
+    tool_input = (call.get("args") if antigravity else event.get("tool_input")) or {}
+    reason = _hook_reason(args.folder, Path(event.get("cwd") or Path.cwd()), tool, tool_input)
     if reason is None:
+        return 0
+    if antigravity:
+        print(json.dumps({"decision": "deny", "reason": f"keel blocked this: {reason}"}))
         return 0
     print(f"keel blocked this: {reason}", file=sys.stderr)
     return 2
 
 
-def _hook_reason(folder: Path | None, event: dict[str, Any]) -> str | None:
-    cwd = Path(event.get("cwd") or Path.cwd())
+def _hook_reason(
+    folder: Path | None, cwd: Path, tool: str, tool_input: dict[str, Any]
+) -> str | None:
     try:
         kb = Kb.load(folder or cwd)
     except KeelError:
         return None
-    return guard.check_tool_call(kb, event.get("tool_name", ""), event.get("tool_input") or {}, cwd)
+    return guard.check_tool_call(kb, tool, tool_input, cwd)
 
 
 def _hints(args: argparse.Namespace) -> int:
@@ -448,12 +457,13 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--name", help="KB name, default the folder name")
     sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
     sub.add_argument(
-        "--agents", help="comma list of claude, gemini, codex (default all); asks in a terminal"
+        "--agents",
+        help="comma list of claude, gemini, codex, antigravity (default all); asks in a terminal",
     )
     sub.set_defaults(standalone=_init)
 
     sub = commands.add_parser(
-        "hook", help="write guard hook for Claude Code, Gemini CLI, and Codex"
+        "hook", help="write guard hook for Claude Code, Gemini CLI, Codex, and Antigravity"
     )
     sub.add_argument("event", choices=["pre-tool"])
     sub.set_defaults(standalone=_hook)

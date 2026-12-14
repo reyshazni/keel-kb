@@ -19,7 +19,7 @@ CONFIG = "keel.yaml"
 FORMAT = 1
 MODES = ("git", "local")
 # Agents keel writes instructions, skills, and a write guard for.
-AGENTS = ("claude", "gemini", "codex")
+AGENTS = ("claude", "gemini", "codex", "antigravity")
 # Lowest to highest. "restricted" never lives in a KB.
 CLASSIFICATIONS = ("public", "internal", "confidential")
 SKIP_NAMES = frozenset({"index.md", "README.md"})

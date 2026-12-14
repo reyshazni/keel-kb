@@ -52,6 +52,7 @@ class InitTest(unittest.TestCase):
             self.assertTrue((home / ".agents" / "skills" / "kb-add" / "SKILL.md").exists())
             self.assertFalse((home / ".claude").exists())
             self.assertFalse((home / ".gemini").exists())
+            self.assertFalse((home / ".agents" / "hooks.json").exists())
             self.assertEqual(keel("-C", str(home), "upgrade", "--check")[0], 0)
             self.assertEqual(keel("init", f"{tmp}/x", "--agents", "cursor")[0], 1)
 

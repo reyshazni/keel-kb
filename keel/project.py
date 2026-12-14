@@ -19,6 +19,7 @@ AGENT_FILES = {
     "claude": {"CLAUDE.md": "CLAUDE.md", ".claude/settings.json": "settings.json"},
     "gemini": {".gemini/settings.json": "gemini-settings.json"},
     "codex": {".codex/hooks.json": "codex-hooks.json"},
+    "antigravity": {".agents/hooks.json": "antigravity-hooks.json"},
 }
 
 
