@@ -29,7 +29,7 @@ flowchart LR
 | `source` | `ref` | list all | Lists pointer cards, or prints one |
 | `schema` | `table` | all | Data-dictionary cards and DuckDB columns |
 | `sql` | `query...`, `--limit N` | `--limit 200` | One read-only `select` or `with` statement over DuckDB tables |
-| `graph` | `neighbors\|path\|orphans\|export\|build`, `ref`, `--to`, `--depth`, `--rel`, `--limit`, `--format mermaid\|dot\|json` | `--depth 1`, `--limit 15`, `--format mermaid` | Graph traversal. See `graph-relations.md` |
+| `graph` | `neighbors\|path\|orphans\|export\|build`, `ref`, `--to`, `--depth`, `--rel`, `--limit`, `--format mermaid\|dot\|json` | `--depth 1`, `--limit 15`, `--format mermaid` | Graph traversal. See [Graph relations reference](graph-relations.md) |
 | `index` | none | | Writes `kb/index.md`, `kb/docs/*/INDEX.md`, `registry.yaml`, `.index/`, and loads DuckDB tables |
 | `lint` | none | | Checks frontmatter, ids, domains, links, relations, raw sha256, PII. Exit 1 on any error |
 | `stale` | `--within DAYS` | 30 | Active docs whose `review_by` is within DAYS |

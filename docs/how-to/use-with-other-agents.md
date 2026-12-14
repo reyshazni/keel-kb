@@ -9,11 +9,11 @@ flowchart LR
   O -.->|read SKILL.md by hand| SK
 ```
 
-Every agent needs only two things: `AGENTS.md` and a shell that runs `bin/keel`.
+Every agent needs only two things: [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md) and a shell that runs `bin/keel`.
 
 1. Run `bin/setup` in the repo.
 2. Open your agent in the repo root.
-3. If the agent does not load `AGENTS.md` by itself, tell it: "Read AGENTS.md and follow the answer protocol."
+3. If the agent does not load [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md) by itself, tell it: "Read AGENTS.md and follow the answer protocol."
 4. Ask a question. Make sure that the answer cites doc ids, for example `(finance-close-the-day)`.
 5. To add knowledge, tell the agent: "Follow .claude/skills/kb-add/SKILL.md." The skill is plain markdown with shell commands.
 6. Give the agent permission to run `bin/keel` commands. Do not give it write access to `raw/`, `data/`, `.index/`, or the generated index files. `.claude/settings.json` shows the rules for Claude Code.

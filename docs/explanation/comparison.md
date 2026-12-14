@@ -19,7 +19,7 @@ quadrantChart
   Obsidian or Logseq: [0.95, 0.45]
 ```
 
-The positions are a judgment, not a measurement. The measured comparison is in `benchmark.md`.
+The positions are a judgment, not a measurement. The measured comparison is in [How we evaluate keel-kb against other tools](benchmark.md).
 
 | Tool | Storage | Retrieval | Agent write path | Governance | License | Source |
 |---|---|---|---|---|---|---|
@@ -48,4 +48,4 @@ Rows were checked against each project's own README or license page on 2026-12-1
 
 ## Wiki-only answers and precise facts
 
-A commenter on the Karpathy gist reports that wiki-only answers lost detail on fact questions, compared with answers that also read the source pages (0.64 against 0.79 on 77 questions). We could not confirm the comment a second time. keel-kb keeps every original in `raw/`, and its docs are the source text, not an LLM summary of it. Track B in `benchmark.md` tests this claim on our corpus.
+A commenter on the Karpathy gist reports that wiki-only answers lost detail on fact questions, compared with answers that also read the source pages (0.64 against 0.79 on 77 questions). We could not confirm the comment a second time. keel-kb keeps every original in `raw/`, and its docs are the source text, not an LLM summary of it. Track B in [How we evaluate keel-kb against other tools](benchmark.md) tests this claim on our corpus.

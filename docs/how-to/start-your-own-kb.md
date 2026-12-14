@@ -9,7 +9,7 @@ flowchart LR
   C --> P[Private repo]
 ```
 
-1. Make a new private repo and copy keel-kb into it. Keep `bin/`, `keel/`, `templates/`, `pii/`, `.claude/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, and `keel.yaml`.
+1. Make a new private repo and copy keel-kb into it. Keep `bin/`, `keel/`, `templates/`, `pii/`, `.claude/`, `.github/`, [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md), `CLAUDE.md`, and `keel.yaml`.
 2. Edit `keel.yaml`: set `name`, set `kb_root: .`, and set your `languages`, `domains`, and `pii_packs`.
 3. Make the folders:
    ```sh

@@ -110,7 +110,7 @@ The type columns show hit@5. Index time for the dense models includes the model 
 What the numbers say:
 - keel-kb ties BM25 on hit@5 and ranks the right doc first more often (MRR 0.82 against 0.77). The glossary and the field weights on title, summary, and aliases explain the gap.
 - Spanish questions work for keel-kb and BM25 because the glossary and `aliases` hold the Spanish words. An English embedding model finds half of them. Basic Memory finds 2 of 8 in text mode.
-- Paraphrase is the weak spot of keel-kb, as `limitations.md` says. It missed "running low on brake pads" and "how big is the team". BM25 and both dense models did better here.
+- Paraphrase is the weak spot of keel-kb, as [Limitations: when not to use keel-kb](limitations.md) says. It missed "running low on brake pads" and "how big is the team". BM25 and both dense models did better here.
 - keel-kb returns "No match" for half of the unanswerable questions. Dense search always returns 5 docs, so it never abstains at the retrieval step.
 
 Limits of this run. Read them before you quote a number:
@@ -144,7 +144,7 @@ sequenceDiagram
 
 | Tool | Ingest | Ask | Source |
 |---|---|---|---|
-| keel-kb | `bin/keel index` | An agent with `AGENTS.md` and only `bin/keel` | this repo |
+| keel-kb | `bin/keel index` | An agent with [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md) and only `bin/keel` | this repo |
 | OpenKB (Apache-2.0) | `openkb init`, `openkb add ./corpus/` (the LLM compiles a wiki) | `openkb query "<q>"` | https://github.com/VectifyAI/OpenKB |
 | Karpathy LLM wiki pattern | An agent writes `wiki/` and `index.md` from the corpus, following the gist | The agent reads `index.md`, then pages | https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f |
 | Basic Memory (AGPL-3.0) | `basic-memory project add`, `reindex` | An agent with the Basic Memory MCP tools | https://github.com/basicmachines-co/basic-memory |

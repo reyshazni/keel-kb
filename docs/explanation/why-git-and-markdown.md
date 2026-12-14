@@ -21,4 +21,4 @@ flowchart LR
 
 The company rules change slowly and need review. Live data changes fast and needs permissions. keel-kb keeps the first kind in git and points to the second kind with pointer cards in `kb/sources/`.
 
-See `docs/adr/0001-git-and-markdown-over-a-database.md`.
+See [Git and markdown over a database](../adr/0001-git-and-markdown-over-a-database.md).

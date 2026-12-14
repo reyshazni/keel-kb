@@ -20,6 +20,8 @@ flowchart LR
 6. Commit messages use `<prefix>: <short summary>` with `feat`, `fix`, `docs`, `chore`, or `ci`.
 7. Never add real company data, real names, or real personal data. The demo KB is fictional and uses `example.com`.
 
+Preview the docs site at http://127.0.0.1:8000 with `uvx zensical serve`. The site deploys to GitHub Pages on every push to `main`.
+
 Docs follow Diataxis: tutorials, how-to pages, reference, and explanation stay apart. Each page starts with a diagram or a table.
 
 New benchmark questions from people who did not write keel-kb are welcome. Add them to `bench/questions.jsonl` with the gold doc ids.

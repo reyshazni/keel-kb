@@ -32,7 +32,7 @@ The parser reads a YAML subset: `key: value`, `key: [a, b]`, and a `key:` line f
 
 | Field | Used by | Meaning |
 |---|---|---|
-| `related`, `depends_on`, `part_of`, `next`, `uses` | all types | Graph relations. See `graph-relations.md` |
+| `related`, `depends_on`, `part_of`, `next`, `uses` | all types | Graph relations. See [Graph relations reference](graph-relations.md) |
 | `supersedes`, `superseded_by` | policy, decision | Replacement chain. `superseded` status needs `superseded_by` |
 | `system`, `location`, `access`, `system_of_record`, `refresh` | `source` | Where the data lives and how to get it. No credentials |
 | `table`, `sheet` | `data-dictionary` | DuckDB table name, and the Excel sheet if not the first |

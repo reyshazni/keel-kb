@@ -22,4 +22,4 @@ Skills live in `.claude/skills/<name>/SKILL.md`. Claude Code loads them by their
 
 ## Trigger phrases in other languages
 
-Each `description` lists example triggers in Spanish and Indonesian. Change them for your languages. See `docs/how-to/add-a-language.md`.
+Each `description` lists example triggers in Spanish and Indonesian. Change them for your languages. See [How to add a language](../how-to/add-a-language.md).

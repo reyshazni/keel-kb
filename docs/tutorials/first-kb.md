@@ -67,13 +67,13 @@ The result is `3`. Agents query numbers. They never copy them from a spreadsheet
 
 ## 7. Ask an agent
 
-Open your coding agent in the repo folder. Claude Code reads `CLAUDE.md`, which points to `AGENTS.md`. Other agents read `AGENTS.md` directly. Ask:
+Open your coding agent in the repo folder. Claude Code reads `CLAUDE.md`, which points to [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md). Other agents read [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md) directly. Ask:
 
 ```text
 A customer returns a 1,299 USD bike after 10 days, unridden. Who must approve the refund?
 ```
 
-The agent follows the answer protocol in `AGENTS.md`. It answers "the owner, because the amount is above 1,000 USD" and cites `(sales-process-a-refund)` and `(finance-approval-limits)`.
+The agent follows the answer protocol in [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md). It answers "the owner, because the amount is above 1,000 USD" and cites `(sales-process-a-refund)` and `(finance-approval-limits)`.
 
 Then ask something the KB does not hold:
 
@@ -85,5 +85,5 @@ The agent answers "Not in the KB" and asks whether you know the answer.
 
 ## Next
 
-- Add a rule: `docs/how-to/add-knowledge.md`.
-- Use keel-kb for your own company: `docs/how-to/start-your-own-kb.md`.
+- Add a rule: [How to add knowledge](../how-to/add-knowledge.md).
+- Use keel-kb for your own company: [How to start your own KB](../how-to/start-your-own-kb.md).

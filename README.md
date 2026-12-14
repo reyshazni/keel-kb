@@ -4,6 +4,8 @@ A company knowledge base in plain markdown and git. People and AI agents use it 
 
 For small companies with knowledge in chat threads and people's heads, and for teams that already work with AI agents.
 
+**Documentation: [reyshazni.github.io/keel-kb](https://reyshazni.github.io/keel-kb/)**
+
 ```mermaid
 flowchart LR
   P[People] -->|ask, tell a rule, share a file| AG["Your AI agent<br/>Claude Code, Codex, Cursor..."]
@@ -53,7 +55,7 @@ bin/setup
 bin/keel search "refund"
 ```
 
-Then open your agent in the folder and ask a question. The [tutorial](docs/tutorials/first-kb.md) takes 10 minutes.
+Then open your agent in the folder and ask a question. The [tutorial](https://reyshazni.github.io/keel-kb/tutorials/first-kb/) takes 10 minutes.
 
 ## Why each part
 
@@ -63,7 +65,7 @@ Then open your agent in the folder and ask a question. The [tutorial](docs/tutor
 | Git | Every change has an author, a review, and CI | Page history: no review before a change goes live |
 | Frontmatter | Owner, status, review date, sources. Lint enforces them | A separate metadata database that drifts |
 | `raw/` originals | Answers can be checked against the source | Summary only: LLM summaries lose precise facts |
-| Keyword search + glossary | No model, same result every run, exact ids and numbers match | Embeddings: a model and an index to maintain. Better on paraphrases, worse on our Spanish questions ([benchmark](docs/explanation/benchmark.md)) |
+| Keyword search + glossary | No model, same result every run, exact ids and numbers match | Embeddings: a model and an index to maintain. Better on paraphrases, worse on our Spanish questions ([benchmark](https://reyshazni.github.io/keel-kb/explanation/benchmark/)) |
 | Graph from frontmatter | Answers "what comes next" with a source per step | A graph database or GraphRAG: a server or an LLM to build it |
 | DuckDB | Exact numbers from CSV and Excel, no server | Tables pasted into markdown: LLMs misread long tables |
 | Your agent | Several steps per answer, and it already exists | An LLM inside the KB: one more API key, one-shot answers |
@@ -91,7 +93,7 @@ An agent is an LLM that runs tools in a loop: run a command, read the output, de
 | Codex CLI | Reads `AGENTS.md` |
 | Cursor, Gemini CLI, Aider, others | Tell it once: "Read AGENTS.md" |
 
-The cost: more tokens and more seconds per question than a one-shot pipeline, and people need an agent or a terminal. Details: [What agent-native means](docs/explanation/agent-native.md).
+The cost: more tokens and more seconds per question than a one-shot pipeline, and people need an agent or a terminal. Details: [What agent-native means](https://reyshazni.github.io/keel-kb/explanation/agent-native/).
 
 ## Features
 
@@ -139,9 +141,9 @@ Cons:
 | Microsoft GraphRAG | Generated index | Entity graph and community summaries | Batch pipeline | None built in | MIT |
 | Obsidian, Logseq | Markdown | App search | Plugins | Manual | Proprietary, AGPL-3.0 |
 
-Sources and more rows: `docs/explanation/comparison.md`.
+Sources and more rows: [comparison](https://reyshazni.github.io/keel-kb/explanation/comparison/).
 
-Measured retrieval on the same 48 questions, offline (details and limits in `docs/explanation/benchmark.md`):
+Measured retrieval on the same 48 questions, offline (details and limits in [benchmark](https://reyshazni.github.io/keel-kb/explanation/benchmark/)):
 
 ```mermaid
 xychart-beta
@@ -153,13 +155,15 @@ xychart-beta
 
 ## Documentation
 
+Full site: [reyshazni.github.io/keel-kb](https://reyshazni.github.io/keel-kb/). Every page has an "Edit this page" link to its markdown file in `docs/`.
+
 | Type | Pages |
 |---|---|
-| Tutorial | [Your first KB](docs/tutorials/first-kb.md) |
-| How-to | [Add knowledge](docs/how-to/add-knowledge.md), [Ingest a file](docs/how-to/ingest-a-file.md), [Query tables with SQL](docs/how-to/query-tables-with-sql.md), [Add a language](docs/how-to/add-a-language.md), [Add a PII pack](docs/how-to/add-a-pii-pack.md), [Use with other agents](docs/how-to/use-with-other-agents.md), [Start your own KB](docs/how-to/start-your-own-kb.md) |
-| Reference | [CLI](docs/reference/cli.md), [Frontmatter](docs/reference/frontmatter.md), [Configuration](docs/reference/configuration.md), [Skills](docs/reference/skills.md), [Graph relations](docs/reference/graph-relations.md) |
-| Explanation | [What agent-native means](docs/explanation/agent-native.md), [Architecture](docs/explanation/architecture.md), [Why git and markdown](docs/explanation/why-git-and-markdown.md), [Comparison](docs/explanation/comparison.md), [Benchmark](docs/explanation/benchmark.md), [Limitations](docs/explanation/limitations.md) |
-| Decisions | [docs/adr/](docs/adr/) |
+| Tutorial | [Your first KB](https://reyshazni.github.io/keel-kb/tutorials/first-kb/) |
+| How-to | [Add knowledge](https://reyshazni.github.io/keel-kb/how-to/add-knowledge/), [Ingest a file](https://reyshazni.github.io/keel-kb/how-to/ingest-a-file/), [Query tables with SQL](https://reyshazni.github.io/keel-kb/how-to/query-tables-with-sql/), [Add a language](https://reyshazni.github.io/keel-kb/how-to/add-a-language/), [Add a PII pack](https://reyshazni.github.io/keel-kb/how-to/add-a-pii-pack/), [Use with other agents](https://reyshazni.github.io/keel-kb/how-to/use-with-other-agents/), [Start your own KB](https://reyshazni.github.io/keel-kb/how-to/start-your-own-kb/) |
+| Reference | [CLI](https://reyshazni.github.io/keel-kb/reference/cli/), [Frontmatter](https://reyshazni.github.io/keel-kb/reference/frontmatter/), [Configuration](https://reyshazni.github.io/keel-kb/reference/configuration/), [Skills](https://reyshazni.github.io/keel-kb/reference/skills/), [Graph relations](https://reyshazni.github.io/keel-kb/reference/graph-relations/) |
+| Explanation | [What agent-native means](https://reyshazni.github.io/keel-kb/explanation/agent-native/), [Architecture](https://reyshazni.github.io/keel-kb/explanation/architecture/), [Why git and markdown](https://reyshazni.github.io/keel-kb/explanation/why-git-and-markdown/), [Comparison](https://reyshazni.github.io/keel-kb/explanation/comparison/), [Benchmark](https://reyshazni.github.io/keel-kb/explanation/benchmark/), [Limitations](https://reyshazni.github.io/keel-kb/explanation/limitations/) |
+| Decisions | [Architecture decision records](https://reyshazni.github.io/keel-kb/adr/) |
 
 ## License and credits
 

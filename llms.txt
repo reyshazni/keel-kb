@@ -7,28 +7,28 @@ Agents start with AGENTS.md. The demo KB is examples/acme-kb, a fictional bicycl
 ## Docs
 
 - [AGENTS.md](AGENTS.md): answer protocol, answer contract, hard rules, skill routing
-- [Tutorial: first KB](docs/tutorials/first-kb.md): clone to first answered question
-- [CLI reference](docs/reference/cli.md): every command and flag
-- [Frontmatter reference](docs/reference/frontmatter.md): required fields and lint rules
-- [Configuration reference](docs/reference/configuration.md): keel.yaml and PII packs
-- [Graph relations](docs/reference/graph-relations.md): part_of, depends_on, next, uses, related
-- [Skills](docs/reference/skills.md): kb-add, kb-capture, kb-review
+- [Tutorial: first KB](https://reyshazni.github.io/keel-kb/tutorials/first-kb/): clone to first answered question
+- [CLI reference](https://reyshazni.github.io/keel-kb/reference/cli/): every command and flag
+- [Frontmatter reference](https://reyshazni.github.io/keel-kb/reference/frontmatter/): required fields and lint rules
+- [Configuration reference](https://reyshazni.github.io/keel-kb/reference/configuration/): keel.yaml and PII packs
+- [Graph relations](https://reyshazni.github.io/keel-kb/reference/graph-relations/): part_of, depends_on, next, uses, related
+- [Skills](https://reyshazni.github.io/keel-kb/reference/skills/): kb-add, kb-capture, kb-review
 
 ## How-to
 
-- [Add knowledge](docs/how-to/add-knowledge.md)
-- [Ingest a file](docs/how-to/ingest-a-file.md)
-- [Query tables with SQL](docs/how-to/query-tables-with-sql.md)
-- [Add a language](docs/how-to/add-a-language.md)
-- [Add a PII pack](docs/how-to/add-a-pii-pack.md)
-- [Use with other agents](docs/how-to/use-with-other-agents.md)
-- [Start your own KB](docs/how-to/start-your-own-kb.md)
+- [Add knowledge](https://reyshazni.github.io/keel-kb/how-to/add-knowledge/)
+- [Ingest a file](https://reyshazni.github.io/keel-kb/how-to/ingest-a-file/)
+- [Query tables with SQL](https://reyshazni.github.io/keel-kb/how-to/query-tables-with-sql/)
+- [Add a language](https://reyshazni.github.io/keel-kb/how-to/add-a-language/)
+- [Add a PII pack](https://reyshazni.github.io/keel-kb/how-to/add-a-pii-pack/)
+- [Use with other agents](https://reyshazni.github.io/keel-kb/how-to/use-with-other-agents/)
+- [Start your own KB](https://reyshazni.github.io/keel-kb/how-to/start-your-own-kb/)
 
 ## Optional
 
-- [What agent-native means](docs/explanation/agent-native.md): agent-native KB against apps that call the LLM
-- [Architecture](docs/explanation/architecture.md)
-- [Benchmark](docs/explanation/benchmark.md): evaluation plan and retrieval results
-- [Comparison](docs/explanation/comparison.md)
-- [Limitations](docs/explanation/limitations.md)
-- [Decisions](docs/adr/)
+- [What agent-native means](https://reyshazni.github.io/keel-kb/explanation/agent-native/): agent-native KB against apps that call the LLM
+- [Architecture](https://reyshazni.github.io/keel-kb/explanation/architecture/)
+- [Benchmark](https://reyshazni.github.io/keel-kb/explanation/benchmark/): evaluation plan and retrieval results
+- [Comparison](https://reyshazni.github.io/keel-kb/explanation/comparison/)
+- [Limitations](https://reyshazni.github.io/keel-kb/explanation/limitations/)
+- [Decisions](https://reyshazni.github.io/keel-kb/adr/)

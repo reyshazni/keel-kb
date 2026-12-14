@@ -1,0 +1,115 @@
+[project]
+site_name = "keel-kb"
+site_description = "A company knowledge base in plain markdown and git, for people and AI agents."
+site_url = "https://reyshazni.github.io/keel-kb/"
+repo_url = "https://github.com/reyshazni/keel-kb"
+repo_name = "reyshazni/keel-kb"
+edit_uri = "edit/main/docs/"
+copyright = "MIT License, keel-kb contributors"
+nav = [
+  { "Home" = "index.md" },
+  { "Tutorial" = [
+    { "Your first KB" = "tutorials/first-kb.md" },
+  ] },
+  { "How-to" = [
+    { "Add knowledge" = "how-to/add-knowledge.md" },
+    { "Ingest a file" = "how-to/ingest-a-file.md" },
+    { "Query tables with SQL" = "how-to/query-tables-with-sql.md" },
+    { "Add a language" = "how-to/add-a-language.md" },
+    { "Add a PII pack" = "how-to/add-a-pii-pack.md" },
+    { "Use with other agents" = "how-to/use-with-other-agents.md" },
+    { "Start your own KB" = "how-to/start-your-own-kb.md" },
+  ] },
+  { "Reference" = [
+    { "CLI" = "reference/cli.md" },
+    { "Frontmatter" = "reference/frontmatter.md" },
+    { "Configuration" = "reference/configuration.md" },
+    { "Skills" = "reference/skills.md" },
+    { "Graph relations" = "reference/graph-relations.md" },
+  ] },
+  { "Explanation" = [
+    { "What agent-native means" = "explanation/agent-native.md" },
+    { "Architecture" = "explanation/architecture.md" },
+    { "Why git and markdown" = "explanation/why-git-and-markdown.md" },
+    { "Comparison" = "explanation/comparison.md" },
+    { "Benchmark" = "explanation/benchmark.md" },
+    { "Limitations" = "explanation/limitations.md" },
+  ] },
+  { "Decisions" = [
+    { "All decisions" = "adr/index.md" },
+    { "1. Git and markdown" = "adr/0001-git-and-markdown-over-a-database.md" },
+    { "2. Keyword search" = "adr/0002-keyword-search-over-embeddings.md" },
+    { "3. Fresh repository" = "adr/0003-fresh-repo-over-a-history-rewrite.md" },
+    { "4. MIT license" = "adr/0004-mit-license.md" },
+    { "5. KB scope only" = "adr/0005-knowledge-base-scope-only.md" },
+    { "6. Benchmark method" = "adr/0006-benchmark-method.md" },
+    { "7. SHA-256 format" = "adr/0007-sha256-object-format.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+features = [
+  "content.action.edit",
+  "content.action.view",
+  "search.suggest",
+  "announce.dismiss",
+  "content.code.annotate",
+  "content.code.copy",
+  "content.code.select",
+  "content.footnote.tooltips",
+  "content.tabs.link",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.instant.prefetch",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+]
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.arithmatex.generic = true
+pymdownx.betterem = {}
+pymdownx.caret = {}
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.magiclink = {}
+pymdownx.mark = {}
+pymdownx.smartsymbols = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true
+pymdownx.tabbed.combine_header_slug = true
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.tilde = {}

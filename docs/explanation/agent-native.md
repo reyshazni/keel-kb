@@ -40,11 +40,11 @@ keel-kb ranks two things above speed and cost: the answer is correct, and it lin
 
 - The agent reads the source doc, not a chunk or a summary, so it can copy numbers exactly.
 - Numbers in tables come from `bin/keel sql`, not from text the LLM read.
-- Every answer cites doc ids. The answer contract in `AGENTS.md` forbids a claim without a citation.
+- Every answer cites doc ids. The answer contract in [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md) forbids a claim without a citation.
 - When search finds nothing, the agent says "Not in the KB" instead of filling the gap.
 - Multi-step questions follow typed relations in the graph, so each step has its own source.
 
-The benchmark measures these claims. See `benchmark.md`. Its headline metrics are answer accuracy and citation accuracy.
+The benchmark measures these claims. See [How we evaluate keel-kb against other tools](benchmark.md). Its headline metrics are answer accuracy and citation accuracy.
 
 ## When pattern B is the better choice
 
@@ -60,4 +60,4 @@ The benchmark measures these claims. See `benchmark.md`. Its headline metrics ar
 
 ## What "agent" means here
 
-An agent is an LLM that runs tools in a loop: it calls a command, reads the output, and decides the next step. Claude Code, Codex CLI, Cursor, Gemini CLI, and Aider are agents. Any agent that can read `AGENTS.md` and run a shell command can use keel-kb. See `docs/how-to/use-with-other-agents.md`.
+An agent is an LLM that runs tools in a loop: it calls a command, reads the output, and decides the next step. Claude Code, Codex CLI, Cursor, Gemini CLI, and Aider are agents. Any agent that can read [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md) and run a shell command can use keel-kb. See [How to use keel-kb with other agents](../how-to/use-with-other-agents.md).

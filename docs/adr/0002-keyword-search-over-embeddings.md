@@ -10,5 +10,5 @@ Embedding search needs a model, an index to rebuild, and gives scores that are h
 
 ## Consequences
 - Search is local, fast to set up, and deterministic.
-- Paraphrased questions miss more often. The benchmark in `docs/explanation/benchmark.md` measured 75% hit@5 on paraphrases, against 88% for BM25 and both dense models.
+- Paraphrased questions miss more often. The benchmark in [How we evaluate keel-kb against other tools](../explanation/benchmark.md) measured 75% hit@5 on paraphrases, against 88% for BM25 and both dense models.
 - The interface of `search` stays fixed, so a hybrid engine such as qmd can replace the scoring later without changes to agents or skills.

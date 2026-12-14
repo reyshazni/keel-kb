@@ -12,3 +12,4 @@ __pycache__/
 inbox/*.md
 !inbox/.gitkeep
 bench/.work/
+site/

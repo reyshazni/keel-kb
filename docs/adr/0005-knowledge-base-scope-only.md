@@ -10,4 +10,4 @@ keel-kb ships only the knowledge base: the CLI, the templates, the PII packs, an
 
 ## Consequences
 - The repo has one purpose and no third-party code to vendor.
-- Teams that want analysis skills add them in their own repo, on top of `AGENTS.md` and `bin/keel`.
+- Teams that want analysis skills add them in their own repo, on top of [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md) and `bin/keel`.
