@@ -18,6 +18,7 @@ flowchart LR
 | `format` | int | `1` | KB format version. `keel init` sets it. Do not edit. keel refuses a newer format and tells you to upgrade keel |
 | `mode` | `git` or `local` | `git` | `git`: changes are diffs you approve and commit, and all frontmatter fields are required. `local`: the agent saves directly with no git, and only `id`, `title`, `summary`, `type`, `status` are required |
 | `agents` | list of `claude`, `codex`, `antigravity` | all 3 | Agents keel writes instructions, skills, and a write guard for. `keel upgrade` writes only these. See [Choose your agents](../guides/agents.md) |
+| `repos` | list of git URLs | `[]` | The team's code repositories. `keel workspace` clones each one next to the KB, in a folder named after the repository |
 | `kb_root` | path | `.` | Folder that holds `kb/`, `raw/`, `evals/`, `inbox/`, relative to `keel.yaml`. Leave it at `.` unless the KB sits in a subfolder |
 | `languages` | list | `[en]` | Stopword lists to load. Built in: `en`, `es`, `id` |
 | `domains` | list | any | Allowed `domain` values. Lint fails on others. Empty means any |
