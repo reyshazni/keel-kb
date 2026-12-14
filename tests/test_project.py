@@ -1,0 +1,87 @@
+"""Checks that fail if keel init, keel upgrade, KB discovery, or the version range break."""
+
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+from keel import cli
+from keel.errors import KeelError
+from keel.kb import Kb, find_home
+from keel.project import managed_files, pending_changes, version_range
+
+REPO = Path(__file__).resolve().parent.parent
+DEMO = REPO / "examples" / "acme-kb"
+
+
+def keel(*argv: str) -> tuple[int, str]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        code = cli.main(list(argv))
+    return code, out.getvalue()
+
+
+class InitTest(unittest.TestCase):
+    def test_new_kb_passes_lint_in_both_modes(self) -> None:
+        for mode in ("git", "local"):
+            with tempfile.TemporaryDirectory() as tmp:
+                self.assertEqual(keel("init", f"{tmp}/kb", "--mode", mode)[0], 0)
+                code, out = keel("-C", f"{tmp}/kb", "lint")
+                self.assertEqual(code, 0, out)
+                has_ci = (Path(tmp) / "kb" / ".github" / "workflows" / "keel.yml").exists()
+                self.assertEqual(has_ci, mode == "git")
+
+    def test_demo_answers_from_a_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(keel("init", f"{tmp}/acme", "--demo")[0], 0)
+            self.assertFalse((Path(tmp) / "acme" / "data").exists())
+            code, out = keel("-C", f"{tmp}/acme", "search", "refund", "-n", "1")
+            self.assertEqual(code, 0)
+            self.assertIn("sales-process-a-refund", out)
+
+    def test_init_refuses_an_existing_kb(self) -> None:
+        self.assertEqual(keel("init", str(DEMO))[0], 1)
+
+
+class UpgradeTest(unittest.TestCase):
+    def test_demo_managed_files_are_current(self) -> None:
+        self.assertEqual(pending_changes(DEMO, "git"), [])
+
+    def test_upgrade_restores_an_edited_file_and_keeps_notes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            keel("init", f"{tmp}/kb", "--mode", "local")
+            home = Path(tmp) / "kb"
+            (home / "AGENTS.md").write_text("edited by hand\n")
+            (home / "AGENTS.local.md").write_text("my rules\n")
+            self.assertEqual(keel("-C", str(home), "upgrade", "--check")[0], 1)
+            self.assertEqual(keel("-C", str(home), "upgrade")[0], 0)
+            self.assertEqual((home / "AGENTS.md").read_text(), managed_files("local")["AGENTS.md"])
+            self.assertEqual((home / "AGENTS.local.md").read_text(), "my rules\n")
+            self.assertEqual(keel("-C", str(home), "upgrade", "--check")[0], 0)
+
+
+class DiscoveryTest(unittest.TestCase):
+    def test_keel_finds_the_kb_from_a_subfolder(self) -> None:
+        self.assertEqual(find_home(DEMO / "kb" / "docs" / "sales"), DEMO)
+
+    def test_no_kb_is_a_clear_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(KeelError):
+            Kb.load(Path(tmp))
+
+    def test_newer_format_asks_to_upgrade_keel(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "keel.yaml").write_text("name: x\nformat: 99\n")
+            with self.assertRaises(KeelError) as raised:
+                Kb.load(Path(tmp))
+            self.assertIn("uv tool upgrade keel-kb", str(raised.exception))
+
+
+class VersionTest(unittest.TestCase):
+    def test_range_allows_fixes_but_not_breaking_changes(self) -> None:
+        self.assertEqual(version_range("0.2.3"), ">=0.2,<0.3")
+        self.assertEqual(version_range("1.4.0"), ">=1,<2")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,3 +1,48 @@
+[project]
+name = "keel-kb"
+# release.yml sets the real version from the git tag (vX.Y.Z). Never edit it by hand.
+version = "0.0.0"
+description = "A knowledge base your AI agent keeps up to date, in plain markdown and git."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["duckdb>=2.0.1"]
+keywords = ["knowledge-base", "agents", "markdown", "rag", "claude-code"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Programming Language :: Python :: 3",
+  "Topic :: Documentation",
+]
+
+[project.optional-dependencies]
+ingest = ["markitdown[all]==0.1.10", "openpyxl==3.1.5"]
+
+[project.scripts]
+keel = "keel.cli:main"
+
+[project.urls]
+Documentation = "https://reyshazni.github.io/keel-kb/"
+Source = "https://github.com/reyshazni/keel-kb"
+Changelog = "https://github.com/reyshazni/keel-kb/blob/main/CHANGELOG.md"
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+exclude = ["**/data", "**/.index", "**/__pycache__", "**/inbox/*.md"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["keel"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"examples/acme-kb" = "keel/demo"
+
+[tool.hatch.build.targets.sdist]
+include = ["keel", "examples/acme-kb", "README.md", "LICENSE", "CHANGELOG.md"]
+
 # Code standard for every change, human or agent. CI, the agent hook, and tests/test_style.py enforce it.
 
 [tool.ruff]

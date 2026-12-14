@@ -1,6 +1,6 @@
 #!/bin/sh
-# Front door to the knowledge base. Usage: bin/keel <command> ...   (bin/keel -h)
-# Uses the repo .venv made by bin/setup (duckdb, markitdown) when it exists, else plain python3 (stdlib commands still work).
+# Runs this checkout's keel, for contributors. Users install keel with: uv tool install keel-kb
+# Uses the repo .venv made by bin/setup when it exists, else plain python3 (stdlib commands still work).
 d="$(cd "$(dirname "$0")/.." && pwd)"
 [ -x "$d/.venv/bin/python3" ] && PATH="$d/.venv/bin:$PATH" && export PATH
 PYTHONPATH="$d${PYTHONPATH:+:$PYTHONPATH}" exec python3 -P -m keel "$@"

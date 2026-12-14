@@ -51,14 +51,15 @@ def _rule(entry: list[str]) -> PiiRule:
     return PiiRule(label, re.compile(pattern), check[0] if check else None)
 
 
-def load_pii(pii_dir: Path, packs: tuple[str, ...]) -> PiiScanner:
-    """Each pack is {"errors": [[label, regex, check?], ...], "warnings": [...]}."""
+def load_pii(folders: tuple[Path, ...], packs: tuple[str, ...]) -> PiiScanner:
+    """Load each pack from the first folder that holds <name>.json, errors and warnings lists."""
     errors: list[PiiRule] = []
     warnings: list[PiiRule] = []
     for name in packs:
-        path = pii_dir / f"{name}.json"
-        if not path.exists():
-            have = ", ".join(sorted(p.stem for p in pii_dir.glob("*.json")))
+        path = next((f / f"{name}.json" for f in folders if (f / f"{name}.json").is_file()), None)
+        if path is None:
+            names = {p.stem for f in folders if f.is_dir() for p in f.glob("*.json")}
+            have = ", ".join(sorted(names))
             msg = f"keel.yaml pii_packs: no pack '{name}' (have: {have})"
             raise KeelError(msg)
         pack = json.loads(path.read_text(encoding="utf-8"))

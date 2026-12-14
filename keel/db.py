@@ -64,8 +64,8 @@ def connect(kb: Kb, *, read_only: bool = True) -> "duckdb.DuckDBPyConnection":
 
     if read_only and not kb.db_path.exists():
         msg = (
-            "no data yet. Run `bin/keel index` after setup, or ingest a table: "
-            "bin/keel ingest <file.xlsx> --domain <d>"
+            "no data yet. Run `keel index` after setup, or ingest a table: "
+            "keel ingest <file.xlsx> --domain <d>"
         )
         raise KeelError(msg)
     kb.data.mkdir(exist_ok=True)

@@ -64,7 +64,7 @@ Andrej Karpathy's LLM wiki pattern showed the key idea: knowledge is "compiled o
 
 ### 5. Measure, then decide
 
-Search is deterministic: the same question gives the same ranking on every run. `bin/keel eval` measures retrieval with zero LLM tokens. The [benchmark](benchmark.md) compares keel-kb with other tools on the same questions and publishes its limits.
+Search is deterministic: the same question gives the same ranking on every run. `keel eval` measures retrieval with zero LLM tokens. The [benchmark](benchmark.md) compares keel-kb with other tools on the same questions and publishes its limits.
 
 A new engine, such as hybrid search with embeddings, joins only when the benchmark shows that it improves accuracy on real questions.
 
@@ -80,7 +80,7 @@ The core is a small stdlib Python package and a shell script. There is no server
 | Team | Runbooks, decisions, onboarding, how the team works |
 | Project | The knowledge behind a codebase, a club, a household, or a course |
 
-The demo in `examples/acme-kb` is a small team: a fictional bike shop with 12 people.
+The demo, which `keel init --demo` copies, is a small team: a fictional bike shop with 12 people.
 
 ## Non-goals
 

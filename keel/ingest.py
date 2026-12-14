@@ -100,7 +100,7 @@ def _pii_gate(kb: Kb, text: str, what: str) -> list[str]:
     if errors:
         msg = (
             f"blocked: {what} contains possible {', '.join(errors)}. Personal data and credentials "
-            "stay in their system of record; add a pointer card instead (bin/keel new source ...)."
+            "stay in their system of record; add a pointer card instead (keel new source ...)."
         )
         raise KeelError(msg)
     warnings = [label for level, label in found if level == "warn"]
@@ -174,7 +174,7 @@ def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> 
 
 
 def _sql_example(table: str) -> str:
-    return f'bin/keel sql "select ... from {table}"'  # noqa: S608
+    return f'keel sql "select ... from {table}"'  # noqa: S608
 
 
 def _ingest_document(kb: Kb, original: Original) -> list[str]:

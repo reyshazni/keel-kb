@@ -1,0 +1,85 @@
+name: release
+# Push a tag vX.Y.Z (or vX.Y.ZrcN) on a main commit. The tag is the version: build, smoke test, PyPI, GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      # actions/checkout does not support SHA-256 repositories (https://reyshazni.github.io/keel-kb/adr/0005-sha256-object-format/).
+      - name: Checkout (SHA-256 repository)
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch -q origin "+refs/heads/main:refs/remotes/origin/main" "+${{ github.ref }}:${{ github.ref }}"
+          git checkout -q "${{ github.ref }}"
+      - name: Tag rules
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          echo "$tag" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(rc[1-9][0-9]*)?$' \
+            || { echo "Tag $tag must look like v1.2.3 or v1.2.3rc1"; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || { echo "Tag $tag is not on main"; exit 1; }
+          version="${tag#v}"
+          base="${version%%rc*}"
+          awk -v v="$base" '$0 ~ "^## " v "( |$)" {on=1; next} on && /^## / {exit} on {print}' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has no '## $base' section"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in *rc*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
+      - uses: astral-sh/setup-uv@v10
+      - name: Build
+        run: |
+          uv version --frozen "${{ steps.version.outputs.version }}"
+          uv build
+      - name: Smoke test the wheel in a clean environment
+        run: |
+          wheel="$(ls dist/*.whl)"
+          keel() { uvx -q --from "$PWD/$wheel" keel "$@"; }
+          keel --version | grep -qx "keel ${{ steps.version.outputs.version }}"
+          keel init "$RUNNER_TEMP/acme" --demo
+          keel -C "$RUNNER_TEMP/acme" index
+          keel -C "$RUNNER_TEMP/acme" lint
+          keel -C "$RUNNER_TEMP/acme" eval --min 0.8
+          keel -C "$RUNNER_TEMP/acme" upgrade --check
+          keel init "$RUNNER_TEMP/mine" --mode local
+          keel -C "$RUNNER_TEMP/mine" lint
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: |
+            dist/
+            notes.md
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write   # trusted publishing: PyPI trusts this workflow, no token in the repo
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+      - uses: astral-sh/setup-uv@v10
+      - run: uv publish --trusted-publishing always dist/*
+  github-release:
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flag=""
+          [ "${{ needs.build.outputs.prerelease }}" = "true" ] && flag="--prerelease"
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "${{ github.repository }}" \
+            --title "keel ${{ needs.build.outputs.version }}" --notes-file notes.md $flag

@@ -1,6 +1,18 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## Unreleased
+
+- keel is a package: `uv tool install keel-kb` installs the `keel` command. Each KB is its own folder with a `keel.yaml`. keel finds it by walking up from the current folder, or `keel -C <folder>`.
+- `keel init <folder> [--mode git|local] [--demo]` makes a KB: config, starter glossary, `AGENTS.md`, `CLAUDE.md`, skills, and in git mode a CI workflow. `--demo` copies the Acme Bikes demo.
+- `keel upgrade` refreshes the files keel manages (`AGENTS.md`, `CLAUDE.md`, `.claude/skills/kb-*`, `.github/workflows/keel.yml`) and shows the diff. `--check` changes nothing and exits 1 if any differ. Notes, `raw/`, `keel.yaml`, and `AGENTS.local.md` never change.
+- `AGENTS.local.md` holds rules for one KB. `CLAUDE.md` imports it.
+- `keel.yaml` has `format: 1`. keel refuses a KB with a newer format and says how to upgrade.
+- A `pii/` or `templates/` folder in the KB overrides the packs and templates in keel.
+- `keel hints [kind]` prints connector probe hints. The kb-connect skill uses it.
+- Breaking: `bin/keel` runs only in a clone of this repo, for contributors. The demo KB has its own `keel.yaml` in `examples/acme-kb/`. `kb_root` still works for a KB folder inside a repo.
+- Releases: a tag `vX.Y.Z` on `main` builds, smoke-tests, and publishes to PyPI. The tag is the version.
+
+## 0.1.0 (not published)
 
 - Benchmark: independent results on Kubernetes + Stack Overflow, BEIR SciFact and NFCorpus, MIRACL en, es, id, ja, zh, and a FiQA scale test, with 95% intervals and significance tests.
 - Code: `keel/` is a typed package of small modules instead of one `cli.py` file. Output, exit codes, and generated files are unchanged. `bin/keel` runs `python3 -P -m keel`, so a `keel` folder in the working directory cannot replace the real package.

@@ -1,16 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "Bash(bin/keel search:*)",
-      "Bash(bin/keel get:*)",
-      "Bash(bin/keel glossary:*)",
-      "Bash(bin/keel source:*)",
-      "Bash(bin/keel schema:*)",
-      "Bash(bin/keel sql:*)",
-      "Bash(bin/keel index)",
-      "Bash(bin/keel lint)",
-      "Bash(bin/keel stale:*)",
-      "Bash(bin/keel eval:*)",
+      "Bash(bin/keel:*)",
+      "Bash(.venv/bin/ruff:*)",
+      "Bash(.venv/bin/mypy:*)",
+      "Bash(.venv/bin/python3 -m unittest:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)"

@@ -5,7 +5,7 @@ A knowledge base your AI agent keeps up to date, and you can still trust. Every 
 ```mermaid
 flowchart LR
   Y[You] -->|ask or tell| AG[Your AI agent]
-  AG -->|bin/keel| KB[(Notes in plain files)]
+  AG -->|keel| KB[(Notes in plain files)]
   KB -->|answer + source| Y
   AG -->|proposed change| OK{You approve?}
   OK -->|yes| KB
@@ -41,25 +41,25 @@ These come from the demo KB, a fictional 12-person bike shop.
     ```text
     Install keel-kb for me and get it ready to use.
 
-    1. Check that git is 2.42 or newer and Python is 3.11 or newer. If one is missing or too old, tell me the exact command to install it on my system, then stop.
-    2. Clone https://github.com/reyshazni/keel-kb.git into a folder named keel-kb and work inside it.
-    3. Run bin/setup. The last line must be SETUP OK. If a line starts with SETUP FAILED, show it to me and do what it says.
-    4. Read AGENTS.md and follow it from now on.
-    5. Show me it works: answer "How much is a tune-up?" from the demo KB, with its source.
-    6. Ask me whether I want my own KB in local mode (personal notes on this device, no git) or git mode (shared, every change reviewed). Then set it up with https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/.
+    1. Check that uv is installed with `uv --version`. If it is missing, show me the install command from https://docs.astral.sh/uv/getting-started/installation/ for my system, then stop.
+    2. Run `uv tool install keel-kb`, then `keel --version`.
+    3. Run `keel init acme-demo --demo` and work inside the acme-demo folder. Read its AGENTS.md and follow it from now on.
+    4. Show me it works: answer "How much is a tune-up?" from the demo KB, with its source.
+    5. Ask me whether I want my own KB in local mode (personal notes on this device, no git) or git mode (shared, every change reviewed). Then set it up with https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/.
     ```
 
 === "Manual"
 
     ```sh
-    git clone https://github.com/reyshazni/keel-kb.git
-    cd keel-kb
-    bin/setup
+    uv tool install keel-kb
+    keel init acme-demo --demo
+    cd acme-demo
+    keel search tune-up
     ```
 
-    The last line is `SETUP OK`. Then open your agent in the `keel-kb` folder and ask a question.
+    Then open your agent in the `acme-demo` folder and ask a question.
 
-See [Installation](getting-started/installation.md) for what you need and what setup does.
+See [Installation](getting-started/installation.md) for what you need and how to import PDF and Office files.
 
 ## Learn more
 

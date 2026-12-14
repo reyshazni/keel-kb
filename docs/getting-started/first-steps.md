@@ -1,16 +1,21 @@
 # First steps
 
-This takes 10 minutes. You use the demo KB of Acme Bikes, a fictional bike shop, in `examples/acme-kb`.
+This takes 10 minutes. You use the demo KB of Acme Bikes, a fictional bike shop. Make a copy of it first:
+
+```sh
+keel init acme-demo --demo
+cd acme-demo
+```
 
 ## 1. Ask a question
 
-Open your agent in the `keel-kb` folder and ask:
+Open your agent in the `acme-demo` folder and ask:
 
 ```text
 Who approves a refund of 500 USD?
 ```
 
-The agent searches, reads one section, and answers: "The store manager approves refunds from 200.01 to 1,000 USD. (finance-approval-limits)". The id at the end links to the note, `examples/acme-kb/kb/docs/finance/approval-limits.md`. Open it to check the answer.
+The agent searches, reads one section, and answers: "The store manager approves refunds from 200.01 to 1,000 USD. (finance-approval-limits)". The id at the end links to the note, `kb/docs/finance/approval-limits.md`. Open it to check the answer.
 
 ## 2. Ask in another language
 
@@ -46,12 +51,12 @@ The agent saves your exact words as a source, finds the note that says 20%, and 
 
 ## The same without an agent
 
-Every step above is a `bin/keel` command. You can run them yourself:
+Every step above is a `keel` command. You can run them yourself in the `acme-demo` folder:
 
 ```sh
-bin/keel search "who approves a refund of 500 USD"
-bin/keel get finance-approval-limits
-bin/keel sql "select count(*) from orders where refunded"
+keel search "who approves a refund of 500 USD"
+keel get finance-approval-limits
+keel sql "select count(*) from orders where refunded"
 ```
 
 ## Next

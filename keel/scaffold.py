@@ -19,10 +19,9 @@ def _folder(kb: Kb, kind: str, domain: str) -> Path:
 
 
 def new_doc(kb: Kb, kind: str, domain: str, slug: str) -> Path:
-    template = kb.templates / f"{kind}.md"
-    if not template.exists():
-        have = ", ".join(p.stem for p in kb.templates.glob("*.md"))
-        msg = f"no template for type '{kind}'. Have: {have}"
+    template = kb.template(kind)
+    if template is None:
+        msg = f"no template for type '{kind}'. Have: {', '.join(kb.template_kinds())}"
         raise KeelError(msg)
     domain, slug = slugify(domain), slugify(slug)
     doc_id = f"{domain}-{slug}"

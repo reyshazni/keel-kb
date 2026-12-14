@@ -1,8 +1,8 @@
 # keel-kb
 
-> A knowledge base your AI agent keeps up to date, and you can still trust. Plain markdown in git. One CLI, bin/keel, for search, section reads, a relation graph, SQL over spreadsheets, lint, PII checks, and a retrieval eval with no LLM tokens. Every answer cites its source note.
+> A knowledge base your AI agent keeps up to date, and you can still trust. Plain markdown in git. One CLI, keel (uv tool install keel-kb), for search, section reads, a relation graph, SQL over spreadsheets, lint, PII checks, and a retrieval eval with no LLM tokens. Every answer cites its source note.
 
-Agents start with AGENTS.md. The demo KB is examples/acme-kb.
+Each KB is a folder made with keel init. Agents start with the AGENTS.md in that folder. The demo KB is examples/acme-kb, or keel init --demo.
 
 ## Getting started
 

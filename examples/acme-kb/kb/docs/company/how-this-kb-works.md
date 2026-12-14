@@ -17,7 +17,7 @@ related: [company-about-acme-bikes]
 # How this KB works
 
 ## Ask
-Ask your agent in English or Spanish. It searches with `bin/keel search` and cites doc ids.
+Ask your agent in English or Spanish. It searches with `keel search` and cites doc ids.
 
 ## Add or correct
 Tell the agent the rule as you know it. It stores your words in `raw/`, updates the doc, and shows a diff. Nothing is committed until you approve.

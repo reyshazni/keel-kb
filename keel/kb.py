@@ -14,7 +14,9 @@ from keel.frontmatter import Meta, as_list, parse_frontmatter
 from keel.pii import PiiScanner, load_pii
 from keel.text import STOPWORDS_BY_LANG
 
-TOOL = Path(__file__).resolve().parent.parent
+PACKAGE = Path(__file__).resolve().parent
+CONFIG = "keel.yaml"
+FORMAT = 1
 MODES = ("git", "local")
 SKIP_NAMES = frozenset({"INDEX.md", "index.md", "README.md"})
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -42,6 +44,7 @@ class Config:
     domains: tuple[str, ...]
     pii_packs: tuple[str, ...]
     review_months: int
+    format: int
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -56,9 +59,14 @@ class Config:
             domains=tuple(as_list(raw.get("domains"))),
             pii_packs=tuple(as_list(raw.get("pii_packs")) or ["default"]),
             review_months=int(_text(raw, "review_months", str(_DEFAULT_REVIEW_MONTHS))),
+            format=int(_text(raw, "format", str(FORMAT))),
         )
         if config.mode not in MODES:
             msg = f"keel.yaml mode must be git or local, got '{config.mode}'"
+            raise KeelError(msg)
+        if config.format > FORMAT:
+            msg = f"this KB uses format {config.format}, keel reads up to {FORMAT}. "
+            msg += "Run: uv tool upgrade keel-kb"
             raise KeelError(msg)
         return config
 
@@ -111,18 +119,29 @@ class GlossaryRow:
         return [self.term, *self.aliases]
 
 
+def find_home(start: Path) -> Path:
+    """Return the nearest folder at or above start that holds keel.yaml, the way git finds .git."""
+    start = start.resolve()
+    for folder in (start, *start.parents):
+        if (folder / CONFIG).is_file():
+            return folder
+    msg = f"no {CONFIG} in {start} or above. Run `keel init <folder>`, or pass -C <folder>"
+    raise KeelError(msg)
+
+
 @dataclass(frozen=True)
 class Kb:
-    tool: Path
+    home: Path
     config: Config
 
     @classmethod
-    def load(cls, tool: Path = TOOL) -> Self:
-        return cls(tool, Config.load(tool / "keel.yaml"))
+    def load(cls, start: Path | None = None) -> Self:
+        home = find_home(start or Path.cwd())
+        return cls(home, Config.load(home / CONFIG))
 
     @cached_property
     def root(self) -> Path:
-        return (self.tool / self.config.kb_root).resolve()
+        return (self.home / self.config.kb_root).resolve()
 
     @property
     def kb(self) -> Path:
@@ -160,9 +179,14 @@ class Kb:
     def glossary_path(self) -> Path:
         return self.kb / "glossary.md"
 
-    @property
-    def templates(self) -> Path:
-        return self.tool / "templates"
+    def template(self, kind: str) -> Path | None:
+        """Return templates/<kind>.md from the KB folder, else from keel."""
+        found = (d / f"{kind}.md" for d in (self.home / "templates", PACKAGE / "templates"))
+        return next((p for p in found if p.is_file()), None)
+
+    def template_kinds(self) -> list[str]:
+        folders = (self.home / "templates", PACKAGE / "templates")
+        return sorted({p.stem for d in folders if d.is_dir() for p in d.glob("*.md")})
 
     @cached_property
     def stopwords(self) -> frozenset[str]:
@@ -171,7 +195,7 @@ class Kb:
 
     @cached_property
     def pii(self) -> PiiScanner:
-        return load_pii(self.tool / "pii", self.config.pii_packs)
+        return load_pii((self.home / "pii", PACKAGE / "pii"), self.config.pii_packs)
 
     def rel(self, path: Path) -> str:
         """Path relative to kb_root, as stored in indexes and the manifest."""
@@ -181,9 +205,9 @@ class Kb:
             return str(path)
 
     def show(self, path: Path) -> str:
-        """Path relative to the toolkit root, so it opens from where bin/keel runs."""
+        """Path relative to the folder of keel.yaml, so links open from the KB folder."""
         try:
-            return str(path.resolve().relative_to(self.tool))
+            return str(path.resolve().relative_to(self.home))
         except ValueError:
             return str(path)
 

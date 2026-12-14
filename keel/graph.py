@@ -123,7 +123,7 @@ def find_node(kb: Kb, graph: Graph, ref: str) -> str:
                 return f"term:{row.term}"
             msg = f"'{ref}' is in the glossary ({row.term}) but no doc mentions it yet."
             raise KeelError(msg)
-    msg = f"'{ref}' is not a doc id or glossary term in the graph. Use `bin/keel search` first."
+    msg = f"'{ref}' is not a doc id or glossary term in the graph. Use `keel search` first."
     raise KeelError(msg)
 
 

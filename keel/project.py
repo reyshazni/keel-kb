@@ -1,0 +1,174 @@
+"""A KB folder's life cycle: keel init makes it, keel upgrade keeps keel's files current."""
+
+import difflib
+import getpass
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+
+from keel import __version__
+from keel.errors import KeelError
+from keel.kb import CONFIG, MODES, PACKAGE, Kb, today
+
+ASSETS = PACKAGE / "assets"
+HINTS = PACKAGE / "hints"
+WORKFLOW = ".github/workflows/keel.yml"
+DEMO_SKIP = frozenset({"data", ".index", "__pycache__"})
+
+
+@dataclass(frozen=True)
+class Change:
+    path: str
+    old: str
+    new: str
+
+    def diff(self) -> str:
+        lines = difflib.unified_diff(
+            self.old.splitlines(keepends=True),
+            self.new.splitlines(keepends=True),
+            f"a/{self.path}",
+            f"b/{self.path}",
+        )
+        return "".join(lines)
+
+
+def version_range(version: str = __version__) -> str:
+    """Return the pip range that allows fixes but no breaking change, for example >=0.2,<0.3."""
+    major, minor = (int(part) for part in version.split(".")[:2])
+    if major == 0:
+        return f">=0.{minor},<0.{minor + 1}"
+    return f">={major},<{major + 1}"
+
+
+def managed_files(mode: str) -> dict[str, str]:
+    """Return the files keel owns in a KB, by path relative to keel.yaml."""
+    files = {
+        "AGENTS.md": (ASSETS / "AGENTS.md").read_text(encoding="utf-8"),
+        "CLAUDE.md": (ASSETS / "CLAUDE.md").read_text(encoding="utf-8"),
+    }
+    for skill in sorted((ASSETS / "skills").glob("*/SKILL.md")):
+        files[f".claude/skills/{skill.parent.name}/SKILL.md"] = skill.read_text(encoding="utf-8")
+    if mode == "git":
+        workflow = (ASSETS / "workflow.yml").read_text(encoding="utf-8")
+        files[WORKFLOW] = workflow.replace("{{version_range}}", version_range())
+    return files
+
+
+def pending_changes(home: Path, mode: str) -> list[Change]:
+    changes = []
+    for rel, new in managed_files(mode).items():
+        path = home / rel
+        old = path.read_text(encoding="utf-8") if path.exists() else ""
+        if old != new:
+            changes.append(Change(rel, old, new))
+    return changes
+
+
+def _write(home: Path, rel: str, text: str) -> None:
+    path = home / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def upgrade(kb: Kb, *, check: bool) -> list[Change]:
+    """Return the managed files that differ from this keel version, and write them unless check."""
+    changes = pending_changes(kb.home, kb.config.mode)
+    if not check:
+        for change in changes:
+            _write(kb.home, change.path, change.new)
+    return changes
+
+
+def _demo_source() -> Path:
+    """Return the demo KB: packaged in the wheel, or examples/acme-kb in a source checkout."""
+    packaged = PACKAGE / "demo"
+    return packaged if packaged.is_dir() else PACKAGE.parent / "examples" / "acme-kb"
+
+
+def _fill(text: str, values: dict[str, str]) -> str:
+    for key, value in values.items():
+        text = text.replace(f"{{{{{key}}}}}", value)
+    return text
+
+
+def init(target: Path, mode: str, name: str | None, *, demo: bool) -> list[str]:
+    """Make a new KB folder and return the paths written, relative to it."""
+    if mode not in MODES:
+        msg = f"--mode must be git or local, got '{mode}'"
+        raise KeelError(msg)
+    if (target / CONFIG).exists():
+        msg = f"{target / CONFIG} exists already. To refresh keel's files there, run: keel upgrade"
+        raise KeelError(msg)
+    if target.exists() and any(target.iterdir()) and demo:
+        msg = f"{target} is not empty. The demo needs an empty or new folder"
+        raise KeelError(msg)
+    target.mkdir(parents=True, exist_ok=True)
+    written = (
+        _copy_demo(target) if demo else _write_starter(target, mode, name or target.resolve().name)
+    )
+    once = {
+        "AGENTS.local.md": "AGENTS.local.md",
+        ".claude/settings.json": "settings.json",
+        ".gitignore": "gitignore",
+    }
+    for rel, asset in once.items():
+        if not (target / rel).exists():
+            _write(target, rel, (ASSETS / asset).read_text(encoding="utf-8"))
+            written.append(rel)
+    effective_mode = "git" if demo else mode
+    for rel, text in managed_files(effective_mode).items():
+        _write(target, rel, text)
+        written.append(rel)
+    return sorted(set(written))
+
+
+def _write_starter(target: Path, mode: str, name: str) -> list[str]:
+    values = {
+        "name": name,
+        "mode": mode,
+        "owner": getpass.getuser(),
+        "today": today().isoformat(),
+    }
+    config = _fill((ASSETS / "keel.yaml").read_text(encoding="utf-8"), values)
+    _write(target, CONFIG, config)
+    kb = Kb.load(target)
+    values["review_by"] = kb.review_by().isoformat()
+    _write(
+        target,
+        "kb/glossary.md",
+        _fill((ASSETS / "glossary.md").read_text(encoding="utf-8"), values),
+    )
+    golden = (
+        '// One JSON per line: {"q": "a question as people ask it", "expect_ids": ["doc-id"]}\n'
+    )
+    _write(target, "evals/golden.jsonl", golden)
+    for keep in ("raw/.gitkeep", "inbox/.gitkeep", "kb/docs/.gitkeep"):
+        _write(target, keep, "")
+    return [CONFIG, "kb/glossary.md", "evals/golden.jsonl", "raw/.gitkeep", "inbox/.gitkeep"]
+
+
+def _copy_demo(target: Path) -> list[str]:
+    source = _demo_source()
+    managed = set(managed_files("git"))
+    written = []
+    for path in sorted(source.rglob("*")):
+        rel = path.relative_to(source)
+        if path.is_dir() or DEMO_SKIP & set(rel.parts) or rel.as_posix() in managed:
+            continue
+        dest = target / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, dest)
+        written.append(rel.as_posix())
+    return written
+
+
+def hints(kind: str | None) -> str:
+    """Return the probe hints for one connector kind, or the list of kinds."""
+    kinds = sorted(p.stem for p in HINTS.glob("*.md"))
+    if kind is None:
+        return "Probe hints: " + ", ".join(kinds) + ". Show one with: keel hints <kind>"
+    path = HINTS / f"{kind}.md"
+    if not path.is_file():
+        msg = f"no hints for '{kind}'. Have: {', '.join(kinds)}. Use the kb-connect checklist"
+        raise KeelError(msg)
+    return path.read_text(encoding="utf-8")
