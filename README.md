@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-light.svg">
+    <img src="docs/assets/logo.svg" alt="keel-kb logo" width="120">
+  </picture>
+</p>
+
 # keel-kb
 
 A knowledge base your AI agent keeps up to date, and you can still trust. Every answer links to the doc that proves it.
