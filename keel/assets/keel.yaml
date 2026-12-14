@@ -6,6 +6,8 @@ format: 1
 mode: {{mode}}
 # Agents keel writes files for: claude, codex, antigravity. keel upgrade writes only these.
 agents: [{{agents}}]
+# The team's code repositories. keel workspace clones each one next to this KB.
+repos: []
 languages: [en]
 # Leave empty to allow any domain, or list them to make lint check every doc.
 domains: []

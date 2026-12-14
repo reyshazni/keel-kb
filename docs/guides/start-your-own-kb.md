@@ -1,66 +1,131 @@
 # Start your own KB
 
-## 1. Pick a mode
+Pick one path:
 
-| | `local` | `git` |
+| | Personal | Team |
 |---|---|---|
-| Best for | Personal notes on your own device | A team, or a KB you share |
-| Saving | The agent saves directly and tells you what changed | The agent shows a diff, you approve, it commits |
-| Needs git | No. Any folder works, even one in iCloud or Dropbox | Yes, in a private repository |
-| Required note fields | `id`, `title`, `summary`, `type`, `status` | All fields, including owner and review dates |
+| For | Your own notes, on your own computer | A team that shares one KB |
+| Mode | `local`: the agent saves and tells you what changed | `git`: the agent shows each change, and saves after your yes |
+| Needs | keel and an agent | keel, an agent, git, and a private repository on GitHub or GitLab |
+| Where you start the agent | The KB folder | The team folder that holds the KB and the code |
 
-Both modes keep originals unchanged, stop on conflicts, and cite sources in answers.
+Both keep your original files unchanged, stop on conflicts, and cite sources in every answer.
 
-## 2. Make the folder
+## Personal
 
 ```sh
-keel init my-kb --mode local     # or --mode git
-cd my-kb
+keel init my-notes --mode local
+cd my-notes
+claude          # or codex, or agy
 ```
 
-Pick any folder name. keel does not depend on it. If the folder already has an `AGENTS.md`, `CLAUDE.md`, or `.claude/settings.json`, `keel init` stops and lists them. Move your rules into `AGENTS.local.md` and your Claude Code settings into `.claude/settings.local.json`, delete the old files, then run it again. In a terminal, `keel init` asks for the mode and the agents you use: Claude Code, Codex, Antigravity. For a shared KB, keep all 3 agents, because teammates use different agents (see [Shared KB](agents.md#shared-kb-support-every-agent)). To skip the questions, pass `--mode` and `--agents claude,codex` (see [Choose your agents](agents.md)). `keel init` writes these files:
+1. Open `keel.yaml` in any text editor. Set `name`, and list your topics as `domains`, for example `domains: [cooking, reading, travel]`.
+2. Tell the agent what you know, or give it your files. See [Add knowledge](add-knowledge.md).
+
+You can keep the folder anywhere, also in iCloud or Dropbox.
+
+## Team
+
+One person, the KB owner, makes the KB once. Then each teammate joins.
+
+### The KB owner, once
+
+```sh
+mkdir payments-team
+cd payments-team
+keel init team-kb --mode git
+```
+
+1. Open `team-kb/keel.yaml`. Set `name` and `domains`. List the team's code repositories:
+
+    ```yaml
+    domains: [payments, platform, oncall]
+    repos: [git@github.com:org/payments-service.git, git@github.com:org/platform-infra.git]
+    ```
+
+2. Make `team-kb` a private repository. On GitHub, create an empty private repository named `payments-team-kb`, then run:
+
+    ```sh
+    cd team-kb
+    git init -b main
+    git add -A
+    git commit -m "first commit"
+    git remote add origin git@github.com:org/payments-team-kb.git
+    git push -u origin main
+    cd ..
+    ```
+
+3. Set up the team folder, then start your agent there:
+
+    ```sh
+    keel workspace
+    claude          # or codex, or agy
+    ```
+
+### Each teammate, once
+
+```sh
+mkdir payments-team
+cd payments-team
+git clone git@github.com:org/payments-team-kb.git team-kb
+keel workspace
+```
+
+`keel workspace` clones the code repositories from `keel.yaml` next to `team-kb`, and sets up the team folder for your agent. Then do the one-time trust step for your agent, in section 5 of [Installation](../getting-started/installation.md#5-start-your-agent-in-the-demo).
+
+### Every day
+
+```sh
+cd payments-team
+claude          # or codex, or agy
+```
+
+Ask questions, add knowledge, and change code in one session. To send knowledge changes for review:
+
+```sh
+keel propose --branch kb/<topic>
+```
+
+It commits only the KB's files on a new branch. Then open a pull request. When a teammate adds a repository to `repos:`, run `git -C team-kb pull`, then `keel workspace`.
+
+See [Organize your KB](organize-your-kb.md) for the layout, the reasons behind it, and how to pick domains.
+
+## What keel init makes
 
 | File | What it is | Who changes it |
 |---|---|---|
-| `keel.yaml` | Name, mode, agents, languages, domains, PII packs | You |
+| `keel.yaml` | Name, mode, agents, repos, languages, domains, PII rules | You |
 | `kb/glossary.md` | Your terms and their aliases | You and your agent |
 | `evals/golden.jsonl` | Questions that check search | You |
-| `README.md` | What this folder is and how to use it, with a link to keel-kb | You |
-| `AGENTS.local.md` | Rules for this KB only | You |
-| `AGENTS.md`, `.agents/skills/`, and the files of each agent in `agents` (see [Choose your agents](agents.md)) | How agents use the KB, and the hook that blocks writes to `raw/` and generated files | keel, on `keel upgrade` |
+| `README.md` | What this folder is and how to use it | You |
+| `AGENTS.local.md` | Your own rules for the agent | You |
+| `AGENTS.md`, `.agents/skills/`, and each agent's files | How agents use the KB, and the guard that blocks writes to `raw/` | keel, on `keel upgrade` |
 | `.github/workflows/keel.yml` (git mode) | Checks on every pull request | keel, on `keel upgrade` |
 
-For `git` mode, make the folder a new private repository: `git init`, then add a remote and push. For a team, changes go through review: `keel propose --branch kb/<topic>` commits only KB files on a new branch, then you open a pull request. The KB is its own repository. It is not a fork of keel-kb, so your notes never go to the keel-kb repository.
+In a terminal, `keel init` asks for the mode and the agents. Keep all 3 agents for a team, because teammates use different ones. To skip the questions, pass `--mode` and `--agents`. See [Choose your agents](agents.md).
 
-## 3. Set it up
+If the folder already has an `AGENTS.md`, `CLAUDE.md`, or `.claude/settings.json`, `keel init` stops and lists them, and changes nothing. Move your rules into `AGENTS.local.md`, delete the old files, then run it again.
 
-1. Edit `keel.yaml`:
-   ```yaml
-   name: My KB
-   mode: local          # or git
-   languages: [en]
-   domains: [cooking, reading, travel]
-   ```
-2. Add your terms to `kb/glossary.md`, or leave it empty for now.
-3. Run `keel lint`. It prints `0 errors`.
+## Check that search finds the right notes
 
-Domains are folders for your notes. Pick names that fit you: `cooking, reading, travel` for personal notes, or `onboarding, runbooks, decisions` for a team.
+When you have a few notes, add 5 real questions to `evals/golden.jsonl`, one per line:
 
-## 4. Fill it
+```json
+{"q": "my bread ratio", "expect_ids": ["cooking-sourdough-ratio"]}
+```
 
-Open your agent in the folder. Tell it what you know, or give it your files. See [Add knowledge](add-knowledge.md).
-
-When you have a few notes, add 5 real questions to `evals/golden.jsonl`, one JSON object per line: `{"q": "my bread ratio", "expect_ids": ["cooking-sourdough-ratio"]}`. Then `keel eval` tells you if search finds the right notes.
+Then run `keel eval`. It shows how many questions find the right note.
 
 ## One KB per audience
 
-Git has no per-file read permission. Anyone who can read the repository can read every note in it. So:
+Git has no per-file read permission. Anyone who can read the repository can read every note in it.
 
-- Make one KB per audience: one for you, one per team, one per client. Never mix personal notes and client work in one KB.
+- Make one KB per audience: one for you, one per team, one per client. Never mix personal notes and client work.
 - Set `max_classification` in `keel.yaml` to the highest level that audience may read. Lint fails on any doc above it.
-- In `git` mode, keep the repository private if it holds anything personal or confidential.
+- Keep a `git` mode repository private if it holds anything personal or confidential.
 
 ## Next
 
-- [Organize your KB](organize-your-kb.md): where the KB lives, how many you need, and folder layouts for engineering and business teams.
+- [Organize your KB](organize-your-kb.md): the team layout, and how to pick domains.
+- [Add knowledge](add-knowledge.md): tell the agent what you know, or give it files.
 - [Upgrade](upgrade.md): get new keel versions without touching your notes.

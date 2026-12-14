@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `keel init` builds the index, so the demo answers number questions at once. Before, `keel sql` said `no data yet` until you ran `keel index`.
+- Fix: setting `domains:` in `keel.yaml` no longer fails lint on the starter glossary, whose domain is `general`.
+- Docs: Installation, First steps, and Start your own KB rewritten for people new to the terminal, with a personal path and a team path. Every command was run as written.
+- `keel workspace` sets up the KB's parent folder as the one place to start your agent. It clones the repositories listed in `repos:` in `keel.yaml` next to the KB, then writes `AGENTS.md`, `CLAUDE.md`, and the `.claude/`, `.codex/`, and `.agents/` setup there, pointing at the KB. The guard runs as `keel -C <kb> hook pre-tool` and blocks agent writes to those workspace files. `keel upgrade` refreshes them.
+- `keel` finds the KB from its parent folder too, when exactly one KB sits one level down. With several, it asks for `-C`.
+- Fix: `keel -C <folder> hook pre-tool` resolves a relative folder against the agent's working folder. Antigravity runs hooks from the folder of `hooks.json`, so the guard did not find the KB there.
 - Security: `keel import` skips symlinks and files outside the wiki, so a planted link cannot copy a private file into `raw/`. Raw files from a wiki get the same secret scan as pages, and a hit blocks the import unless you pass `--skip-blocked`. Git runs with `core.fsmonitor` and hooks off in folders a wiki names.
 - Security: the write guard blocks agent writes to agent settings (`.claude/*.json`, `.codex/`, `.agents/*.json`, `.mcp.json`), so injected text cannot switch the guard off or add an MCP server.
 - Safety: `keel init` keeps an existing `kb/glossary.md` and `evals/golden.jsonl`, adds its lines to an existing `.gitignore` instead of skipping it, and refuses the home folder and the disk root. `keel upgrade` refuses to replace a file without keel's marker. A second `keel ingest` of a same-named file writes `inbox/<name>-2.md` instead of replacing an edited draft. `keel propose` commits only KB paths, so other staged files stay out of the commit. `keel import` reports a raw file that changed in the wiki instead of keeping the old one silently.

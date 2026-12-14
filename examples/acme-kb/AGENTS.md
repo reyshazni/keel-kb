@@ -90,10 +90,10 @@ For a broad question across many docs, delegate the search to a subagent if your
 
 ## Code repositories
 
-The user can add the team's code repositories to this session, for example `--add-dir ../repos/payments-service`. They sit next to this KB, never inside it.
+When you start in the team folder that `keel workspace` set up, the team's code repositories sit next to this KB. Each one is its own git repository.
 
-- Before you change code in an added repository, read its `AGENTS.md`, `CLAUDE.md`, or `README.md`, and follow it. Your agent does not always load them by itself.
-- Run git inside that repository: `git -C ../repos/<name> status`. This KB's git and the code's git never mix.
+- Before you change code in a repository, read its `AGENTS.md`, `CLAUDE.md`, or `README.md`, and follow it. Your agent does not always load them by itself.
+- Run git inside that repository, for example `git -C payments-service status`. This KB's git and the code's git never mix.
 - Knowledge about the code goes in this KB with the skills below. Facts that change with each code change stay in the code repository.
 
 ## Skill routing

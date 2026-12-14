@@ -13,7 +13,7 @@ keel supports 3 agents: Claude Code, Codex, and Antigravity. For each one, `keel
 
 Every agent gets `AGENTS.md` and `.agents/skills/`. The guard runs `keel hook pre-tool`. It blocks writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, and paths outside the KB. It tells the agent why, so the agent uses `keel ingest` or `keel index` instead.
 
-Open the KB folder itself as the project or workspace. Each agent reads these files from the folder you open and its parent folders.
+Start your agent in the team folder that `keel workspace` set up, or in the KB folder for a personal KB. Each agent reads these files from the folder you start it in. See [Organize your KB](organize-your-kb.md).
 
 ## Versions
 

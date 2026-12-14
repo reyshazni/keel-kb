@@ -1,0 +1,118 @@
+"""Checks that fail if keel workspace drops the guard, overwrites files, or breaks discovery."""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+import unittest.mock
+from pathlib import Path
+
+from keel import cli
+from keel.errors import KeelError
+from keel.guard import check_tool_call
+from keel.kb import Kb, find_home
+
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.com",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.com",
+}
+
+
+def keel(*argv: str) -> tuple[int, str]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        code = cli.main(list(argv))
+    return code, out.getvalue()
+
+
+class WorkspaceTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "payments-team"
+        self.kb_home = self.root / "team-kb"
+        keel("init", str(self.kb_home), "--mode", "local")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_writes_agent_files_that_point_at_the_kb(self) -> None:
+        (self.root / "payments-service" / ".git").mkdir(parents=True)
+        self.assertEqual(keel("-C", str(self.kb_home), "workspace")[0], 0)
+        self.assertIn("`payments-service/`", (self.root / "AGENTS.md").read_text())
+        self.assertIn("@team-kb/AGENTS.md", (self.root / "CLAUDE.md").read_text())
+        settings = json.loads((self.root / ".claude" / "settings.json").read_text())
+        hook = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        self.assertEqual(hook, "keel -C team-kb hook pre-tool")
+        self.assertIn("Edit(/team-kb/raw/**)", settings["permissions"]["deny"])
+        self.assertIn("Edit(/.claude/settings.local.json)", settings["permissions"]["deny"])
+        for rel in (".codex/hooks.json", ".agents/hooks.json"):
+            self.assertIn("keel -C team-kb hook pre-tool", (self.root / rel).read_text(), rel)
+        self.assertTrue((self.root / ".agents" / "skills" / "kb-add" / "SKILL.md").exists())
+        self.assertEqual(keel("-C", str(self.kb_home), "workspace", "--check")[0], 0)
+
+    def test_never_replaces_a_users_own_workspace_file(self) -> None:
+        (self.root / "AGENTS.md").write_text("my notes\n")
+        code, out = keel("-C", str(self.kb_home), "workspace")
+        self.assertEqual(code, 1)
+        self.assertIn("AGENTS.md, not written by keel", out)
+        self.assertEqual((self.root / "AGENTS.md").read_text(), "my notes\n")
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_clones_missing_repositories_from_keel_yaml(self) -> None:
+        src = Path(self.tmp.name) / "src" / "payments-service"
+        src.mkdir(parents=True)
+        (src / "README.md").write_text("# svc\n")
+        git = ["git", "-C", str(src)]
+        with unittest.mock.patch.dict(os.environ, GIT_ENV):
+            subprocess.run([*git, "init", "-q"], check=True)
+            subprocess.run([*git, "add", "-A"], check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
+        config = self.kb_home / "keel.yaml"
+        config.write_text(config.read_text() + f"repos: [{src}]\n")
+        code, out = keel("-C", str(self.kb_home), "workspace")
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.root / "payments-service" / "README.md").exists())
+
+    def test_hostile_repo_urls_are_refused(self) -> None:
+        for url in ("https://example.com/a/..", "https://example.com/.git", "ext::sh -c x%20y"):
+            config = self.kb_home / "keel.yaml"
+            config.write_text(config.read_text().replace("repos: []", f"repos: [{url}]"))
+            code, _ = keel("-C", str(self.kb_home), "workspace")
+            self.assertEqual(code, 1, url)
+            config.write_text(config.read_text().replace(f"repos: [{url}]", "repos: []"))
+
+    def test_keel_finds_the_kb_from_the_workspace(self) -> None:
+        self.assertEqual(find_home(self.root), self.kb_home.resolve())
+        keel("init", str(self.root / "client-kb"), "--mode", "local")
+        with self.assertRaises(KeelError):
+            find_home(self.root)
+
+    def test_guard_protects_the_workspace_agent_files_but_not_code(self) -> None:
+        keel("-C", str(self.kb_home), "workspace")
+        kb = Kb.load(self.kb_home)
+
+        def blocked(path: str) -> bool:
+            return check_tool_call(kb, "Write", {"file_path": path}, self.root) is not None
+
+        for path in ("team-kb/raw/x.md", ".claude/settings.local.json", "AGENTS.md", ".mcp.json"):
+            self.assertTrue(blocked(path), path)
+        for path in ("payments-service/data/seed.sql", "payments-service/AGENTS.md"):
+            self.assertFalse(blocked(path), path)
+
+    def test_upgrade_refreshes_the_workspace(self) -> None:
+        keel("-C", str(self.kb_home), "workspace")
+        agents_md = self.root / "AGENTS.md"
+        agents_md.write_text(agents_md.read_text() + "edited\n")
+        self.assertEqual(keel("-C", str(self.kb_home), "upgrade", "--check")[0], 1)
+        keel("-C", str(self.kb_home), "upgrade")
+        self.assertNotIn("edited", agents_md.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

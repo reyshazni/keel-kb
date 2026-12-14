@@ -1,15 +1,17 @@
 # First steps
 
-This takes 10 minutes. You use the demo KB of Acme Bikes, a fictional bike shop. Make a copy of it first:
+This takes 10 minutes. You use the demo KB of Acme Bikes, a fictional bike shop, from step 4 of [Installation](installation.md). If you skipped it, run `keel init acme-demo --demo` first.
+
+Start your agent inside the demo folder:
 
 ```sh
-keel init acme-demo --demo
 cd acme-demo
+claude          # or codex, or agy
 ```
 
 ## 1. Ask a question
 
-Open your agent in the `acme-demo` folder and ask:
+Ask:
 
 ```text
 Who approves a refund of 500 USD?

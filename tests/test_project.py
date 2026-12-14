@@ -10,6 +10,7 @@ import unittest.mock
 from pathlib import Path
 
 from keel import cli
+from keel.db import has_duckdb
 from keel.errors import KeelError
 from keel.kb import Kb, find_home
 from keel.project import managed_files, pending_changes, version_range
@@ -25,6 +26,9 @@ def keel(*argv: str) -> tuple[int, str]:
     return code, out.getvalue()
 
 
+HAS_DUCKDB = has_duckdb()
+
+
 class InitTest(unittest.TestCase):
     def test_new_kb_passes_lint_in_both_modes(self) -> None:
         for mode in ("git", "local"):
@@ -38,10 +42,13 @@ class InitTest(unittest.TestCase):
     def test_demo_answers_from_a_copy(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(keel("init", f"{tmp}/acme", "--demo")[0], 0)
-            self.assertFalse((Path(tmp) / "acme" / "data").exists())
+            self.assertTrue((Path(tmp) / "acme" / ".index" / "search.sqlite").exists())
             code, out = keel("-C", f"{tmp}/acme", "search", "refund", "-n", "1")
             self.assertEqual(code, 0)
             self.assertIn("sales-process-a-refund", out)
+            if HAS_DUCKDB:
+                code, out = keel("-C", f"{tmp}/acme", "sql", "select count(*) from orders")
+                self.assertEqual(code, 0, out)
 
     def test_init_writes_only_the_chosen_agents(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -24,6 +24,18 @@ sources: [{sources}]
 """
 
 
+class DomainTest(unittest.TestCase):
+    def test_setting_domains_keeps_a_new_kb_lint_clean(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                cli.main(["init", f"{tmp}/kb", "--mode", "git", "--agents", "codex"])
+                config = Path(tmp) / "kb" / "keel.yaml"
+                config.write_text(config.read_text().replace("domains: []", "domains: [pay]"))
+                code = cli.main(["-C", f"{tmp}/kb", "lint"])
+            self.assertEqual(code, 0, out.getvalue())
+
+
 class ProvenanceTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

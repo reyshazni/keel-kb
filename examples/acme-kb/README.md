@@ -12,8 +12,9 @@ Ask your agent a question in plain words. It searches these notes, reads only th
     uv tool install keel-kb
     ```
 
-2. Open this folder in Claude Code, Codex, or Antigravity. Each teammate can use a different one.
-3. Ask a question, or tell the agent something to remember.
+2. In the folder that holds this one, run `keel workspace` once. It clones the team's code repositories next to it.
+3. Start Claude Code, Codex, or Antigravity in that folder. Each teammate can use a different one.
+4. Ask a question, or tell the agent something to remember.
 
 `AGENTS.md` tells the agent how to work here. A hook blocks the agent from changing original files and generated files.
 

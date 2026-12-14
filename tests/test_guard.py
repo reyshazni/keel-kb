@@ -123,6 +123,16 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(hook(allowed), 0)
         self.assertEqual(hook({**blocked, "cwd": self.tmp.name}), 0)
 
+    def test_hook_folder_is_relative_to_the_agent_cwd(self) -> None:
+        event = {
+            "cwd": self.tmp.name,
+            "tool_name": "Write",
+            "tool_input": {"file_path": "kb/raw/x"},
+        }
+        stdin, err = io.StringIO(json.dumps(event)), io.StringIO()
+        with contextlib.redirect_stderr(err), unittest.mock.patch("sys.stdin", stdin):
+            self.assertEqual(cli.main(["-C", "kb", "hook", "pre-tool"]), 2)
+
     def test_antigravity_hook_answers_in_json(self) -> None:
         def hook(path: str) -> tuple[int, str]:
             call = {"name": "write_file", "args": {"Path": path, "Content": "x"}}

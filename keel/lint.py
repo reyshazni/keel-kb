@@ -140,7 +140,8 @@ def _check_fields(kb: Kb, doc: Doc, duplicate_of: str | None) -> Iterator[Issue]
     if doc.id and duplicate_of:
         yield "error", f"duplicate id '{doc.id}' (also {duplicate_of})"
     domains, domain = kb.config.domains, doc.field("domain")
-    if domains and domain and domain not in domains:
+    # The glossary serves every domain, so the domain list does not apply to it.
+    if domains and domain and domain not in domains and doc.path != kb.glossary_path:
         yield "error", f"domain '{domain}' not in keel.yaml domains {list(domains)}"
     if doc.type and doc.type not in TYPES:
         yield "error", f"type '{doc.type}' not in {sorted(TYPES)}"
