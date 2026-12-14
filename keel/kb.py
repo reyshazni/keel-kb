@@ -18,7 +18,8 @@ PACKAGE = Path(__file__).resolve().parent
 CONFIG = "keel.yaml"
 FORMAT = 1
 MODES = ("git", "local")
-SKIP_NAMES = frozenset({"INDEX.md", "index.md", "README.md"})
+SKIP_NAMES = frozenset({"index.md", "README.md"})
+GENERATED_INDEX = re.compile(r"^INDEX(-\d+)?\.md$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:|repo:)")
 # A file in a git repository at one commit: repo:<remote>@<40-hex sha>:<path>[#L10-L20].
@@ -28,6 +29,11 @@ _GLOSSARY_RULE = re.compile(r"^\|\s*-")
 _GLOSSARY_CELLS = 3
 _LAST_SAFE_DAY = 28
 _DEFAULT_REVIEW_MONTHS = 6
+
+
+def is_skipped(name: str) -> bool:
+    """Tell generated INDEX files and READMEs apart from docs."""
+    return name in SKIP_NAMES or GENERATED_INDEX.match(name) is not None
 
 
 def today() -> dt.date:
@@ -233,7 +239,7 @@ class Kb:
             return
         for path in sorted(self.kb.rglob("*.md")):
             archived = "archive" in path.relative_to(self.kb).parts
-            if path.name not in SKIP_NAMES and (include_archive or not archived):
+            if not is_skipped(path.name) and (include_archive or not archived):
                 yield path
 
     def docs(self, *, include_archive: bool = False) -> list[Doc]:

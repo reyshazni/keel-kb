@@ -9,7 +9,7 @@ from keel.kb import Kb
 from keel.project import managed_files
 
 PROTECTED_DIRS = ("raw", "data", ".index")
-GENERATED = ("kb/index.md", "kb/docs/*/INDEX.md", "registry.yaml")
+GENERATED = ("kb/index.md", "kb/docs/*/INDEX*.md", "registry.yaml")
 FILE_TOOLS = {"Edit": "file_path", "Write": "file_path", "MultiEdit": "file_path"}
 NOTEBOOK_TOOLS = {"NotebookEdit": "notebook_path"}
 WRITERS = frozenset(

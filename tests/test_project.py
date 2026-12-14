@@ -77,6 +77,30 @@ class DiscoveryTest(unittest.TestCase):
             self.assertIn("uv tool upgrade keel-kb", str(raised.exception))
 
 
+class IndexTest(unittest.TestCase):
+    def test_big_domain_index_splits_into_parts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            keel("init", f"{tmp}/kb", "--mode", "local")
+            folder = Path(tmp) / "kb" / "kb" / "docs" / "ops"
+            folder.mkdir(parents=True)
+            for i in range(250):
+                note = f"id: ops-n{i:03d}\ntitle: N{i}\nsummary: s\ntype: note\n"
+                note += "domain: ops\nstatus: active"
+                (folder / f"n{i:03d}.md").write_text(f"---\n{note}\n---\n\nbody\n")
+            self.assertEqual(keel("-C", f"{tmp}/kb", "index")[0], 0)
+            self.assertEqual(
+                sorted(p.name for p in folder.glob("INDEX*.md")),
+                ["INDEX-1.md", "INDEX-2.md", "INDEX.md"],
+            )
+            self.assertIn("250 docs in 2 parts", (folder / "INDEX.md").read_text())
+            code, out = keel("-C", f"{tmp}/kb", "lint")
+            self.assertEqual(code, 0, out)
+            self.assertIn("lint: 251 docs", out)
+
+    def test_root_index_sends_agents_to_search(self) -> None:
+        self.assertIn("Agents: run `keel search` first", (DEMO / "kb" / "index.md").read_text())
+
+
 class VersionTest(unittest.TestCase):
     def test_range_allows_fixes_but_not_breaking_changes(self) -> None:
         self.assertEqual(version_range("0.2.3"), ">=0.2,<0.3")

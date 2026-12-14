@@ -47,6 +47,7 @@ REQUIRED = (
     "review_by",
 )
 MAX_WORDS = 1500
+MAX_INDEX_BYTES = 25 * 1024
 MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 TODO = re.compile(r"\bTODO\b")
@@ -93,6 +94,7 @@ def lint(kb: Kb) -> Findings:
             kb.rel(path), _check_pii(kb, path.read_text(encoding="utf-8", errors="replace"))
         )
     findings.add("raw", _check_raw(kb))
+    findings.add("index", _check_index_size(kb))
     return findings
 
 
@@ -219,6 +221,15 @@ def _check_raw(kb: Kb) -> Iterator[Issue]:
     for path in files:
         if path.is_file() and path.name not in RAW_SKIP and kb.rel(path) not in listed:
             yield "warn", f"{kb.rel(path)} not in MANIFEST (use keel ingest / keel capture)"
+
+
+def _check_index_size(kb: Kb) -> Iterator[Issue]:
+    """Warn when a generated index is too big to read whole: agents should search instead."""
+    indexes = [kb.kb / "index.md", *kb.kb.glob("docs/*/INDEX*.md")]
+    for path in (p for p in indexes if p.is_file()):
+        size = path.stat().st_size
+        if size > MAX_INDEX_BYTES:
+            yield "warn", f"{kb.rel(path)} is {size // 1024} KB. Agents should use keel search"
 
 
 def stale(kb: Kb, within_days: int) -> list[tuple[int, str, str, str]]:

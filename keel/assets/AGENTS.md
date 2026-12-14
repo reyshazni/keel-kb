@@ -80,7 +80,7 @@ For a broad question across many docs, delegate the search to a subagent if your
 ## Hard rules
 
 - `raw/` is immutable. Originals enter only through `keel ingest` or `keel capture`.
-- Generated files are never edited by hand: `kb/index.md`, `kb/docs/*/INDEX.md`, `registry.yaml`, `data/`, `.index/`. Run `keel index`.
+- Generated files are never edited by hand: `kb/index.md`, `kb/docs/*/INDEX*.md`, `registry.yaml`, `data/`, `.index/`. Run `keel index`.
 - Files keel manages are never edited by hand: this file, `CLAUDE.md`, `.claude/skills/kb-*`, `.claude/settings.json`. Put changes in `AGENTS.local.md` or `.claude/settings.local.json`. In Claude Code a hook blocks these writes and tells you why.
 - No personal data in the KB: ID numbers, passport numbers, phone numbers, home addresses, bank details, pay of named people, medical data. Write a pointer card to the system that holds it.
 - No credentials. Name the secret and where it is stored, never its value.

@@ -5,7 +5,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from keel.kb import SKIP_NAMES, Doc, Kb
+from keel.kb import Doc, Kb, is_skipped
 from keel.text import is_cjk, term_pattern, tokenize, word_pattern
 
 # ponytail: one cutoff tuned on bench/questions.jsonl, make it per KB if real KBs disagree.
@@ -75,7 +75,7 @@ def _rg_candidates(kb: Kb, terms: list[str]) -> list[Path] | None:
         return None
     if out.returncode not in {0, 1}:
         return None
-    return [Path(p) for p in out.stdout.splitlines() if Path(p).name not in SKIP_NAMES]
+    return [Path(p) for p in out.stdout.splitlines() if not is_skipped(Path(p).name)]
 
 
 def _score(doc: Doc, groups: list[list[str]]) -> float:

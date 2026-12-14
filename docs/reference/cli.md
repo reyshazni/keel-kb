@@ -38,7 +38,7 @@ Install with `uv tool install keel-kb`. Every command except `init` and `hints` 
 | `metric` | `ref...`, `--from YYYY-MM-DD`, `--to YYYY-MM-DD` (exclusive) | | Shows a defined metric, or runs it for the period. If the word matches several metrics, lists them and exits 2 |
 | `sql` | `query...`, `--limit N` | `--limit 200` | One read-only `select` or `with` statement over DuckDB tables |
 | `graph` | `neighbors\|path\|orphans\|export\|build`, `ref`, `--to`, `--depth`, `--rel`, `--limit`, `--format mermaid\|dot\|json` | `--depth 1`, `--limit 15`, `--format mermaid` | Graph traversal. See [Doc format](doc-format.md#graph-relations) |
-| `index` | none | | Writes `kb/index.md`, `kb/docs/*/INDEX.md`, `registry.yaml`, `.index/`, and loads DuckDB tables |
+| `index` | none | | Writes `kb/index.md`, `kb/docs/*/INDEX.md`, `registry.yaml`, `.index/`, and loads DuckDB tables. A domain with more than 200 docs gets `INDEX-1.md`, `INDEX-2.md`, and so on, listed in its `INDEX.md`. Lint warns when an index passes 25 KB, because agents should search, not read it whole |
 | `lint` | none | | Checks frontmatter, ids, domains, links, relations, raw sha256, PII. Exit 1 on any error |
 | `stale` | `--within DAYS` | 30 | Active docs whose `review_by` is within DAYS |
 | `ingest` | `file`, `--domain D` (required), `--classification`, `--sheet`, `--table`, `--mask-warnings` | `internal` | Copies the original into `raw/`, then makes an `inbox/` draft or a DuckDB table and a data-dictionary card. Errors (secrets, cards) block. `--mask-warnings` replaces warnings (IPs, home paths, emails) in the draft with `[masked ...]`. `raw/` always keeps the original |
