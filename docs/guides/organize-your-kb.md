@@ -2,6 +2,58 @@
 
 This page answers three questions: where the KB folder lives, how many KBs you need, and how to lay out the folders inside one. It ends with layouts for an engineering team, a business team, and one person.
 
+## Recommended setup for a team
+
+Make one central KB per team, in its own repository, next to the code repositories in your workspace. Do not make one KB per repository or per service.
+
+```text
+~/work/                    your workspace, a plain folder
+  team-kb/                 the central KB: its own git repository, made with keel init --mode git
+  payments-service/        a code repository
+  platform-infra/          a code repository
+  mobile-app/              a code repository
+  old-wiki/                an earlier wiki: bring it in with keel import, then archive it
+```
+
+| | One central KB per team | One KB per repository or service |
+|---|---|---|
+| A question that crosses services | One search finds it | You must know which KB to open |
+| Graph links between services | Work | Break at the KB border |
+| Glossary and metric definitions | One of each | One per KB, and they drift apart |
+| Owner and review | One place | Spread out, and they go stale |
+
+Put each kind of knowledge in one place:
+
+| Knowledge | Where | Examples |
+|---|---|---|
+| How the team runs, fixes, and decides things | The team KB | Runbooks, on-call, decisions, how a flow works, who owns what |
+| Facts that change with each code change | The code repository | README, setup, API docs, code comments |
+| Notes that some readers must not see | A separate KB | A client KB, a confidential KB |
+
+### Use the KB from a code repository
+
+An agent that works in a code repository can read the team KB without moving:
+
+```sh
+keel -C ../team-kb search "payout stuck"
+keel -C ../team-kb get payments-restart-a-stuck-payout --section Steps
+```
+
+Add one line to the `AGENTS.md` of each code repository: "For team knowledge, run `keel -C ../team-kb search` first, and read with `keel -C ../team-kb get <id>`." Read with `get`, because the paths in the output are relative to the KB folder, not to the code repository.
+
+To add or change knowledge, start the agent in `team-kb/`. Only there does it load the KB's skills, the write guard, and the review flow.
+
+### Move an earlier wiki in
+
+```sh
+cd team-kb
+keel import ../old-wiki          # dry run: shows every page, link, and source it cannot move
+keel import ../old-wiki --apply
+keel index && keel lint
+```
+
+Then make the old wiki read-only, so nobody adds to two places.
+
 ## Where the KB lives
 
 | Where | Use it for | How you open it |
