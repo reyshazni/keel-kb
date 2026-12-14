@@ -1,31 +1,50 @@
 # keel-kb
 
-A company knowledge base in plain markdown and git, built for people and AI agents to use together.
+A company knowledge base in plain markdown and git. People and AI agents use it together. Every answer links to the doc that proves it.
+
+For small companies with knowledge in chat threads and people's heads, and for teams that already work with AI agents.
 
 ```mermaid
 flowchart LR
-  P[People] -->|ask, tell, share files| AG[AI agent]
-  AG -->|bin/keel| CLI[keel CLI]
-  CLI --> KB[(kb/ markdown in git)]
-  CLI --> RAW[(raw/ originals)]
-  CLI --> T[(DuckDB tables)]
-  KB -->|diff| H{Human approves}
-  H -->|commit| KB
+  P[People] -->|ask, tell a rule, share a file| AG["Your AI agent<br/>Claude Code, Codex, Cursor..."]
+  AG -->|runs commands| CLI[bin/keel]
+  CLI -->|search, read, graph| KB[("kb/<br/>markdown docs<br/>in git")]
+  CLI -->|ingest, capture| RAW[("raw/<br/>original files<br/>in git, never edited")]
+  RAW -->|rebuilt by bin/keel index| DB[("data/kb.duckdb<br/>local cache, not in git")]
+  CLI -->|read-only SQL| DB
+  AG -->|change as a diff| H{Human approves?}
+  H -->|yes: commit| KB
+  AG -->|answer + doc ids| P
 ```
 
-## Agent-native
+## The idea
 
-keel-kb holds no LLM. Your own agent (Claude Code, Codex, Cursor, or another) runs `bin/keel` to search, read sections, follow relations, and query tables. Then it answers with links to the source docs. Tools such as OpenKB, Onyx, or RAGFlow work the other way: the app holds the LLM and calls it for you. keel-kb chose the agent-native pattern for accurate answers with source links. See [What agent-native means](docs/explanation/agent-native.md).
+| Rule | In practice |
+|---|---|
+| Reviewable text is the source of truth | Docs are markdown in git. Every change is a diff with an author and a date |
+| The KB stores knowledge, the agent thinks | keel-kb holds no LLM and no API key. Your agent runs `bin/keel` |
+| No answer without a source link | The agent cites doc ids, or answers "Not in the KB" |
+| Originals never change | Source files go to `raw/` with a sha256 hash. Lint fails if one changes |
+| Numbers are queried, never retyped | CSV and Excel are queried with SQL through DuckDB |
+| Nothing changes without a human | The agent shows a diff. A person approves the commit |
 
-## Who is this for
+## See it work
 
-- Small companies that keep their rules in chat threads and in a few people's heads.
-- Teams with tribal knowledge that a new hire cannot find.
-- Agent-heavy teams that want agents to answer from reviewed sources and cite them.
+Real outputs from the fictional demo company in `examples/acme-kb`, a 12-person bicycle shop.
+
+| You type to your agent | The agent runs | The answer |
+|---|---|---|
+| `¿cuánto cuesta una puesta a punto?` | `bin/keel search`, then `get operations-do-a-tune-up --section Price` | "79 USD, piezas aparte. (operations-do-a-tune-up)". The glossary maps `puesta a punto` to `tune-up` |
+| `How did web and store sales compare in November?` | `bin/keel sql "select channel, count(*), sum(total_usd) from orders where order_date >= '2026-11-01' group by 1"` | "Web: 7 orders, 4,082 USD. Store: 8 orders, 2,288 USD. (data-orders)" |
+| `What happens after a bike is booked in for repair?` | `bin/keel graph neighbors operations-receive-a-bike-for-service` | The next step is the tune-up checklist, with a source per step |
+| `Do we ship internationally?` | `bin/keel search` returns no match | "Not in the KB." It does not guess |
+| `What is Ana's phone number?` | `bin/keel source hr-staff-roster` | "Contact details are in the HR system. Ask the store manager. (hr-staff-roster)" |
+| `From January, refunds above 500 USD need the owner.` | `kb-add` skill: capture your words, search, find a conflict with `finance-approval-limits` | It asks which rule is correct, edits the doc, shows the diff, and commits after you approve |
+| `Keep this: ~/Downloads/returns-policy.pdf` | `bin/keel ingest ... --domain sales` | PDF kept in `raw/`, draft in `inbox/`, docs written, diff shown. Files with personal data are blocked |
 
 ## Quickstart
 
-You need git 2.42 or newer (this repo uses SHA-256 object IDs) and Python 3.9 or newer. `bin/setup` also installs ripgrep and DuckDB.
+Needs git 2.42 or newer (this repo uses SHA-256 object IDs) and Python 3.9 or newer.
 
 ```sh
 git clone https://github.com/reyshazni/keel-kb.git
@@ -34,14 +53,45 @@ bin/setup
 bin/keel search "refund"
 ```
 
-Expected output, from the fictional demo company in `examples/acme-kb`:
+Then open your agent in the folder and ask a question. The [tutorial](docs/tutorials/first-kb.md) takes 10 minutes.
 
-```text
-[55.0] sales-process-a-refund  kb/docs/sales/process-a-refund.md
-    Process a refund above the approval limit : How sales staff process a refund, and who approves refunds above 200 USD.
-```
+## Why each part
 
-Then follow `docs/tutorials/first-kb.md` to answer your first question with an agent.
+| Part | Why | Not picked, and why |
+|---|---|---|
+| Markdown | People and LLMs read it with no converter | Wiki or Notion: edits go live without review |
+| Git | Every change has an author, a review, and CI | Page history: no review before a change goes live |
+| Frontmatter | Owner, status, review date, sources. Lint enforces them | A separate metadata database that drifts |
+| `raw/` originals | Answers can be checked against the source | Summary only: LLM summaries lose precise facts |
+| Keyword search + glossary | No model, same result every run, exact ids and numbers match | Embeddings: a model and an index to maintain. Better on paraphrases, worse on our Spanish questions ([benchmark](docs/explanation/benchmark.md)) |
+| Graph from frontmatter | Answers "what comes next" with a source per step | A graph database or GraphRAG: a server or an LLM to build it |
+| DuckDB | Exact numbers from CSV and Excel, no server | Tables pasted into markdown: LLMs misread long tables |
+| Your agent | Several steps per answer, and it already exists | An LLM inside the KB: one more API key, one-shot answers |
+| `bin/keel` CLI | Any agent can run a shell command. Short output, few tokens | MCP only: not every agent supports it |
+
+## DuckDB and git
+
+DuckDB is an SQL database that runs inside `bin/keel`. It has no server, keeps everything in one file, and reads CSV and Excel directly. keel-kb uses it for questions about numbers.
+
+| File | In git? | Role |
+|---|---|---|
+| `raw/sales/orders.csv` | Yes | The source of truth, hashed in `raw/MANIFEST.csv` |
+| `kb/data-dictionary/orders.md` | Yes | Table name, column meanings, example queries. Search finds tables through it |
+| `data/kb.duckdb` | No | A cache. `bin/keel index` rebuilds it from the CSV |
+
+The `.duckdb` file stays out of git: it is binary with no useful diff, it changes on every rebuild, and it repeats the CSV. The demo's 30-row CSV makes a 780 KB database file. `bin/keel sql` runs one read-only `select`.
+
+## Why an agent
+
+An agent is an LLM that runs tools in a loop: run a command, read the output, decide the next step. A good answer often needs several steps: search, read one section, follow a relation, query a table.
+
+| Agent | How it finds the instructions |
+|---|---|
+| Claude Code | `CLAUDE.md` imports `AGENTS.md`. Skills in `.claude/skills/` load automatically |
+| Codex CLI | Reads `AGENTS.md` |
+| Cursor, Gemini CLI, Aider, others | Tell it once: "Read AGENTS.md" |
+
+The cost: more tokens and more seconds per question than a one-shot pipeline, and people need an agent or a terminal. Details: [What agent-native means](docs/explanation/agent-native.md).
 
 ## Features
 
