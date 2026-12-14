@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from keel.frontmatter import Meta, as_list, parse_frontmatter
-from keel.ingest import manifest_add
+from keel.ingest import manifest_add, sha256
 from keel.kb import Kb, today
 from keel.text import slugify
 
@@ -55,18 +55,24 @@ class Plan:
     unresolved_links: dict[str, set[str]] = field(default_factory=dict)
     unresolved_sources: dict[str, set[str]] = field(default_factory=dict)
     anchors_dropped: int = 0
+    outside: list[Path] = field(default_factory=list)
+    blocked_raw: dict[Path, list[str]] = field(default_factory=dict)
 
     def report(self) -> list[str]:
         blocked = [p for p in self.pages if p.blocked]
         lines = [
             f"pages: {len(self.pages)}, raw files: {len(self.raw_files)}",
             f"history files kept in raw/import: {len(self.history)}",
-            f"blocked by PII or secrets: {len(blocked)}",
+            f"blocked by PII or secrets: {len(blocked)} pages, {len(self.blocked_raw)} raw files",
+            f"symlinks or files outside the wiki, skipped: {len(self.outside)}",
             f"links with no target: {sum(len(v) for v in self.unresolved_links.values())}",
             f"sources keel cannot pin: {sum(len(v) for v in self.unresolved_sources.values())}",
             f"[[page#section]] anchors dropped: {self.anchors_dropped}",
         ]
         lines += [f"BLOCKED {p.doc_id}: {', '.join(p.blocked)}" for p in blocked[:MAX_REPORT_ROWS]]
+        raw = sorted(self.blocked_raw.items())[:MAX_REPORT_ROWS]
+        lines += [f"BLOCKED raw {path.name}: {', '.join(labels)}" for path, labels in raw]
+        lines += [f"SKIPPED {path}" for path in self.outside[:MAX_REPORT_ROWS]]
         for kind, items in (("LINK", self.unresolved_links), ("SOURCE", self.unresolved_sources)):
             for doc_id, targets in sorted(items.items())[:MAX_REPORT_ROWS]:
                 lines.append(f"{kind} {doc_id}: {', '.join(sorted(targets))}")
@@ -92,8 +98,10 @@ def _git_out(folder: Path, *args: str) -> str:
     git = shutil.which("git")
     if git is None:
         return ""
+    # The folder may come from an untrusted wiki: never run its fsmonitor or hooks.
+    safe = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
     out = subprocess.run(
-        [git, "-C", str(folder), *args], capture_output=True, text=True, check=False
+        [git, *safe, "-C", str(folder), *args], capture_output=True, text=True, check=False
     )
     return out.stdout.strip() if out.returncode == 0 else ""
 
@@ -128,8 +136,28 @@ class Importer:
     def raw_target(self, source: Path) -> Path:
         return self.kb.raw / "import" / slugify(self.wiki.name) / source.relative_to(self.raw_dir)
 
+    def _inside(self, path: Path) -> bool:
+        """Refuse symlinks and paths that leave the wiki, so no outside file enters the KB."""
+        if path.is_symlink() or not path.resolve().is_relative_to(self.wiki):
+            self.plan.outside.append(path)
+            return False
+        return True
+
+    def _scan_raw(self, path: Path) -> None:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            return
+        labels = [f.label for f in self.kb.pii.scan(text) if f.action == "block"]
+        if labels:
+            self.plan.blocked_raw[path] = labels
+
     def build_plan(self) -> Plan:
-        paths = [p for p in sorted(self.pages_dir.rglob("*.md")) if _is_page(p, self.pages_dir)]
+        paths = [
+            p
+            for p in sorted(self.pages_dir.rglob("*.md"))
+            if _is_page(p, self.pages_dir) and self._inside(p)
+        ]
         self.plan.history = [p for p in paths if p.parent == self.pages_dir and p.name in HISTORY]
         pages = [p for p in paths if p not in self.plan.history]
         self.ids = {p.stem.lower(): slugify(p.stem) for p in pages}
@@ -137,8 +165,10 @@ class Importer:
             self.plan.raw_files = [
                 p
                 for p in sorted(self.raw_dir.rglob("*"))
-                if p.is_file() and not p.name.startswith(".")
+                if p.is_file() and not p.name.startswith(".") and self._inside(p)
             ]
+            for path in self.plan.raw_files:
+                self._scan_raw(path)
         self.plan.pages = [self._page(p) for p in pages]
         return self.plan
 
@@ -256,12 +286,13 @@ class Importer:
     def apply(self, *, skip_blocked: bool) -> list[str]:
         """Write raw files, history, and pages; never overwrite a doc that differs."""
         blocked = [p for p in self.plan.pages if p.blocked]
-        if blocked and not skip_blocked:
-            return [
-                f"refused: {len(blocked)} pages hold secrets or PII. Fix them or use --skip-blocked"
-            ]
-        written, skipped = 0, []
-        for source in [*self.plan.raw_files, *self.plan.history]:
+        if (blocked or self.plan.blocked_raw) and not skip_blocked:
+            raw = len(self.plan.blocked_raw)
+            msg = f"refused: {len(blocked)} pages and {raw} raw files hold secrets or PII. "
+            return [msg + "Fix them or use --skip-blocked"]
+        written, skipped, kept = 0, [], []
+        raw_ok = [p for p in self.plan.raw_files if p not in self.plan.blocked_raw]
+        for source in [*raw_ok, *self.plan.history]:
             target = (
                 self.raw_target(source)
                 if source in self.plan.raw_files
@@ -271,6 +302,8 @@ class Importer:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
                 manifest_add(self.kb, target, f"import:{self.wiki.name}", self.classification)
+            elif sha256(target) != sha256(source):
+                kept.append(self.kb.rel(target))
         for page in (p for p in self.plan.pages if not p.blocked):
             dest = self.kb.kb / "docs" / page.domain / f"{page.doc_id}.md"
             text = _render(page.meta, page.body)
@@ -286,6 +319,11 @@ class Importer:
             lines.append(
                 f"kept {len(skipped)} existing docs that differ: "
                 + ", ".join(skipped[:MAX_REPORT_ROWS])
+            )
+        if kept:
+            lines.append(
+                f"kept {len(kept)} raw/ files that differ from the wiki's, because raw/ never "
+                "changes: " + ", ".join(kept[:MAX_REPORT_ROWS])
             )
         return [*lines, "Next: keel index && keel lint"]
 

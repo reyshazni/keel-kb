@@ -116,6 +116,32 @@ class ImportTest(unittest.TestCase):
         self.assertFalse((self.home / "kb" / "docs" / "entities" / "creds.md").exists())
         self.assertTrue((self.home / "kb" / "docs" / "entities" / "payments-api.md").exists())
 
+    def test_a_changed_raw_file_is_reported_not_replaced(self) -> None:
+        self.importer().apply(skip_blocked=False)
+        (self.wiki / "raw" / "docs" / "payments.md").write_text("Changed upstream.\n")
+        lines = self.importer().apply(skip_blocked=False)
+        stored = self.home / "raw" / "import" / "old-wiki" / "docs" / "payments.md"
+        self.assertIn("Retries hourly", stored.read_text())
+        self.assertTrue(any("kept 1 raw/ files" in line for line in lines))
+
+    def test_symlinks_never_bring_outside_files_in(self) -> None:
+        outside = Path(self.tmp.name) / "id_rsa"
+        outside.write_text("private key text\n")
+        (self.wiki / "raw" / "innocent.md").symlink_to(outside)
+        (self.wiki / "entities" / "linked.md").symlink_to(outside)
+        importer = self.importer()
+        self.assertEqual(len(importer.plan.outside), 2)
+        importer.apply(skip_blocked=False)
+        copied = [p for p in (self.home / "raw").rglob("*") if p.is_file()]
+        self.assertFalse(any("private key" in p.read_text(errors="ignore") for p in copied))
+
+    def test_secrets_in_raw_files_block_apply(self) -> None:
+        (self.wiki / "raw" / "creds.txt").write_text(KEY_PAGE)
+        importer = self.importer()
+        self.assertIn("refused", importer.apply(skip_blocked=False)[0])
+        importer.apply(skip_blocked=True)
+        self.assertFalse((self.home / "raw" / "import" / "old-wiki" / "creds.txt").exists())
+
     def test_edited_docs_are_never_overwritten(self) -> None:
         self.importer().apply(skip_blocked=False)
         doc = self.home / "kb" / "docs" / "concepts" / "ledger.md"
