@@ -55,6 +55,9 @@ class WorkspaceTest(unittest.TestCase):
             self.assertIn("keel -C team-kb hook pre-tool", (self.root / rel).read_text(), rel)
         self.assertTrue((self.root / ".agents" / "skills" / "kb-add" / "SKILL.md").exists())
         self.assertEqual(keel("-C", str(self.kb_home), "workspace", "--check")[0], 0)
+        (self.root / "AGENTS.md").write_text((self.root / "AGENTS.md").read_text() + "x\n")
+        code, out = keel("-C", str(self.kb_home), "workspace", "--check")
+        self.assertEqual((code, out.strip()), (1, "change: AGENTS.md"))
 
     def test_never_replaces_a_users_own_workspace_file(self) -> None:
         (self.root / "AGENTS.md").write_text("my notes\n")

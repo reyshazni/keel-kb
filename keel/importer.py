@@ -5,11 +5,13 @@ import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 
 from keel.frontmatter import Meta, as_list, parse_frontmatter
 from keel.ingest import manifest_add, sha256
 from keel.kb import Kb, today
+from keel.pii import Finding
 from keel.text import slugify
 
 PAGE_SKIP_DIRS = frozenset({"raw", ".obsidian", ".git", ".trash", "node_modules"})
@@ -30,7 +32,9 @@ TYPE_MAP = {
     "policy": "policy",
 }
 STATUSES = frozenset({"draft", "active", "deprecated", "superseded", "archived"})
-KEPT = frozenset({"title", "summary", "type", "status", "aliases", "sources", "related"})
+# Relations whose values are page names; they map to the new ids.
+RELATIONS = ("related", "superseded_by", "depends_on", "part_of", "next", "uses", "contradicts")
+KEPT = frozenset({"title", "summary", "type", "status", "aliases", "sources", *RELATIONS})
 WIKILINK = re.compile(r"(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 CLAIM_TAG = re.compile(r"\(conf [0-9.]+, src: ([^,()]+), (\d{4}-\d{2}-\d{2})\)")
 URL = re.compile(r"^https?://")
@@ -45,6 +49,7 @@ class Page:
     meta: Meta
     body: str
     blocked: list[str] = field(default_factory=list)
+    rel: str = ""
 
 
 @dataclass
@@ -56,27 +61,47 @@ class Plan:
     unresolved_sources: dict[str, set[str]] = field(default_factory=dict)
     anchors_dropped: int = 0
     outside: list[Path] = field(default_factory=list)
-    blocked_raw: dict[Path, list[str]] = field(default_factory=dict)
+    blocked_raw: dict[Path, tuple[str, list[str]]] = field(default_factory=dict)
+    notes: list[str] = field(default_factory=list)
+    domains: list[str] = field(default_factory=list)
+    page_sources: int = 0
 
     def report(self) -> list[str]:
         blocked = [p for p in self.pages if p.blocked]
-        lines = [
+        unpinned = sum(len(v) for v in self.unresolved_sources.values())
+        lines = [*(f"NOTE {note}" for note in self.notes)]
+        lines += [
             f"pages: {len(self.pages)}, raw files: {len(self.raw_files)}",
             f"history files kept in raw/import: {len(self.history)}",
             f"blocked by PII or secrets: {len(blocked)} pages, {len(self.blocked_raw)} raw files",
             f"symlinks or files outside the wiki, skipped: {len(self.outside)}",
             f"links with no target: {sum(len(v) for v in self.unresolved_links.values())}",
-            f"sources keel cannot pin: {sum(len(v) for v in self.unresolved_sources.values())}",
+            (
+                f"sources keel cannot pin: {unpinned} (free text or missing files, kept in"
+                " x_unresolved_sources. No action needed)"
+            ),
+            f"sources that named another page, moved to related: {self.page_sources}",
             f"[[page#section]] anchors dropped: {self.anchors_dropped}",
+            (
+                f"domains, from the wiki's top folders: {', '.join(self.domains) or 'none'}"
+                " (use --domain <name> to put every page in one domain)"
+            ),
         ]
-        lines += [f"BLOCKED {p.doc_id}: {', '.join(p.blocked)}" for p in blocked[:MAX_REPORT_ROWS]]
-        raw = sorted(self.blocked_raw.items())[:MAX_REPORT_ROWS]
-        lines += [f"BLOCKED raw {path.name}: {', '.join(labels)}" for path, labels in raw]
+        for page in blocked[:MAX_REPORT_ROWS]:
+            lines.append(f"BLOCKED {page.doc_id}: {', '.join(page.blocked)}")
+            lines.append(f"  if not a secret, add to pii_allow in keel.yaml: {page.rel}")
+        for rel, labels in sorted(self.blocked_raw.values())[:MAX_REPORT_ROWS]:
+            lines.append(f"BLOCKED raw {rel}: {', '.join(labels)}")
+            lines.append(f"  if not a secret, add to pii_allow in keel.yaml: {rel}")
         lines += [f"SKIPPED {path}" for path in self.outside[:MAX_REPORT_ROWS]]
         for kind, items in (("LINK", self.unresolved_links), ("SOURCE", self.unresolved_sources)):
             for doc_id, targets in sorted(items.items())[:MAX_REPORT_ROWS]:
                 lines.append(f"{kind} {doc_id}: {', '.join(sorted(targets))}")
         return lines
+
+
+def _found(finding: Finding) -> str:
+    return f"{finding.label} (line {', '.join(map(str, finding.lines))})"
 
 
 def _layout(wiki: Path) -> tuple[Path, Path]:
@@ -94,6 +119,7 @@ def _is_page(path: Path, pages: Path) -> bool:
     )
 
 
+@cache
 def _git_out(folder: Path, *args: str) -> str:
     git = shutil.which("git")
     if git is None:
@@ -114,6 +140,8 @@ def _repo_source(target: str, wiki: Path) -> str | None:
             continue
         folder = path if path.is_dir() else path.parent
         top = _git_out(folder, "rev-parse", "--show-toplevel")
+        if not top:
+            continue
         sha = _git_out(folder, "rev-parse", "HEAD")
         remote = _git_out(folder, "remote", "get-url", "origin")
         if top and sha and remote:
@@ -122,15 +150,24 @@ def _repo_source(target: str, wiki: Path) -> str | None:
 
 
 class Importer:
-    def __init__(self, kb: Kb, wiki: Path, owner: str, classification: str) -> None:
+    def __init__(
+        self, kb: Kb, wiki: Path, owner: str, classification: str, domain: str | None = None
+    ) -> None:
         self.kb, self.wiki, self.owner, self.classification = (
             kb,
             wiki.resolve(),
             owner,
             classification,
         )
+        self.domain = slugify(domain) if domain else None
         self.pages_dir, self.raw_dir = _layout(self.wiki)
         self.plan = Plan()
+        sibling = self.wiki.parent / "raw"
+        if not self.raw_dir.is_dir() and sibling.is_dir():
+            self.plan.notes.append(
+                f"{sibling} sits next to this folder and is not imported. To bring the raw"
+                f" sources too, pass the parent folder: keel import {self.wiki.parent}"
+            )
         self.ids: dict[str, str] = {}
 
     def raw_target(self, source: Path) -> Path:
@@ -138,6 +175,8 @@ class Importer:
 
     def _inside(self, path: Path) -> bool:
         """Refuse symlinks and paths that leave the wiki, so no outside file enters the KB."""
+        if path.resolve().is_relative_to(self.kb.home):
+            return False
         if path.is_symlink() or not path.resolve().is_relative_to(self.wiki):
             self.plan.outside.append(path)
             return False
@@ -148,9 +187,10 @@ class Importer:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             return
-        labels = [f.label for f in self.kb.pii.scan(text) if f.action == "block"]
+        rel = self.kb.rel(self.raw_target(path))
+        labels = [_found(f) for f in self.kb.pii_scan(text, rel) if f.action == "block"]
         if labels:
-            self.plan.blocked_raw[path] = labels
+            self.plan.blocked_raw[path] = (rel, labels)
 
     def build_plan(self) -> Plan:
         paths = [
@@ -170,6 +210,7 @@ class Importer:
             for path in self.plan.raw_files:
                 self._scan_raw(path)
         self.plan.pages = [self._page(p) for p in pages]
+        self.plan.domains = sorted({p.domain for p in self.plan.pages})
         return self.plan
 
     def _source(self, value: str, doc_id: str) -> str | None:
@@ -233,7 +274,7 @@ class Importer:
         return body
 
     def _dest(self, page: Path) -> Path:
-        domain = (
+        domain = self.domain or (
             slugify(page.relative_to(self.pages_dir).parts[0])
             if page.parent != self.pages_dir
             else "general"
@@ -245,7 +286,14 @@ class Importer:
         meta, body, _ = parse_frontmatter(text[text.find("---") :] if "---" in text[:200] else text)
         doc_id = slugify(path.stem)
         dest = self._dest(path)
-        raw_sources = as_list(meta.get("sources"))
+        raw_sources, linked = [], []
+        for item in as_list(meta.get("sources")):
+            names = [m.group(2).strip() for m in WIKILINK.finditer(item)]
+            if names:
+                linked += [self.ids[n.lower()] for n in names if n.lower() in self.ids]
+                self.plan.page_sources += 1
+            else:
+                raw_sources.append(item)
         mapped = {v: self._source(v, doc_id) for v in raw_sources}
         sources = [m for m in mapped.values() if m]
         unpinned = [v for v, m in mapped.items() if m is None]
@@ -268,20 +316,25 @@ class Importer:
         }
         if unpinned:
             new["x_unresolved_sources"] = unpinned
-        related = [
-            self.ids[t.strip("[] ").lower()]
-            for t in as_list(meta.get("related"))
-            if t.strip("[] ").lower() in self.ids
-        ]
-        if related:
-            new["related"] = related
+        for key in RELATIONS:
+            found = [i for t in as_list(meta.get(key)) if (i := self._id(t))]
+            ids = list(dict.fromkeys(found + (linked if key == "related" else [])))
+            if ids:
+                new[key] = ids[0] if key == "superseded_by" else ids
         for key, value in meta.items():
             if key not in KEPT and key not in new:
                 new[f"x_{slugify(key).replace('-', '_')}"] = (
                     ", ".join(value) if isinstance(value, list) else value
                 )
-        blocked = [f.label for f in self.kb.pii.scan(text) if f.action == "block"]
-        return Page(path, doc_id, dest.parent.name, new, self.kb.pii.mask(body), blocked)
+        rel = self.kb.rel(dest)
+        blocked = [_found(f) for f in self.kb.pii_scan(text, rel) if f.action == "block"]
+        return Page(path, doc_id, dest.parent.name, new, self.kb.pii.mask(body), blocked, rel)
+
+    def _id(self, value: str) -> str | None:
+        """Return the new id for a page name or [[link]], or None if no page has that name."""
+        link = WIKILINK.search(value)
+        name = (link.group(2) if link else value).strip("[] ").lower()
+        return self.ids.get(Path(name).stem)
 
     def apply(self, *, skip_blocked: bool) -> list[str]:
         """Write raw files, history, and pages; never overwrite a doc that differs."""

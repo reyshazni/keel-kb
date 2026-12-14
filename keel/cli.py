@@ -327,7 +327,7 @@ def _import(kb: Kb, args: argparse.Namespace) -> int:
     if not wiki.is_dir():
         msg = f"no folder {wiki}"
         raise KeelError(msg)
-    importer = Importer(kb, wiki, args.owner, args.classification)
+    importer = Importer(kb, wiki, args.owner, args.classification, args.domain)
     print("\n".join(importer.build_plan().report()))
     if not args.apply:
         print("Dry run: nothing written. Read the report, then run again with --apply.")
@@ -424,7 +424,10 @@ def _workspace(kb: Kb, args: argparse.Namespace) -> int:
         ui.ok(f"cloned {name}")
     if args.check:
         for change in changes:
-            print(change.diff() or f"new file: {change.path}")
+            if args.diff:
+                print(change.diff() or f"new file: {change.path}")
+            else:
+                print(f"{'change' if change.old else 'new'}: {change.path}")
         return 1 if changes else 0
     ui.ok(f"workspace ready: {root}", f"{len(changes)} files written")
     ui.info(f"Start your agent in {root}: cd {root} && claude (or codex, or agy)")
@@ -567,7 +570,8 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub = command(
         "workspace", _workspace, "set up the KB's parent folder as the place to start your agent"
     )
-    sub.add_argument("--check", action="store_true", help="show the diff, change nothing")
+    sub.add_argument("--check", action="store_true", help="list the files it would write")
+    sub.add_argument("--diff", action="store_true", help="with --check, show each file's diff")
 
     sub = command("upgrade", _upgrade, "refresh AGENTS.md, skills, and CI that keel manages")
     sub.add_argument(
@@ -613,6 +617,7 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     )
     sub.add_argument("--owner", default=os.environ.get("USER", "unknown"))
     sub.add_argument("--classification", default="internal", choices=sorted(CLASSES))
+    sub.add_argument("--domain", help="put every page in this domain, instead of one per folder")
 
     sub = command("propose", _propose, "git mode: commit KB changes on a new branch for review")
     sub.add_argument("--branch", required=True, help="new branch name, for example kb/refund-limit")
