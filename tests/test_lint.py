@@ -45,7 +45,7 @@ class ProvenanceTest(unittest.TestCase):
         text = NOTE.format(
             slug=slug, title=slug, kind=kind, sources=sources, extra=extra, body=body
         )
-        (folder / f"{slug}.md").write_text(text)
+        (folder / f"ops-{slug}.md").write_text(text)
 
     def lint(self) -> str:
         out = io.StringIO()
@@ -61,10 +61,10 @@ class ProvenanceTest(unittest.TestCase):
         self.note("bad", "Claim.[^x] Other.[^y]\n\n[^y]: raw/chat/other.md", self.raw_a)
         self.note("bare", "Two sources, no footnotes.", both)
         out = self.lint()
-        self.assertNotIn("ops/good.md", out)
+        self.assertNotIn("ops/ops-good.md", out)
         self.assertIn("footnote [^x] has no definition", out)
         self.assertIn("footnote [^y] cites 'raw/chat/other.md', which is not in sources", out)
-        self.assertIn("bare.md: several sources but no footnotes", out)
+        self.assertIn("ops-bare.md: several sources but no footnotes", out)
 
     def test_uncited_capture_is_flagged(self) -> None:
         self.note("one", "Restart it.", self.raw_a)
@@ -81,10 +81,9 @@ class ProvenanceTest(unittest.TestCase):
         self.note("copied", "```sh\nsystemctl restart app\n```", self.raw_a, kind="sop")
         self.note("retyped", "```sh\nsudo systemctl restart my-app\n```", self.raw_a, kind="sop")
         out = self.lint()
-        self.assertNotIn("copied.md: code block", out)
-        self.assertIn(
-            "retyped.md: code block 'sudo systemctl restart my-app' is not in any raw source", out
-        )
+        self.assertNotIn("ops-copied.md: code block", out)
+        retyped = "ops-retyped.md: code block 'sudo systemctl restart my-app'"
+        self.assertIn(f"{retyped} is not in any raw source", out)
 
 
 class ClassificationTest(unittest.TestCase):
@@ -102,7 +101,8 @@ class ClassificationTest(unittest.TestCase):
             folder = home / "kb" / "docs" / "ops"
             folder.mkdir(parents=True)
             meta = "id: ops-pay\ntitle: Pay\nsummary: s\ntype: note\nstatus: active"
-            (folder / "pay.md").write_text(f"---\n{meta}\nclassification: confidential\n---\n\nx\n")
+            meta += "\nclassification: confidential"
+            (folder / "ops-pay.md").write_text(f"---\n{meta}\n---\n\nx\n")
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 code = cli.main(["-C", str(home), "lint"])

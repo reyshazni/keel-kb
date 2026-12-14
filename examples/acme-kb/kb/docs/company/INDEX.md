@@ -3,6 +3,6 @@
 
 | id | type | status | title | summary |
 |---|---|---|---|---|
-| company-about-acme-bikes | reference | active | [About Acme Bikes](about-acme-bikes.md) | Acme Bikes is a 12-person bicycle shop that sells bikes, parts and repairs in one store and online. |
+| company-about-acme-bikes | reference | active | [About Acme Bikes](company-about-acme-bikes.md) | Acme Bikes is a 12-person bicycle shop that sells bikes, parts and repairs in one store and online. |
 | company-glossary | reference | active | [Glossary](../../glossary.md) | Terms used at Acme Bikes with English and Spanish aliases. Search expands these aliases automatically. |
-| company-how-this-kb-works | guide | active | [How this KB works](how-this-kb-works.md) | Where knowledge lives, how to ask, and how to add or correct a doc in the Acme Bikes KB. |
+| company-how-this-kb-works | guide | active | [How this KB works](company-how-this-kb-works.md) | Where knowledge lives, how to ask, and how to add or correct a doc in the Acme Bikes KB. |

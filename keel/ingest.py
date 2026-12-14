@@ -133,7 +133,7 @@ def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> 
         raise
     raw, stored = _store_raw(kb, original)
     output.append(stored)
-    card = kb.kb / "data-dictionary" / f"{table.replace('_', '-')}.md"
+    card = kb.kb / "data-dictionary" / f"data-{table.replace('_', '-')}.md"
     if card.exists():
         return [*output, f"table {table} reloaded ({rows} rows); card exists: {kb.rel(card)}"]
     card.parent.mkdir(parents=True, exist_ok=True)

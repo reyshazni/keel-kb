@@ -132,6 +132,12 @@ def _check_doc(kb: Kb, doc: Doc, ids: set[str], duplicate_of: str | None) -> Ite
 def _check_fields(kb: Kb, doc: Doc, duplicate_of: str | None) -> Iterator[Issue]:
     if doc.id and not KEBAB.match(doc.id):
         yield "error", f"id '{doc.id}' must be lowercase-kebab"
+    named = doc.path.resolve() == kb.glossary_path.resolve() or doc.path.stem == doc.id
+    if doc.id and not named:
+        yield (
+            "warn",
+            f"file name differs from id: rename to {doc.id}.md so [[{doc.id}]] opens in Obsidian",
+        )
     if doc.id and duplicate_of:
         yield "error", f"duplicate id '{doc.id}' (also {duplicate_of})"
     domains, domain = kb.config.domains, doc.field("domain")

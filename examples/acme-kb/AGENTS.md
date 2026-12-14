@@ -69,10 +69,10 @@ For a broad question across many docs, delegate the search to a subagent if your
 
 ## Answer contract
 
-- Every factual claim cites its doc id, linked to the path that `search` or `get` printed, for example [`sales-process-a-refund`](kb/docs/sales/process-a-refund.md). No citation, no claim.
+- Every factual claim cites its doc id, linked to the path that `search` or `get` printed, for example [`sales-process-a-refund`](kb/docs/sales/sales-process-a-refund.md). No citation, no claim.
 - When the user asks where a fact comes from, also give the `sources` line that `get` prints.
 - Copy numbers, thresholds, and deadlines exactly from the doc. Never round or infer.
-- A number from a metric names the metric and the period, for example "4,171 USD net sales, 2026-11-01 to 2026-11-30 ([`sales-net-sales`](kb/metrics/net-sales.md))".
+- A number from a metric names the metric and the period, for example "4,171 USD net sales, 2026-11-01 to 2026-11-30 ([`sales-net-sales`](kb/metrics/sales-net-sales.md))".
 - If a doc is `draft`, `deprecated`, or `superseded`, say so. Prefer the doc in `superseded_by`.
 - If two docs disagree, show both ids and say which is newer. Do not pick one silently.
 - Answer in the language the user wrote in.

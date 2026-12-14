@@ -3,5 +3,5 @@
 
 | id | type | status | title | summary |
 |---|---|---|---|---|
-| finance-approval-limits | reference | active | [Approval limits by role](approval-limits.md) | Who can approve refunds, discounts and purchases, by amount in USD. |
-| finance-close-the-day | sop | active | [Close the day](close-the-day.md) | How the store closes the cash drawer and reports daily sales by 18:30. |
+| finance-approval-limits | reference | active | [Approval limits by role](finance-approval-limits.md) | Who can approve refunds, discounts and purchases, by amount in USD. |
+| finance-close-the-day | sop | active | [Close the day](finance-close-the-day.md) | How the store closes the cash drawer and reports daily sales by 18:30. |

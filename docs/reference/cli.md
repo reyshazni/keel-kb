@@ -45,7 +45,7 @@ Install with `uv tool install keel-kb`. Every command except `init` and `hints` 
 | `capture` | `--title T` (required), `--author A`, `--via V`, text on stdin | `$USER`, `--via "agent chat"` | Saves the user's exact words to `raw/chat/`. With `--via "cmd: <command>"`, saves a command's output to `raw/cmd/` with the command and the time, so a live fact has a dated, hashed source |
 | `import` | `wiki`, `--apply`, `--skip-blocked`, `--owner`, `--classification` | dry run | Moves a Karpathy-style LLM wiki into this KB. See [Upgrade](../guides/upgrade.md#move-from-an-llm-wiki) |
 | `propose` | `--branch B` (required), `--message M` | `docs: update knowledge base` | Git mode only. Runs `index` and `lint`, then commits only `kb/`, `raw/`, `evals/`, and `registry.yaml` on a new branch, and prints the commit. Push it and open a pull request for review |
-| `new` | `type`, `--domain D`, `--slug S` | | Makes a doc from `templates/<type>.md` (yours, else keel's) with id `<domain>-<slug>` |
+| `new` | `type`, `--domain D`, `--slug S` | | Makes `<id>.md` from `templates/<type>.md` (yours, else keel's), with id `<domain>-<slug>` |
 | `eval` | `-k K`, `--min R` | `-k 5`, `--min 0.8` | recall@k and MRR on `evals/golden.jsonl`. Exit 1 below `--min` |
 
 ## Exit codes

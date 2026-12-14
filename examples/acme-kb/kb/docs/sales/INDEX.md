@@ -3,6 +3,6 @@
 
 | id | type | status | title | summary |
 |---|---|---|---|---|
-| sales-handle-a-return | sop | active | [Handle a customer return](handle-a-return.md) | The return process at the counter: inspect the item, then refund, exchange or give store credit. |
-| sales-handle-a-warranty-claim | sop | active | [Handle a warranty claim](handle-a-warranty-claim.md) | How to check warranty periods and send a defective part or frame back to the supplier. |
-| sales-process-a-refund | sop | active | [Process a refund above the approval limit](process-a-refund.md) | How sales staff process a refund, and who approves refunds above 200 USD. |
+| sales-handle-a-return | sop | active | [Handle a customer return](sales-handle-a-return.md) | The return process at the counter: inspect the item, then refund, exchange or give store credit. |
+| sales-handle-a-warranty-claim | sop | active | [Handle a warranty claim](sales-handle-a-warranty-claim.md) | How to check warranty periods and send a defective part or frame back to the supplier. |
+| sales-process-a-refund | sop | active | [Process a refund above the approval limit](sales-process-a-refund.md) | How sales staff process a refund, and who approves refunds above 200 USD. |

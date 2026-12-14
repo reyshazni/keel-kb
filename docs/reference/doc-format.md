@@ -17,7 +17,7 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 
 | Field | Type | Rule |
 |---|---|---|
-| `id` | string | lowercase-kebab, unique, never changes. `keel new` makes it `<domain>-<slug>` |
+| `id` | string | lowercase-kebab, unique, never changes. `keel new` makes it `<domain>-<slug>`. The file is named `<id>.md`, so `[[id]]` links also open in Obsidian |
 | `title` | string | SOP titles start with a verb |
 | `summary` | string | One specific line: who, what, when |
 | `type` | enum | `note`, `metric`, `sop`, `policy`, `guide`, `faq`, `reference`, `decision`, `source`, `data-dictionary` |
@@ -57,6 +57,7 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 | PII pack warning pattern | warning |
 | Active doc with 2 or more sources and no footnotes | warning |
 | Active doc with an open `contradicts` | warning |
+| File name is not `<id>.md` (the glossary is exempt) | warning |
 | Code block in an active `sop` that is not copied from a raw source | warning |
 | File in `raw/MANIFEST.csv` that no doc cites | warning |
 | Generated index over 25 KB | warning |
@@ -151,6 +152,6 @@ A connector card is a `source` card with a `tool`. It tells any agent what an ex
 | `## How to query` | body | 2 or 3 real calls with short results, in code blocks |
 | `## Rules` | body | Limits and what is off limits |
 
-The structure is the same for every tool, so keel-kb checks it without knowing the tool. `keel hints` prints probe hints for common tools (Postgres, BigQuery, Grafana, Kubernetes). Make a card with `keel new connector --domain <d> --slug <name>`. The demo has a fictional example: `kb/sources/sales/analytics-db.md` in a folder made with `keel init --demo`.
+The structure is the same for every tool, so keel-kb checks it without knowing the tool. `keel hints` prints probe hints for common tools (Postgres, BigQuery, Grafana, Kubernetes). Make a card with `keel new connector --domain <d> --slug <name>`. The demo has a fictional example: `kb/sources/sales/sales-analytics-db.md` in a folder made with `keel init --demo`.
 
 The rules in a card guide the agent. The hard limit is the permission of the connector itself, so give it a read-only role.

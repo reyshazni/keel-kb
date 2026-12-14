@@ -37,6 +37,6 @@ def new_doc(kb: Kb, kind: str, domain: str, slug: str) -> Path:
         .replace("{{today}}", today().isoformat())
         .replace("{{review_by}}", kb.review_by().isoformat())
     )
-    dest = folder / f"{slug}.md"
+    dest = folder / f"{doc_id}.md"
     dest.write_text(text, encoding="utf-8")
     return dest

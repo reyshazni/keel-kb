@@ -234,7 +234,7 @@ class ModeTest(unittest.TestCase):
 
 class ConnectorTest(unittest.TestCase):
     def test_demo_card_meets_the_contract(self) -> None:
-        doc = Doc.load(KB.kb / "sources" / "sales" / "analytics-db.md")
+        doc = Doc.load(KB.kb / "sources" / "sales" / "sales-analytics-db.md")
         self.assertTrue(is_connector(doc.meta))
         self.assertEqual(connector_problems(doc.meta, doc.body)[0], [])
 
@@ -274,7 +274,7 @@ class MetricTest(unittest.TestCase):
         self.assertIn("4171.0", out)
 
     def test_metric_query_is_read(self) -> None:
-        doc = Doc.load(KB.kb / "metrics" / "net-sales.md")
+        doc = Doc.load(KB.kb / "metrics" / "sales-net-sales.md")
         self.assertIn("{start}", metric_query(doc.body))
 
 

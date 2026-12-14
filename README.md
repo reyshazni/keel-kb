@@ -32,9 +32,9 @@ Your agent (Claude Code, Codex, Cursor, or any agent that runs commands) reads a
 
 ```console
 $ keel search "who approves a 500 USD refund"
-[67.8] sales-process-a-refund  kb/docs/sales/process-a-refund.md
+[67.8] sales-process-a-refund  kb/docs/sales/sales-process-a-refund.md
     L28: 4. If the refund is above 200 USD, ask the approver named in [[finance-approval-limits]].
-[32.8] finance-approval-limits  kb/docs/finance/approval-limits.md
+[32.8] finance-approval-limits  kb/docs/finance/finance-approval-limits.md
 
 $ keel metric sales-net-sales --from 2026-11-01 --to 2026-12-01
 value   orders
