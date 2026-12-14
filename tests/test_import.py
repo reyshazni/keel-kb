@@ -142,6 +142,57 @@ class ImportTest(unittest.TestCase):
         importer.apply(skip_blocked=True)
         self.assertFalse((self.home / "raw" / "import" / "old-wiki" / "creds.txt").exists())
 
+    def test_setup_report_problems_are_fixed(self) -> None:
+        old = (
+            "---\ntitle: Old\ntype: adr\nstatus: superseded\nsuperseded_by: [[ledger]]\n---\n\nx\n"
+        )
+        (self.wiki / "concepts" / "old-decision.md").write_text(old)
+        (self.wiki / "raw" / "docs" / "Intake Form.md").write_text("Owner: payments team.\n")
+        tagged = "Owner (conf 0.9, src: raw/docs/Intake Form.md, 2026-11-02)\n"
+        cites = "---\ntitle: Intake\ntype: note\nsources: [[[ledger]] Q6]\n---\n\n"
+        (self.wiki / "concepts" / "intake.md").write_text(cites + tagged)
+        meeting = "Meeting ID: 123 456 789 012 345\nPasscode: Ab3xYz9\n"
+        (self.wiki / "raw" / "docs" / "meeting.md").write_text(meeting)
+        importer = self.importer()
+        pages = {p.doc_id: p for p in importer.plan.pages}
+        self.assertEqual(pages["old-decision"].meta["superseded_by"], "ledger")
+        self.assertEqual(pages["intake"].meta["related"], ["ledger"])
+        self.assertNotIn("intake", importer.plan.unresolved_sources)
+        ((rel, labels),) = importer.plan.blocked_raw.values()
+        self.assertEqual(labels, ["meeting passcode (line 2)"])
+        report = "\n".join(importer.plan.report())
+        self.assertIn(f"pii_allow in keel.yaml: {rel}", report)
+        config = self.home / "keel.yaml"
+        config.write_text(config.read_text() + f"pii_allow: [{rel}#meeting passcode]\n")
+        importer = Importer(Kb.load(self.home), self.wiki, owner="me", classification="internal")
+        importer.build_plan()
+        self.assertEqual(importer.plan.blocked_raw, {})
+        importer.apply(skip_blocked=False)
+        keel("-C", str(self.home), "index")
+        out = keel("-C", str(self.home), "lint")
+        self.assertIn("0 errors", out, out)
+        self.assertIn("files from keel import are not cited yet", out)
+
+    def test_a_pages_folder_warns_about_its_sibling_raw(self) -> None:
+        pages = Path(self.tmp.name) / "wiki-root" / "wiki"
+        pages.mkdir(parents=True)
+        (pages.parent / "raw").mkdir()
+        (pages / "a.md").write_text("---\ntitle: A\ntype: note\n---\n\nx\n")
+        importer = Importer(self.kb, pages, owner="me", classification="internal")
+        importer.build_plan()
+        self.assertTrue(any("pass the parent folder" in n for n in importer.plan.notes))
+
+    def test_importing_the_team_folder_skips_the_kb_itself(self) -> None:
+        importer = Importer(self.kb, self.home.parent, owner="me", classification="internal")
+        importer.build_plan()
+        sources = [p.source for p in importer.plan.pages] + importer.plan.raw_files
+        self.assertFalse(any(s.resolve().is_relative_to(self.home.resolve()) for s in sources))
+
+    def test_domain_option_puts_every_page_in_one_domain(self) -> None:
+        importer = Importer(self.kb, self.wiki, "me", "internal", domain="payments")
+        importer.build_plan()
+        self.assertEqual({p.domain for p in importer.plan.pages}, {"payments"})
+
     def test_edited_docs_are_never_overwritten(self) -> None:
         self.importer().apply(skip_blocked=False)
         doc = self.home / "kb" / "docs" / "concepts" / "ledger.md"

@@ -25,11 +25,12 @@ repos: [git@github.com:org/payments-service.git, git@github.com:org/platform-inf
 
 ### Set up
 
-| Who | Run in | Command |
-|---|---|---|
-| The KB owner, once | `payments-team/` | `keel init team-kb --mode git`, add `repos:` to `team-kb/keel.yaml`, push the KB |
-| Each person, once | `payments-team/` | `git clone <KB repository> team-kb`, then `keel workspace` |
-| After a new repository is added to `repos:` | `payments-team/` | `git -C team-kb pull`, then `keel workspace` |
+| Who | Steps |
+|---|---|
+| The KB owner, once | [Create: team](start-your-own-kb.md#create-team) |
+| Each teammate, once | [Join](start-your-own-kb.md#join) |
+| A folder that already has code or a wiki | [Set up in a folder you already use](#set-up-in-a-folder-you-already-use) |
+| After a new repository is added to `repos:` | `git -C team-kb pull`, then `keel workspace`, in `payments-team/` |
 
 `keel workspace` clones the repositories that are missing. It then writes the agent files into `payments-team/`. It never changes a file that keel did not write, and `keel upgrade` keeps those files current.
 
@@ -71,17 +72,51 @@ Other rules:
 - Knowledge that changes with each code change stays in the code repository: README, setup, API docs.
 - Make a second KB only for a different audience: a client, or confidential notes. Give it its own team folder.
 
+### Set up in a folder you already use
+
+Your team folder can be one you already work in, with code and an earlier wiki in it. keel never overwrites a file it did not write, so do these steps in order.
+
+1. Make the KB inside the folder: `keel init team-kb --mode local`, or `--mode git` for a shared KB. A team folder works with both modes.
+2. Move the folder's own agent files. `keel workspace` stops if the folder already has an `AGENTS.md`, `CLAUDE.md`, or `.claude/settings.json`:
+
+    | Old file | Move its content to |
+    |---|---|
+    | `CLAUDE.md` or `AGENTS.md` | `team-kb/AGENTS.local.md`. Keep project context and rules. Drop the parts that describe the old wiki's format, because keel's `AGENTS.md` replaces them |
+    | `.claude/settings.json` | `.claude/settings.local.json` in the folder. Claude Code merges it with keel's file |
+    | `.claude/skills/` | Nothing to do. keel adds only `kb-*` skills next to yours |
+
+3. Import the earlier wiki, then run `keel workspace`. See the next section.
+
 ### Move an earlier wiki in
 
-Run these in `payments-team/`:
+Pass the folder that holds both the wiki pages and their `raw/` sources, usually the wiki's root, not its `wiki/` subfolder. If you pass a pages folder that has a `raw/` next to it, the report starts with a `NOTE` that tells you which folder to pass instead.
 
 ```sh
-keel import old-wiki          # dry run: lists every page, link, and source it cannot move
+keel import old-wiki          # dry run: writes nothing, prints a report
 keel import old-wiki --apply
 keel index && keel lint
 ```
 
-Then make the old wiki read-only, so nobody writes in two places.
+Read the dry run report before `--apply`:
+
+| Report line | What to do |
+|---|---|
+| `blocked by PII or secrets` | Each `BLOCKED` line names the file, the rule, and the line numbers. If it is a real secret, remove it from the old wiki first. If it is not, add the path that the report prints to `pii_allow` in `keel.yaml`. `--skip-blocked` leaves blocked files out instead |
+| `sources keel cannot pin` | Free-text sources, such as "official guide". keel keeps them in `x_unresolved_sources`. No action needed |
+| `domains, from the wiki's top folders` | keel turns each top folder into a domain. If those folders are page types, such as `concepts` or `runbooks`, pass `--domain <name>` to put every page in one domain |
+| `links with no target` | Links to pages that do not exist. Fix them after the import, or leave them as plain text |
+
+`pii_allow` accepts a false positive for one file, and optionally one rule. The value itself never goes in `keel.yaml`:
+
+```yaml
+pii_allow: [raw/import/old-wiki/meetings/2026-11-03.md#card number]
+```
+
+After the import, make the old wiki read-only, so nobody writes in two places:
+
+```sh
+chmod -R a-w old-wiki          # undo with: chmod -R u+w old-wiki
+```
 
 ## Why the team folder needs keel workspace
 

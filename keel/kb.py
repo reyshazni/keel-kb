@@ -11,7 +11,7 @@ from typing import Self
 
 from keel.errors import KeelError
 from keel.frontmatter import Meta, as_list, parse_frontmatter
-from keel.pii import ACTIONS, MASK_STYLES, Level, Masking, PiiScanner, load_pii
+from keel.pii import ACTIONS, MASK_STYLES, Finding, Level, Masking, PiiScanner, load_pii
 from keel.text import STOPWORDS_BY_LANG
 
 PACKAGE = Path(__file__).resolve().parent
@@ -73,6 +73,7 @@ class Config:
     pii_mask_keep: int
     agents: tuple[str, ...] = AGENTS
     repos: tuple[str, ...] = ()
+    pii_allow: tuple[str, ...] = ()
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -95,6 +96,7 @@ class Config:
             pii_mask_keep=int(_text(raw, "pii_mask_keep", "3")),
             agents=tuple(as_list(raw["agents"])) if "agents" in raw else AGENTS,
             repos=tuple(as_list(raw.get("repos"))),
+            pii_allow=tuple(as_list(raw.get("pii_allow"))),
         )
         if config.mode not in MODES:
             msg = f"keel.yaml mode must be git or local, got '{config.mode}'"
@@ -228,6 +230,18 @@ class Kb:
     @property
     def db_path(self) -> Path:
         return self.data / "kb.duckdb"
+
+    def pii_scan(self, text: str, rel: str) -> list[Finding]:
+        """Scan text for PII, minus what pii_allow in keel.yaml accepts for this path."""
+
+        def allowed(label: str) -> bool:
+            for entry in self.config.pii_allow:
+                path, _, accepted = entry.partition("#")
+                if path.strip() == rel and accepted.strip() in {"", label}:
+                    return True
+            return False
+
+        return [f for f in self.pii.scan(text) if not allowed(f.label)]
 
     @property
     def glossary_path(self) -> Path:

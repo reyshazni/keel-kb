@@ -70,7 +70,7 @@ claude          # or codex, or agy. Then ask: How much is a tune-up?
 ```
 
 - New to the terminal: [Installation](https://reyshazni.github.io/keel-kb/getting-started/installation/) walks through every step. Needs [uv](https://docs.astral.sh/uv/).
-- Your own KB, personal or for a team: [Start your own KB](https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/).
+- Your own KB, or join your team's: [Create or join a KB](https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/).
 - Upgrades never touch your notes: `uv tool upgrade keel-kb`, then `keel upgrade`.
 
 ## Status

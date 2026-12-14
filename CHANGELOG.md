@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.2 (2026-12-14)
+
+Fixes from the first real setup in an existing folder with an LLM wiki.
+
+- PII: meeting passcodes in text and in Teams, Zoom, and Webex links are now secrets. Redaction placeholders such as `[REDACTED]` are not.
+- PII: the card rule accepts only real card groupings, so a 15-digit meeting ID is no longer a card number.
+- PII: `pii_allow` in `keel.yaml` accepts a false positive for one file, by path and rule, never by value. Findings show line numbers.
+- Import: `superseded_by` and the other relations map to the new ids. A source that names a page moves to `related`. Footnotes to paths with spaces pass lint.
+- Import: warns when you pass a pages folder that has `raw/` next to it, and never imports the KB itself when you pass the team folder. `--domain` puts every page in one domain. The report explains each count.
+- Import: git runs once per folder, not once per source. A dry run of 122 pages and 64 raw files took 4.6 seconds before and 3.3 seconds after, on one laptop. Where each process start is slow, the gain is larger.
+- Lint: raw files from `keel import` that no doc cites give one summary line, not one warning each.
+- `keel workspace --check` lists the files. `--diff` shows the changes.
+- Docs: "Set up in a folder you already use", and how to read the import report.
+
 ## 0.0.1 (2026-12-14)
 
 First release. keel-kb is a knowledge base in plain markdown that your AI agent reads and keeps current, with one CLI, `keel`.

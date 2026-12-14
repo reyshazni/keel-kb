@@ -1,17 +1,21 @@
-# Start your own KB
+# Create or join a KB
 
-Pick one path:
+| You want to | Go to |
+|---|---|
+| Start a new KB for yourself | [Create: personal](#create-personal) |
+| Start a new KB for a team | [Create: team](#create-team) |
+| Start a KB in a folder that already has code or an earlier wiki | [Create: in an existing folder](organize-your-kb.md#set-up-in-a-folder-you-already-use) |
+| Use a KB that your team already made | [Join](#join) |
+
+Both modes keep your original files unchanged, stop on conflicts, and cite sources in every answer.
 
 | | Personal | Team |
 |---|---|---|
-| For | Your own notes, on your own computer | A team that shares one KB |
 | Mode | `local`: the agent saves and tells you what changed | `git`: the agent shows each change, and saves after your yes |
 | Needs | keel and an agent | keel, an agent, git, and a private repository on GitHub or GitLab |
 | Where you start the agent | The KB folder | The team folder that holds the KB and the code |
 
-Both keep your original files unchanged, stop on conflicts, and cite sources in every answer.
-
-## Personal
+## Create: personal
 
 ```sh
 keel init my-notes --mode local
@@ -24,11 +28,9 @@ claude          # or codex, or agy
 
 You can keep the folder anywhere, also in iCloud or Dropbox.
 
-## Team
+## Create: team
 
-One person, the KB owner, makes the KB once. Then each teammate joins.
-
-### The KB owner, once
+One person, the KB owner, does this once.
 
 ```sh
 mkdir payments-team
@@ -62,7 +64,11 @@ keel init team-kb --mode git
     claude          # or codex, or agy
     ```
 
-### Each teammate, once
+4. Send your teammates the repository URL and a link to [Join](#join).
+
+## Join
+
+Your team already has a KB repository. Ask the KB owner for its URL. You need keel, an agent, and git, see [Installation](../getting-started/installation.md).
 
 ```sh
 mkdir payments-team
@@ -71,9 +77,15 @@ git clone git@github.com:org/payments-team-kb.git team-kb
 keel workspace
 ```
 
-`keel workspace` clones the code repositories from `keel.yaml` next to `team-kb`, and sets up the team folder for your agent. Then do the one-time trust step for your agent, in section 5 of [Installation](../getting-started/installation.md#5-start-your-agent-in-the-demo).
+`keel workspace` clones the team's code repositories from `keel.yaml` next to `team-kb`, and sets up the team folder for your agent. Then start your agent and do the one-time trust step, as in section 5 of [Installation](../getting-started/installation.md#5-start-your-agent-in-the-demo):
 
-### Every day
+```sh
+claude          # or codex, or agy
+```
+
+If you already have some of the code repositories cloned elsewhere, `keel workspace` still clones its own copies into the team folder, so the paths are the same for everyone.
+
+## Every day, in a team
 
 ```sh
 cd payments-team

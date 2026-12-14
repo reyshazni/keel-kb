@@ -51,7 +51,7 @@ MAX_INDEX_BYTES = 25 * 1024
 MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 TODO = re.compile(r"\bTODO\b")
-FOOTNOTE_DEF = re.compile(r"^\[\^([^\]]+)\]:\s*(\S+)", re.MULTILINE)
+FOOTNOTE_DEF = re.compile(r"^\[\^([^\]]+)\]:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 FOOTNOTE_REF = re.compile(r"\[\^([^\]]+)\](?!:)")
 CODE_BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 RAW_SKIP = frozenset({"MANIFEST.csv", ".gitkeep"})
@@ -94,7 +94,7 @@ def lint(kb: Kb) -> Findings:
     captured = [p for folder in ("chat", "cmd") for p in (kb.raw / folder).rglob("*.md")]
     for path in captured:
         text = path.read_text(encoding="utf-8", errors="replace")
-        findings.add(kb.rel(path), _check_pii(kb, text, fixable=False))
+        findings.add(kb.rel(path), _check_pii(kb, text, kb.rel(path), fixable=False))
     findings.add("raw", _check_raw(kb))
     findings.add("index", _check_index_size(kb))
     return findings
@@ -125,7 +125,7 @@ def _check_doc(kb: Kb, doc: Doc, ids: set[str], duplicate_of: str | None) -> Ite
     words = len(doc.body.split())
     if words > MAX_WORDS:
         yield "warn", f"{words} words, split into atomic docs (target < 800)"
-    yield from _check_pii(kb, doc.text)
+    yield from _check_pii(kb, doc.text, kb.rel(doc.path))
 
 
 def _check_fields(kb: Kb, doc: Doc, duplicate_of: str | None) -> Iterator[Issue]:
@@ -231,7 +231,9 @@ def _check_footnotes(doc: Doc) -> Iterator[Issue]:
     for label in sorted(set(FOOTNOTE_REF.findall(doc.body)) - set(defined)):
         yield "error", f"footnote [^{label}] has no definition"
     for label, target in sorted(defined.items()):
-        if target.rstrip(".,;") not in sources:
+        # A path may hold spaces, and a note may follow the path: "raw/x.md, page 3".
+        candidates = {target.rstrip(".,;"), target.split()[0].rstrip(".,;")}
+        if not candidates & sources:
             yield "error", f"footnote [^{label}] cites '{target}', which is not in sources"
     if doc.status == "active" and len(sources) > 1 and not defined:
         yield "warn", "several sources but no footnotes: mark which claim comes from which [^1]"
@@ -249,15 +251,16 @@ def _check_verbatim(kb: Kb, doc: Doc) -> Iterator[Issue]:
             yield "warn", f"code block '{first}' is not in any raw source: copy it exactly"
 
 
-def _check_pii(kb: Kb, text: str, *, fixable: bool = True) -> Iterator[Issue]:
+def _check_pii(kb: Kb, text: str, rel: str, *, fixable: bool = True) -> Iterator[Issue]:
     """Report each rule by its action; a mask rule left unmasked in a doc is an error to fix."""
-    for finding in kb.pii.scan(text):
+    for finding in kb.pii_scan(text, rel):
+        where = f" (line {', '.join(map(str, finding.lines))})"
         if finding.action == "block":
-            yield "error", f"possible {finding.label}"
+            yield "error", f"possible {finding.label}{where}. If it is not, see pii_allow"
         elif finding.action == "mask" and fixable:
-            yield "error", f"unmasked {finding.label}: run keel lint --fix-pii"
+            yield "error", f"unmasked {finding.label}{where}: run keel lint --fix-pii"
         else:
-            yield "warn", f"possible {finding.label}"
+            yield "warn", f"possible {finding.label}{where}"
 
 
 def fix_pii(kb: Kb) -> list[Path]:
@@ -282,6 +285,7 @@ def read_manifest(path: Path) -> list[dict[str, str]]:
 def _check_raw(kb: Kb) -> Iterator[Issue]:
     cited = {s for d in kb.docs(include_archive=True) for s in d.items("sources")}
     listed = set()
+    imported = 0
     for row in read_manifest(kb.manifest):
         path = kb.root / row["path"]
         listed.add(row["path"])
@@ -289,8 +293,12 @@ def _check_raw(kb: Kb) -> Iterator[Issue]:
             yield "error", f"{row['path']} listed in MANIFEST but missing"
         elif sha256(path) != row["sha256"]:
             yield "error", f"{row['path']} was MODIFIED (raw/ is immutable; add a new file instead)"
+        elif kb.rel(path) not in cited and row["origin"].startswith("import:"):
+            imported += 1
         elif kb.rel(path) not in cited:
             yield "warn", f"{row['path']} is captured but no doc cites it: file it with kb-add"
+    if imported:
+        yield "warn", f"{imported} files from keel import are not cited yet. Cite them as you edit"
     files = kb.raw.rglob("*") if kb.raw.exists() else []
     for path in files:
         if path.is_file() and path.name not in RAW_SKIP and kb.rel(path) not in listed:

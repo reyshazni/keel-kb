@@ -63,5 +63,5 @@ keel sql "select count(*) from orders where refunded"
 
 ## Next
 
-- [Start your own KB](../guides/start-your-own-kb.md)
+- [Create or join a KB](../guides/start-your-own-kb.md)
 - [Why keel-kb works this way](../concepts/why-keel-kb.md)

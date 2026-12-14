@@ -11,7 +11,7 @@ from keel import cli
 from keel.errors import KeelError
 from keel.ingest import capture
 from keel.kb import Kb
-from keel.pii import Masking
+from keel.pii import Masking, load_pii
 
 CARD = "4111 1111 1111 1111"
 KEY = "AKIA" + "ABCDEFGHIJKLMNOP"
@@ -22,6 +22,25 @@ def keel(*argv: str) -> tuple[int, str]:
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
         code = cli.main(list(argv))
     return code, out.getvalue()
+
+
+class DefaultPackTest(unittest.TestCase):
+    def test_meeting_ids_are_not_cards_and_passcodes_are_secrets(self) -> None:
+        scanner = load_pii((Path(__file__).parent.parent / "keel" / "pii",), ("default",))
+
+        def labels(text: str) -> list[str]:
+            return [f.label for f in scanner.scan(text)]
+
+        self.assertEqual(labels("Meeting ID: 123 456 789 012 345"), [])
+        self.assertEqual(labels("card 4111 1111 1111 1111"), ["card number"])
+        self.assertEqual(labels("amex 3782 822463 10005"), ["card number"])
+        self.assertEqual(labels("Passcode: Ab3xYz9"), ["meeting passcode"])
+        teams = "https://teams.microsoft.com/l/meetup-join/x?p=Ab3xYz9"
+        self.assertEqual(labels(teams), ["meeting link passcode"])
+        self.assertEqual(labels("https://blog.example.com/?p=1234"), [])
+        for placeholder in ("[REDACTED]", "<passcode>", "****", "REDACTED", "xxxxxx"):
+            self.assertEqual(labels(f"Passcode: {placeholder}"), [], placeholder)
+        self.assertEqual(scanner.scan("a\nPasscode: Ab3xYz9")[0].lines, (2,))
 
 
 class MaskingTest(unittest.TestCase):
