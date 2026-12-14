@@ -56,6 +56,36 @@ STOPWORDS_BY_LANG = {
     "id": "yang dan di ke dari untuk dengan atau ini itu apa bagaimana kapan siapa adalah ada pada "
           "tidak kalau jika gimana gak ga nya",
 }
+# Chinese and Japanese have no spaces between words. Runs of these characters are split into
+# overlapping 2-character pieces (bigrams), the usual approach of CJK search analyzers.
+CJK = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
+HIRAGANA = re.compile(r"^[\u3040-\u309f]+$")
+CJK_STOP = set("的是在了吗呢么什哪里个这那有和与也就都")
+
+
+def cjk_bigrams(run):
+    grams = [run] if len(run) < 2 else [run[i:i + 2] for i in range(len(run) - 1)]
+    # drop pieces made only of hiragana (Japanese particles and endings) or Chinese function characters
+    return [g for g in grams if not HIRAGANA.match(g) and not set(g) <= CJK_STOP]
+
+
+def tokenize(text):
+    out = []
+    for t in re.findall(r"[\w/.-]+", text.lower()):
+        if not CJK.search(t):
+            out.append(t)
+            continue
+        for part in re.split(r"([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+)", t):
+            if CJK.fullmatch(part or " "):
+                out += cjk_bigrams(part)
+            elif part:
+                out.append(part)
+    return out
+
+
+def term_pattern(t):
+    """CJK pieces match anywhere; other terms must start at a word boundary."""
+    return re.compile(re.escape(t) if CJK.search(t) else r"(?<!\w)" + re.escape(t))
 
 
 # ----------------------------------------------------------------- helpers
@@ -234,12 +264,13 @@ def load_glossary():
 
 def expand_terms(query):
     q = query.lower()
-    tokens = [t for t in re.findall(r"[\w/.-]+", q) if len(t) > 1 and t not in STOPWORDS]
+    tokens = [t for t in tokenize(q) if (len(t) > 1 or CJK.search(t)) and t not in STOPWORDS]
     groups = [[t] for t in tokens]
     for row in load_glossary():
         names = [row["term"]] + row["aliases"]
         lowered = [n.lower() for n in names]
-        if any(re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", q) for n in lowered if n):
+        if any((n in q) if CJK.search(n) else re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", q)
+               for n in lowered if n):
             groups.append(lowered)
     return groups
 
@@ -302,7 +333,7 @@ def search(query, n=5, domain=None, include_inactive=False):
         for g in groups:
             gs = 0.0
             for t in g:
-                pat = re.compile(r"(?<!\w)" + re.escape(t))
+                pat = term_pattern(t)
                 gs += 5 * len(pat.findall(title)) + 3 * len(pat.findall(summary))
                 gs += 4 * len(pat.findall(aliases)) + 3 * len(pat.findall(did))
                 gs += min(len(pat.findall(body)), 5)

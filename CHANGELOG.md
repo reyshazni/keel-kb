@@ -7,6 +7,7 @@
 - `keel.yaml` configuration: `kb_root`, languages, domains, PII packs, review period.
 - Search: glossary aliases in every configured language, deterministic ranking, `[weak]` marks on low scores, repo-relative paths. The glossary is no longer a search result.
 - `get` prints the sources a note came from.
+- Search works in Japanese and Chinese: runs of these characters are split into 2-character pieces. Before, a whole Japanese or Chinese question was one token and matched nothing.
 - Connector cards: a `source` card with a `tool` (MCP server or CLI), `scope`, `credentials`, `last_verified`, and the sections What lives here, How to query, Rules. Lint checks the structure for any tool. `bin/keel source --tool <name>` finds the card or exits 1. The `kb-connect` skill probes a tool and writes its card. `AGENTS.md` adds "no card, no query". Probe hints for Postgres, BigQuery, Grafana, Kubernetes.
 - Metrics: a `metric` note type fixes the meaning of a number, and `bin/keel metric <word> --from --to` runs it read-only. A word that matches several metrics lists them, so the agent asks instead of picking one. Engines: `keel-sql`, `semantic-layer`, `sql-view`, `external`.
 - Safety: `sql` runs one read-only SELECT with no file, URL, or extension access. `get` and `source` refuse paths outside the KB.

@@ -43,7 +43,7 @@ keel-kb holds no LLM. Your agent runs `bin/keel` in a loop: search, read one sec
 
 ## Search
 
-`bin/keel search` scores notes on matches in the title, aliases, summary, id, and body. The glossary adds synonyms in every configured language. Ripgrep narrows the files first. Ties break on the note id, so the ranking is the same on every run. There are no embeddings. See [the benchmark](benchmark.md) for what this costs on paraphrased questions.
+`bin/keel search` scores notes on matches in the title, aliases, summary, id, and body. The glossary adds synonyms in every configured language. Ripgrep narrows the files first. Ties break on the note id, so the ranking is the same on every run. Chinese and Japanese text, which has no spaces, is split into overlapping 2-character pieces, the usual approach for these scripts. There are no embeddings. See [the benchmark](benchmark.md) for what this costs on paraphrased questions.
 
 ## Tables and git
 

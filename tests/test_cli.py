@@ -83,6 +83,15 @@ class SearchTest(unittest.TestCase):
     def test_spanish_alias_finds_english_doc(self):
         self.assertEqual(cli.search("reembolso", n=1)[0]["id"], "sales-process-a-refund")
 
+    def test_japanese_and_chinese_split_into_bigrams(self):
+        self.assertIn("料金", cli.tokenize("チューンアップの料金はいくらですか"))
+        self.assertIn("开始", cli.tokenize("二战是什么时候开始的"))
+        self.assertNotIn("ですか", cli.tokenize("料金ですか"))  # hiragana-only endings are dropped
+        self.assertTrue(cli.term_pattern("料金").search("修理の料金表"))  # matches inside a run
+
+    def test_latin_tokens_unchanged(self):
+        self.assertEqual(cli.tokenize("berapa harga tune-up"), ["berapa", "harga", "tune-up"])
+
     def test_glossary_is_not_a_result(self):
         self.assertNotIn("company-glossary", [r["id"] for r in cli.search("refund tune-up warranty", n=20)])
 

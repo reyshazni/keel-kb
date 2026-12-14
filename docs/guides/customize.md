@@ -4,6 +4,14 @@ All settings live in `keel.yaml`. See [Configuration](../reference/configuration
 
 ## Add a language
 
+Notes and questions can be in any language. Search handles languages with spaces between words (English, Indonesian, Spanish) and languages without (Japanese, Chinese). Chinese and Japanese text is split into 2-character pieces automatically.
+
+A question in one language can find a note in another in two ways:
+- The agent searches with the note's language too. `AGENTS.md` tells it to add search terms in every language listed in `keel.yaml`.
+- Glossary aliases map words across languages, for example `reembolso` to `refund`.
+
+To add a language:
+
 1. Add the code to `keel.yaml`: `languages: [en, es, fr]`.
 2. If the language has no stopword list in `STOPWORDS_BY_LANG` in `keel/cli.py`, add one line of common question words.
 3. Add words in the new language to the `Aliases` column of `kb/glossary.md`, and to the `aliases` of the notes people ask about most.
