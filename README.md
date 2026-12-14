@@ -75,7 +75,7 @@ claude          # or codex, or agy. Then ask: How much is a tune-up?
 
 ## Status
 
-Version 0.1.0 is the first release on PyPI. Before 1.0, a minor version can change the note format, and the [changelog](CHANGELOG.md) lists the upgrade steps first. The CLI and the note format are stable enough to try. The [benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) measures retrieval only.
+Version 0.0.1 is the first release on PyPI. Before 1.0, a minor version can change the note format, and the [changelog](CHANGELOG.md) lists the upgrade steps first. The CLI and the note format are stable enough to try. The [benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) measures retrieval only.
 
 ---
 

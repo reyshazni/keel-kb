@@ -30,7 +30,7 @@ uv tool install keel-kb
 keel --version
 ```
 
-It prints a version, such as `keel 0.1.0`. If it prints `command not found`, run `uv tool update-shell`, then open a new terminal.
+It prints a version, such as `keel 0.0.1`. If it prints `command not found`, run `uv tool update-shell`, then open a new terminal.
 
 ## 3. Install an AI agent
 

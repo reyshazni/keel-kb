@@ -16,7 +16,7 @@ uv tool upgrade keel-kb      # the newest keel, inside the range you installed
 keel --version
 ```
 
-To stay on bug fixes only, install with a range: `uv tool install "keel-kb>=0.1,<0.2"`. `uv tool upgrade` then stays inside it.
+To stay on bug fixes only, install with a range: `uv tool install "keel-kb>=0.0,<0.1"`. `uv tool upgrade` then stays inside it.
 
 ## Refresh the files keel manages
 
@@ -43,7 +43,7 @@ keel uses [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
 | Version change | What it means for you |
 |---|---|
-| Patch, 0.1.0 to 0.1.1 | Bug fixes. Upgrade any time |
+| Patch, 0.0.1 to 0.0.2 | Bug fixes. Upgrade any time |
 | Minor, 0.1 to 0.2 | New features. Before 1.0, it can also change the note format. The [changelog](https://github.com/reyshazni/keel-kb/blob/main/CHANGELOG.md) lists the upgrade steps first |
 | Major, 1.x to 2.0 | Breaking changes, after 1.0 |
 

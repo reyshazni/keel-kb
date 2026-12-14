@@ -48,7 +48,7 @@ The git tag is the version. Nothing else sets it: `pyproject.toml` keeps `0.0.0`
 
 | Rule | Value |
 |---|---|
-| Tag format | `v` + SemVer: `v0.1.0`. Release candidate: `v0.1.0rc1` (no hyphen) |
+| Tag format | `v` + SemVer: `v0.0.1`. Release candidate: `v0.0.1rc1` (no hyphen) |
 | Where | A commit on `main` that passed CI. `release.yml` refuses other commits |
 | Notes | `CHANGELOG.md` must have a `## X.Y.Z (YYYY-MM-DD)` section, or the release fails |
 | Patch `vX.Y.Z+1` | Bug fix only |
