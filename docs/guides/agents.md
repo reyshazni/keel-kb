@@ -15,7 +15,7 @@ Every agent gets `AGENTS.md` and `.agents/skills/`. The guard runs `keel hook pr
 
 ## Pick the agents
 
-By default, keel writes files for all 3. To write files for some of them only:
+Run `keel init my-kb` in a terminal, and it asks which agents you use, with all 3 ticked. Type numbers or names, for example `1,3`, or press Enter to keep all 3. In a script or CI, it asks nothing and writes files for all 3. To skip the question, pass the flag:
 
 ```sh
 keel init my-kb --agents claude,codex

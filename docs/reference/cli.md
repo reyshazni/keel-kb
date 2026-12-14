@@ -26,7 +26,7 @@ Install with `uv tool install keel-kb`. Every command except `init` and `hints` 
 
 | Command | Arguments and flags | Default | What it does |
 |---|---|---|---|
-| `init` | `folder`, `--mode git\|local`, `--name N`, `--agents A,B`, `--demo` | `.`, `--mode git`, `--agents claude,gemini,codex` | Makes a KB folder. `--agents` picks the agents keel writes files for. `--demo` copies the Acme Bikes demo. Refuses a folder that has `keel.yaml` |
+| `init` | `folder`, `--mode git\|local`, `--name N`, `--agents A,B`, `--demo` | `.`, `--mode git`, `--agents claude,gemini,codex` | Makes a KB folder. In a terminal, it asks for the mode and agents you did not pass. Without a terminal, it takes the defaults. `--agents` picks the agents keel writes files for. `--demo` copies the Acme Bikes demo. Refuses a folder that has `keel.yaml` |
 | `upgrade` | `--check` | | Rewrites the files keel manages and prints the diff. `--check` changes nothing and exits 1 if any differ. See [Upgrade](../guides/upgrade.md) |
 | `hook` | `pre-tool` | | The write guard for Claude Code, Gemini CLI, and Codex. It reads the tool call on stdin and exits 2 with a reason when the call writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, or outside the KB. `keel init` registers it in `.claude/settings.json`, `.gemini/settings.json`, and `.codex/hooks.json` |
 | `hints` | `kind` | list | Connector probe hints: `postgres`, `bigquery`, `grafana`, `kubernetes` |
