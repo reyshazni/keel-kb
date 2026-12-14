@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `keel get --toc` lists headings with line numbers and word counts. `get` shows a token estimate. Search snippets name their section, so the agent reads only that section.
 - `keel import <wiki>` moves a Karpathy-style LLM wiki into a KB. Dry run by default, with a report of every link, source, and page it cannot move. It keeps `raw/` with hashes, `index.md` and `log.md` as history, rewrites `[[wikilinks]]` to ids, pins git-clone sources to a commit, turns `(conf, src, date)` tags into footnotes, keeps unknown frontmatter as `x_*`, blocks pages with secrets, and never overwrites an edited doc.
 - `keel propose --branch <name>` (git mode) runs index and lint, then commits only KB files on a new branch, ready for a pull request.
 - Search: `keel index` builds a BM25 index in `.index/search.sqlite` (stdlib SQLite FTS5). Search takes the top 200 candidates from it instead of reading every file, and weights each term by how rare it is (IDF). Without a fresh index, search scans files as before. See ADR 0008.

@@ -278,6 +278,18 @@ class MetricTest(unittest.TestCase):
         self.assertIn("{start}", metric_query(doc.body))
 
 
+class ReadTest(unittest.TestCase):
+    def test_toc_lists_sections_with_words(self) -> None:
+        code, out = run("get", "sales-process-a-refund", "--toc")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"L24\s+\d+ words  ## Steps")
+        self.assertIn("tokens)", out)
+
+    def test_snippets_name_their_section(self) -> None:
+        hit = search(KB, "refund above 200", n=1)[0]
+        self.assertIn("Steps", {s.heading for s in hit.snippets})
+
+
 class DocsTest(unittest.TestCase):
     def test_relative_links_resolve(self) -> None:
         link = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")

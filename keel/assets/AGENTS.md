@@ -59,7 +59,7 @@ flowchart TD
 
 1. `keel search "<question terms>"`. Add terms in every language in `keel.yaml`. The glossary expands aliases.
 2. If a word is unclear: `keel glossary <term>`.
-3. Read only what you need: `keel get <id> --section "<heading>"`. Open at most 2 docs.
+3. Read only what you need: `keel get <id> --section "<heading>"`. The search snippet names the section. For a long doc, run `keel get <id> --toc` first. Open at most 2 docs.
 4. Connected knowledge: `keel graph neighbors <id|term> [--depth 2] [--rel depends_on]` or `keel graph path <a> --to <b>`.
 5. Numbers: first try a defined metric, `keel metric <word> --from YYYY-MM-DD --to YYYY-MM-DD` (end exclusive). If it lists several metrics, ask the user which one they mean, and never pick silently. If no metric fits, use `keel schema`, then `keel sql "select ..."`, and say which definition you used. Never paste or estimate table data.
 6. Data in another system: `keel source`. If the card names a `tool` you have (an MCP server or a CLI), read the card and query with that tool, inside the card's `scope` and `Rules`. Otherwise tell the user where to look and who owns it.
@@ -113,7 +113,7 @@ flowchart LR
 
 ## Writing rules in short
 
-- One topic per doc, under about 800 words. SOP titles start with a verb.
+- One topic per doc, under about 800 words. Lint warns above 1,500 words: split the doc by topic, never into "part 1, part 2". SOP titles start with a verb.
 - Required frontmatter in `mode: git`: `id`, `title`, `summary`, `type`, `domain`, `owner`, `status`, `classification`, `sources`, `last_reviewed`, `review_by`. In `mode: local`: `id`, `title`, `summary`, `type`, `status`. See `https://reyshazni.github.io/keel-kb/reference/doc-format/`.
 - An `id` never changes. Rename the title, not the id.
 - Search before you write. Update the existing doc instead of making a duplicate.

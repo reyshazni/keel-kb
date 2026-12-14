@@ -29,6 +29,7 @@ CANDIDATES = 200
 class Snippet:
     line: int
     text: str
+    heading: str
 
 
 @dataclass(frozen=True)
@@ -126,13 +127,17 @@ def _candidates(kb: Kb, terms: list[str], domain: str | None) -> tuple[list[Doc]
 
 
 def _snippets(doc: Doc, terms: list[str]) -> list[Snippet]:
-    ranked = []
+    """Return the best matching lines, each with the heading it sits under, for get --section."""
+    ranked, heading = [], ""
     for number, line in enumerate(doc.text.splitlines(), 1):
+        if number > doc.offset and line.startswith("#"):
+            heading = line.lstrip("#").strip()
         lowered = line.lower()
         hits = sum(1 for t in terms if t in lowered)
         if number > doc.offset and hits:
-            ranked.append((-hits, number, line.strip()[:SNIPPET_CHARS]))
-    return [Snippet(number, text) for _, number, text in sorted(ranked)[:SNIPPETS_PER_HIT]]
+            ranked.append((-hits, number, line.strip()[:SNIPPET_CHARS], heading))
+    best = sorted(ranked)[:SNIPPETS_PER_HIT]
+    return [Snippet(number, text, under) for _, number, text, under in best]
 
 
 def search(

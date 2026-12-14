@@ -26,6 +26,7 @@ from keel.search import search
 Command = Callable[[Kb, argparse.Namespace], int]
 Standalone = Callable[[argparse.Namespace], int]
 SQL_LIMIT = 200
+CHARS_PER_TOKEN = 4
 AMBIGUOUS = 2
 MAX_HEADING_LEVEL = 6
 DOC_TYPES = (
@@ -50,7 +51,8 @@ def _search(kb: Kb, args: argparse.Namespace) -> int:
         print(f"[{hit.score}] {hit.id}  {hit.path}{flag}")
         print(f"    {hit.title} : {hit.summary}")
         for snippet in hit.snippets:
-            print(f"    L{snippet.line}: {snippet.text}")
+            under = f" [{snippet.heading}]" if snippet.heading else ""
+            print(f"    L{snippet.line}{under}: {snippet.text}")
     if all(hit.weak for hit in hits):
         print("All matches are weak. If no snippet answers the question, answer 'Not in the KB'.")
     return 0
@@ -88,6 +90,22 @@ def _is_heading(line: str) -> bool:
     return 1 <= hashes <= MAX_HEADING_LEVEL and line[hashes : hashes + 1] in {" ", "\t"}
 
 
+def _tokens(text: str) -> int:
+    """Estimate tokens as characters / 4, the usual rule of thumb for English text."""
+    return max(1, len(text) // CHARS_PER_TOKEN)
+
+
+def _toc(lines: list[str]) -> list[str]:
+    """Return one line per heading: line number, words until the next heading, the heading."""
+    heads = [(i, line) for i, line in enumerate(lines, 1) if _is_heading(line)]
+    bounds = [i for i, _ in heads[1:]] + [len(lines) + 1]
+    rows = []
+    for (start, head), stop in zip(heads, bounds, strict=True):
+        words = sum(len(line.split()) for line in lines[start : stop - 1])
+        rows.append(f"L{start:<5} {words:>5} words  {head}")
+    return rows
+
+
 def _get(kb: Kb, args: argparse.Namespace) -> int:
     path = kb.resolve(args.ref)
     if path is None:
@@ -95,12 +113,17 @@ def _get(kb: Kb, args: argparse.Namespace) -> int:
         raise KeelError(msg)
     doc = Doc.load(path)
     lines = doc.text.splitlines()
+    if args.toc:
+        print(f"# {kb.show(path)}  ({len(lines)} lines, ~{_tokens(doc.text)} tokens)")
+        print("\n".join(_toc(lines)))
+        return 0
     start, end = _line_range(lines, args.section, args.lines)
-    print(f"# {kb.show(path)}  (lines {start}-{end} of {len(lines)})")
+    shown = "\n".join(lines[start - 1 : end])
+    print(f"# {kb.show(path)}  (lines {start}-{end} of {len(lines)}, ~{_tokens(shown)} tokens)")
     sources = doc.items("sources")
     if sources:
-        shown = (s if EXTERNAL_SOURCE.match(s) else kb.show(kb.root / s) for s in sources)
-        print("# sources: " + ", ".join(shown))
+        cited = (s if EXTERNAL_SOURCE.match(s) else kb.show(kb.root / s) for s in sources)
+        print("# sources: " + ", ".join(cited))
     for line in lines[start - 1 : end]:
         print(line)
     return 0
@@ -430,6 +453,7 @@ def _add_query_commands(command: Callable[[str, Command, str], argparse.Argument
     sub.add_argument("ref")
     sub.add_argument("--section")
     sub.add_argument("--lines", help="e.g. 20:60")
+    sub.add_argument("--toc", action="store_true", help="list headings with line numbers and words")
 
     sub = command("glossary", _glossary, "look up terms and their aliases in every language")
     sub.add_argument("term", nargs="*")

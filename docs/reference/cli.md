@@ -30,8 +30,8 @@ Install with `uv tool install keel-kb`. Every command except `init` and `hints` 
 | `upgrade` | `--check` | | Rewrites the files keel manages and prints the diff. `--check` changes nothing and exits 1 if any differ. See [Upgrade](../guides/upgrade.md) |
 | `hook` | `pre-tool` | | A Claude Code PreToolUse hook. It reads the tool call on stdin and exits 2 with a reason when the call writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, or outside the KB. `keel init` registers it in `.claude/settings.json` |
 | `hints` | `kind` | list | Connector probe hints: `postgres`, `bigquery`, `grafana`, `kubernetes` |
-| `search` | `query...`, `-n N`, `--domain D`, `--all`, `--json` | `-n 5` | Ranked docs with title, summary, and 2 snippets. `--all` includes archived docs |
-| `get` | `ref`, `--section HEADING`, `--lines A:B` | whole doc | Prints a doc by id or path, or one section, or a line range |
+| `search` | `query...`, `-n N`, `--domain D`, `--all`, `--json` | `-n 5` | Ranked docs with title, summary, and 2 snippets. Each snippet names its section, ready for `get --section`. `--all` includes archived docs |
+| `get` | `ref`, `--section HEADING`, `--lines A:B`, `--toc` | whole doc | Prints a doc by id or path, or one section, or a line range. The header shows the token estimate (characters / 4). `--toc` lists headings with line numbers and word counts |
 | `glossary` | `term...` | all rows | Glossary rows that match the term or an alias |
 | `source` | `ref`, `--tool NAME` | list all | Lists pointer and connector cards, or prints one. `--tool` prints the connector card for a tool, or exits 1 with a pointer to `kb-connect` |
 | `schema` | `table` | all | Data-dictionary cards and DuckDB columns |
