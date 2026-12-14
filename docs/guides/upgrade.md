@@ -16,7 +16,7 @@ uv tool upgrade keel-kb      # the newest keel, inside the range you installed
 keel --version
 ```
 
-To stay on bug fixes only, install with a range: `uv tool install "keel-kb>=0.2,<0.3"`. `uv tool upgrade` then stays inside it.
+To stay on bug fixes only, install with a range: `uv tool install "keel-kb>=0.1,<0.2"`. `uv tool upgrade` then stays inside it.
 
 ## Refresh the files keel manages
 
@@ -41,8 +41,8 @@ keel uses [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
 | Version change | What it means for you |
 |---|---|
-| Patch, 0.2.0 to 0.2.1 | Bug fixes. Upgrade any time |
-| Minor, 0.2 to 0.3 | New features. Before 1.0, it can also change the note format. The [changelog](https://github.com/reyshazni/keel-kb/blob/main/CHANGELOG.md) lists the upgrade steps first |
+| Patch, 0.1.0 to 0.1.1 | Bug fixes. Upgrade any time |
+| Minor, 0.1 to 0.2 | New features. Before 1.0, it can also change the note format. The [changelog](https://github.com/reyshazni/keel-kb/blob/main/CHANGELOG.md) lists the upgrade steps first |
 | Major, 1.x to 2.0 | Breaking changes, after 1.0 |
 
 Each KB also has `format: 1` in `keel.yaml`. It changes only when the note format changes. If your KB has a newer format than your keel, keel stops and tells you to run `uv tool upgrade keel-kb`.
@@ -76,7 +76,7 @@ The report lists every link with no target, every source keel cannot pin, and ev
 
 ## Move from a copy of the keel-kb repository
 
-Before 0.2, a KB lived inside a copy or fork of the keel-kb repository. To move to the package:
+Before keel was a package, a KB lived inside a copy or fork of the keel-kb repository. To move to the package:
 
 1. Install keel: `uv tool install keel-kb`.
 2. Make a new folder with `keel init my-kb --mode git` (or `local`).

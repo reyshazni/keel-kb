@@ -25,8 +25,6 @@
 - Breaking: `bin/keel` runs only in a clone of this repo, for contributors. The demo KB has its own `keel.yaml` in `examples/acme-kb/`. `kb_root` still works for a KB folder inside a repo.
 - Releases: a tag `vX.Y.Z` on `main` builds, smoke-tests, and publishes to PyPI. The tag is the version.
 
-## 0.1.0 (not published)
-
 - Benchmark: independent results on Kubernetes + Stack Overflow, BEIR SciFact and NFCorpus, MIRACL en, es, id, ja, zh, and a FiQA scale test, with 95% intervals and significance tests.
 - Code: `keel/` is a typed package of small modules instead of one `cli.py` file. Output, exit codes, and generated files are unchanged. `bin/keel` runs `python3 -P -m keel`, so a `keel` folder in the working directory cannot replace the real package.
 - Code standard: ruff (every rule), mypy strict, and one-line comments and docstrings, set in `pyproject.toml`. CI runs it in a `code` job. An agent hook runs it after each edit to a `.py` file. `bin/setup --dev` installs the tools.
