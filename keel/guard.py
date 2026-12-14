@@ -1,0 +1,93 @@
+"""Write guard for agent hooks: refuse edits to raw/, caches, generated files, and keel's files."""
+
+import fnmatch
+import re
+import shlex
+from pathlib import Path
+
+from keel.kb import Kb
+from keel.project import managed_files
+
+PROTECTED_DIRS = ("raw", "data", ".index")
+GENERATED = ("kb/index.md", "kb/docs/*/INDEX.md", "registry.yaml")
+FILE_TOOLS = {"Edit": "file_path", "Write": "file_path", "MultiEdit": "file_path"}
+NOTEBOOK_TOOLS = {"NotebookEdit": "notebook_path"}
+WRITERS = frozenset(
+    "cp mv rm rmdir tee touch mkdir ln truncate dd install chmod chown rsync unzip tar "
+    "patch".split()
+)
+INTERPRETERS = frozenset({"python", "python3", "perl", "ruby", "node", "sh", "bash", "zsh"})
+_SEGMENT = re.compile(r"&&|\|\||[;|\n]")
+_REDIRECT = re.compile(r"(?<![0-9&<])>>?\s*([^\s&|;<>]+)")
+_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _managed(kb: Kb) -> set[str]:
+    return set(managed_files(kb.config.mode))
+
+
+def protected_reason(kb: Kb, path: Path) -> str | None:
+    """Say why an agent must not write this path, or None if it may."""
+    path = path.resolve()
+    if not path.is_relative_to(kb.home):
+        return f"{path} is outside the KB at {kb.home}"
+    rel_home = path.relative_to(kb.home).as_posix()
+    if rel_home in _managed(kb):
+        return f"{rel_home} is managed by keel. Use AGENTS.local.md or settings.local.json"
+    return _kb_reason(kb, path) if path.is_relative_to(kb.root) else None
+
+
+def _kb_reason(kb: Kb, path: Path) -> str | None:
+    rel = path.relative_to(kb.root).as_posix()
+    top = rel.split("/", 1)[0]
+    if top == "raw":
+        return f"{rel} is in raw/. Originals enter only through keel ingest or keel capture"
+    if top in PROTECTED_DIRS:
+        return f"{rel} is a cache. keel index rebuilds it"
+    if any(fnmatch.fnmatch(rel, pattern) for pattern in GENERATED):
+        return f"{rel} is generated. Run keel index"
+    return None
+
+
+def _words(segment: str) -> list[str]:
+    try:
+        words = shlex.split(segment)
+    except ValueError:
+        words = segment.split()
+    while words and _ASSIGNMENT.match(words[0]):
+        words.pop(0)
+    return words
+
+
+def _bash_reason(kb: Kb, command: str, cwd: Path) -> str | None:
+    """Best-effort check of a shell command; lint's raw hash check is the backstop."""
+    for segment in _SEGMENT.split(command):
+        words = _words(segment)
+        if not words or Path(words[0]).name == "keel":
+            continue
+        program = Path(words[0]).name
+        if program == "cd" and len(words) > 1:
+            cwd = (cwd / words[1]).resolve()
+            continue
+        targets = _REDIRECT.findall(segment)
+        if program in WRITERS or (program == "sed" and any(w.startswith("-i") for w in words)):
+            targets += [w for w in words[1:] if not w.startswith("-")]
+        if program in INTERPRETERS:
+            mentioned = [d for d in PROTECTED_DIRS if f"{d}/" in segment]
+            if mentioned:
+                return f"a {program} command that touches {mentioned[0]}/ may change originals"
+        for target in targets:
+            reason = protected_reason(kb, cwd / target)
+            if reason and not reason.endswith(f"outside the KB at {kb.home}"):
+                return reason
+    return None
+
+
+def check_tool_call(kb: Kb, tool: str, tool_input: dict[str, object], cwd: Path) -> str | None:
+    """Return why this tool call must be blocked, or None to let it run."""
+    field = FILE_TOOLS.get(tool) or NOTEBOOK_TOOLS.get(tool)
+    if field:
+        return protected_reason(kb, cwd / str(tool_input.get(field, "")))
+    if tool == "Bash":
+        return _bash_reason(kb, str(tool_input.get("command", "")), cwd)
+    return None

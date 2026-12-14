@@ -46,6 +46,7 @@ def managed_files(mode: str) -> dict[str, str]:
         "AGENTS.md": (ASSETS / "AGENTS.md").read_text(encoding="utf-8"),
         "CLAUDE.md": (ASSETS / "CLAUDE.md").read_text(encoding="utf-8"),
     }
+    files[".claude/settings.json"] = (ASSETS / "settings.json").read_text(encoding="utf-8")
     for skill in sorted((ASSETS / "skills").glob("*/SKILL.md")):
         files[f".claude/skills/{skill.parent.name}/SKILL.md"] = skill.read_text(encoding="utf-8")
     if mode == "git":
@@ -108,7 +109,6 @@ def init(target: Path, mode: str, name: str | None, *, demo: bool) -> list[str]:
     )
     once = {
         "AGENTS.local.md": "AGENTS.local.md",
-        ".claude/settings.json": "settings.json",
         ".gitignore": "gitignore",
     }
     for rel, asset in once.items():

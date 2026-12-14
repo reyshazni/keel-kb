@@ -10,7 +10,7 @@ Any agent that can run a shell command works with keel-kb. It needs two things i
 
 To add knowledge with an agent other than Claude Code, tell it: "Follow .claude/skills/kb-add/SKILL.md". The skill is plain markdown with commands.
 
-Allow the agent to run `keel`. Do not let it edit `raw/`, `data/`, `.index/`, or the generated `INDEX.md` files. `.claude/settings.json` shows these rules for Claude Code.
+Allow the agent to run `keel`. In Claude Code, the `keel hook pre-tool` hook in `.claude/settings.json` blocks writes to `raw/`, caches, generated files, and files keel manages. Other agents have no such hook, so `keel lint` still checks the `raw/` hashes. Do not let it edit `raw/`, `data/`, `.index/`, or the generated `INDEX.md` files. `.claude/settings.json` shows these rules for Claude Code.
 
 Test it with two questions:
 

@@ -1,0 +1,83 @@
+"""Checks that fail if the write guard lets an agent change originals, caches, or keel's files."""
+
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+import unittest.mock
+from collections.abc import Mapping
+from pathlib import Path
+
+from keel import cli
+from keel.guard import check_tool_call
+from keel.kb import Kb
+
+
+class GuardTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name) / "kb"
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["init", str(self.home), "--mode", "git"])
+        self.kb = Kb.load(self.home)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def blocked(self, tool: str, **tool_input: str) -> bool:
+        return check_tool_call(self.kb, tool, dict(tool_input), self.home) is not None
+
+    def test_file_tools(self) -> None:
+        for path in (
+            "raw/x.md",
+            "data/kb.duckdb",
+            "kb/index.md",
+            "kb/docs/sales/INDEX.md",
+            "AGENTS.md",
+            ".claude/settings.json",
+            ".claude/skills/kb-add/SKILL.md",
+            "/etc/hosts",
+        ):
+            self.assertTrue(self.blocked("Write", file_path=path), path)
+        for path in ("kb/docs/sales/refund.md", "AGENTS.local.md", ".claude/settings.local.json"):
+            self.assertFalse(self.blocked("Edit", file_path=path), path)
+
+    def test_bash(self) -> None:
+        for command in (
+            "cp ~/x.pdf raw/x.pdf",
+            "echo hi > raw/a.md",
+            "sed -i s/a/b/ raw/a.md",
+            "rm -rf data",
+            "python3 -c \"open('raw/a','w')\"",
+            "cd kb && echo x >> index.md",
+        ):
+            self.assertTrue(self.blocked("Bash", command=command), command)
+        for command in (
+            "keel ingest ~/x.pdf --domain sales",
+            "cat raw/a.md",
+            "rg refund raw/",
+            "echo hi > /tmp/x",
+            "git diff 2>&1 | head",
+        ):
+            self.assertFalse(self.blocked("Bash", command=command), command)
+
+    def test_hook_exit_codes(self) -> None:
+        def hook(event: Mapping[str, object]) -> int:
+            stdin, err = io.StringIO(json.dumps(event)), io.StringIO()
+            with contextlib.redirect_stderr(err), unittest.mock.patch("sys.stdin", stdin):
+                return cli.main(["hook", "pre-tool"])
+
+        blocked = {
+            "cwd": str(self.home),
+            "tool_name": "Write",
+            "tool_input": {"file_path": "raw/x"},
+        }
+        allowed = {**blocked, "tool_input": {"file_path": "kb/docs/a.md"}}
+        self.assertEqual(hook(blocked), 2)
+        self.assertEqual(hook(allowed), 0)
+        self.assertEqual(hook({**blocked, "cwd": self.tmp.name}), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

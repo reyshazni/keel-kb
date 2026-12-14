@@ -26,7 +26,7 @@ Pick any folder name. keel does not depend on it. `keel init` writes these files
 | `kb/glossary.md` | Your terms and their aliases | You and your agent |
 | `evals/golden.jsonl` | Questions that check search | You |
 | `AGENTS.local.md` | Rules for this KB only | You |
-| `AGENTS.md`, `CLAUDE.md`, `.claude/skills/` | How agents use the KB | keel, on `keel upgrade` |
+| `AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, `.claude/settings.json` | How agents use the KB, and the hook that blocks writes to `raw/` and generated files | keel, on `keel upgrade` |
 | `.github/workflows/keel.yml` (git mode) | Checks on every pull request | keel, on `keel upgrade` |
 
 For `git` mode, make the folder a new private repository: `git init`, then add a remote and push. The KB is its own repository. It is not a fork of keel-kb, so your notes never go to the keel-kb repository.

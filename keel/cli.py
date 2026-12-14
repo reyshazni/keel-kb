@@ -7,8 +7,9 @@ import sys
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
-from keel import __version__, db, graph, project
+from keel import __version__, db, graph, guard, project
 from keel.connectors import is_connector
 from keel.errors import KeelError
 from keel.evals import run_eval
@@ -334,6 +335,29 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _hook(args: argparse.Namespace) -> int:
+    """Claude Code PreToolUse hook: exit 2 blocks the call, and stderr tells the agent why."""
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        print("keel hook: no JSON on stdin", file=sys.stderr)
+        return 1
+    reason = _hook_reason(args.folder, event)
+    if reason is None:
+        return 0
+    print(f"keel blocked this: {reason}", file=sys.stderr)
+    return 2
+
+
+def _hook_reason(folder: Path | None, event: dict[str, Any]) -> str | None:
+    cwd = Path(event.get("cwd") or Path.cwd())
+    try:
+        kb = Kb.load(folder or cwd)
+    except KeelError:
+        return None
+    return guard.check_tool_call(kb, event.get("tool_name", ""), event.get("tool_input") or {}, cwd)
+
+
 def _hints(args: argparse.Namespace) -> int:
     print(project.hints(args.kind))
     return 0
@@ -353,6 +377,10 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--name", help="KB name, default the folder name")
     sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
     sub.set_defaults(standalone=_init)
+
+    sub = commands.add_parser("hook", help="agent hook entry points, for .claude/settings.json")
+    sub.add_argument("event", choices=["pre-tool"])
+    sub.set_defaults(standalone=_hook)
 
     sub = commands.add_parser("hints", help="probe hints for connector cards")
     sub.add_argument("kind", nargs="?", help="postgres, bigquery, grafana, kubernetes")

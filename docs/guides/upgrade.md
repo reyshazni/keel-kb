@@ -30,10 +30,10 @@ keel lint
 | keel upgrade changes | keel upgrade never changes |
 |---|---|
 | `AGENTS.md`, `CLAUDE.md` | `kb/`, `raw/`, `evals/` |
-| `.claude/skills/kb-*/SKILL.md` | `keel.yaml` |
-| `.github/workflows/keel.yml` (git mode) | `AGENTS.local.md`, `.claude/settings.json` |
+| `.claude/skills/kb-*/SKILL.md`, `.claude/settings.json` | `keel.yaml` |
+| `.github/workflows/keel.yml` (git mode) | `AGENTS.local.md`, `.claude/settings.local.json` |
 
-Put your own agent rules in `AGENTS.local.md`. If you edit `AGENTS.md`, the next `keel upgrade` replaces your edit. In `git` mode, commit the upgrade like any other change. CI runs `keel upgrade --check` and fails when the files are out of date.
+Put your own agent rules in `AGENTS.local.md`, and your own Claude Code settings in `.claude/settings.local.json`. Claude Code merges it with `settings.json`. If you edit `AGENTS.md`, the next `keel upgrade` replaces your edit. In `git` mode, commit the upgrade like any other change. CI runs `keel upgrade --check` and fails when the files are out of date.
 
 ## Versions
 
