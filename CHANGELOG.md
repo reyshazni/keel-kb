@@ -2,6 +2,7 @@
 
 ## 0.1.0 (unreleased)
 
+- Benchmark: independent results on Kubernetes + Stack Overflow, BEIR SciFact and NFCorpus, MIRACL en, es, id, ja, zh, and a FiQA scale test, with 95% intervals and significance tests.
 - Code: `keel/` is a typed package of small modules instead of one `cli.py` file. Output, exit codes, and generated files are unchanged. `bin/keel` runs `python3 -P -m keel`, so a `keel` folder in the working directory cannot replace the real package.
 - Code standard: ruff (every rule), mypy strict, and one-line comments and docstrings, set in `pyproject.toml`. CI runs it in a `code` job. An agent hook runs it after each edit to a `.py` file. `bin/setup --dev` installs the tools.
 - Data-dictionary `table:` names must be letters, digits, and underscores before they reach SQL.
