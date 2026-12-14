@@ -73,7 +73,7 @@ Your own KB is a separate folder: `keel init my-kb`. Upgrades never touch your n
 
 ## Status
 
-Version 0.2, the first release on PyPI. Before 1.0, a minor version can change the note format, and the [changelog](CHANGELOG.md) lists the upgrade steps first. The CLI and the note format are stable enough to try. Answer-quality benchmarks are still in progress, and the [benchmark page](https://reyshazni.github.io/keel-kb/concepts/benchmark/) says what is measured and what is not.
+Version 0.2, the first release on PyPI. Before 1.0, a minor version can change the note format, and the [changelog](CHANGELOG.md) lists the upgrade steps first. The CLI and the note format are stable enough to try. The [benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) measures retrieval only.
 
 ---
 

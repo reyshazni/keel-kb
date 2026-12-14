@@ -33,4 +33,4 @@
 - PII packs `default` and `id`. Card numbers pass a Luhn check, so ISBNs and order numbers do not block.
 - `bin/setup` never uses sudo. PDF, Word, and PowerPoint import is opt-in: `bin/setup --with-ingest`.
 - Demo KB `examples/acme-kb`. Skills `kb-add`, `kb-capture`, `kb-review`. A generic `note` template.
-- Docs site: Getting started, Guides, Concepts, Reference. Retrieval benchmark (Track A).
+- Docs site: Getting started, Guides, Concepts, Reference. Retrieval benchmark.

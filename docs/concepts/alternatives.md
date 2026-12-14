@@ -28,6 +28,6 @@ Rows were checked against each project's own page on 2026-12-14.
 | Keyword search | It misses some paraphrased questions: 75% hit@5 in the [benchmark](benchmark.md), against 88% for embeddings |
 | No web UI | You work through an agent or a terminal |
 | Git has no per-file read permission | One repository per audience |
-| Small scale tested | Large KBs are not benchmarked yet |
+| Slow past about 10,000 docs | 13.6 s per search at 57,638 docs. See [Scale](benchmark.md#scale) |
 | Regex PII patterns | Common formats only. Read every change |
-| Answer quality not benchmarked yet | Track B in the [benchmark](benchmark.md) is planned |
+| Answer quality is not benchmarked | The [benchmark](benchmark.md) measures retrieval only |
