@@ -5,7 +5,7 @@
 | Need | Check with | Get it |
 |---|---|---|
 | git 2.42 or newer | `git --version` | macOS: `brew install git`. Ubuntu: `sudo apt-get install git` |
-| Python 3.9 or newer | `python3 --version` | macOS: `xcode-select --install`. Ubuntu: `sudo apt-get install python3` |
+| Python 3.11 or newer | `python3 --version` | macOS: `xcode-select --install`. Ubuntu: `sudo apt-get install python3` |
 | An AI agent that runs commands | | Claude Code, Codex CLI, Cursor, Gemini CLI, or Aider |
 
 keel-kb runs on macOS and Linux. On Windows, use WSL.

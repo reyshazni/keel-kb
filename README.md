@@ -38,7 +38,7 @@ These come from the demo KB in `examples/acme-kb`, a fictional 12-person bike sh
 
 ## Install
 
-Needs git 2.42 or newer and Python 3.9 or newer, on macOS or Linux.
+Needs git 2.42 or newer and Python 3.11 or newer, on macOS or Linux.
 
 ```sh
 git clone https://github.com/reyshazni/keel-kb.git

@@ -15,7 +15,7 @@ flowchart LR
 | Path | What it holds |
 |---|---|
 | `keel.yaml` | KB name, `kb_root`, languages, domains, PII packs, review period |
-| `bin/keel`, `keel/cli.py` | The CLI. Stdlib Python 3.9+. DuckDB and markitdown are optional |
+| `bin/keel`, `keel/cli.py` | The CLI. Stdlib Python 3.11+. DuckDB and markitdown are optional |
 | `<kb_root>/kb/` | Source of truth: `docs/<domain>/`, `decisions/`, `sources/` (pointer cards), `data-dictionary/`, `glossary.md` |
 | `<kb_root>/raw/` | Immutable originals with `MANIFEST.csv` (sha256) |
 | `<kb_root>/evals/golden.jsonl` | Retrieval regression cases |

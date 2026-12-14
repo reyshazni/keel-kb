@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """keel: the single read/write front door to a keel-kb knowledge base.
 
-Stdlib only (Python 3.9+). Optional extras:
+Stdlib only (Python 3.11+). Optional extras:
   - ripgrep (rg)             faster search prefilter
   - duckdb (pip)             `keel sql`, `keel schema`, Excel ingest
   - markitdown / docling     PDF / DOCX / PPTX conversion on ingest
