@@ -72,6 +72,7 @@ class Config:
     pii_mask: str
     pii_mask_keep: int
     agents: tuple[str, ...] = AGENTS
+    repos: tuple[str, ...] = ()
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -93,6 +94,7 @@ class Config:
             pii_mask=_text(raw, "pii_mask", "label"),
             pii_mask_keep=int(_text(raw, "pii_mask_keep", "3")),
             agents=tuple(as_list(raw["agents"])) if "agents" in raw else AGENTS,
+            repos=tuple(as_list(raw.get("repos"))),
         )
         if config.mode not in MODES:
             msg = f"keel.yaml mode must be git or local, got '{config.mode}'"
@@ -164,11 +166,19 @@ class GlossaryRow:
 
 
 def find_home(start: Path) -> Path:
-    """Return the nearest folder at or above start that holds keel.yaml, the way git finds .git."""
+    """Return the nearest folder at or above start with keel.yaml, else the one KB just below it."""
     start = start.resolve()
     for folder in (start, *start.parents):
         if (folder / CONFIG).is_file():
             return folder
+    # A workspace holds the KB one level down, next to the code repositories.
+    below = sorted(p.parent for p in start.glob(f"*/{CONFIG}"))
+    if len(below) == 1:
+        return below[0]
+    if below:
+        names = ", ".join(p.name for p in below)
+        msg = f"{start} holds several KBs ({names}). Pass -C <folder>"
+        raise KeelError(msg)
     msg = f"no {CONFIG} in {start} or above. Run `keel init <folder>`, or pass -C <folder>"
     raise KeelError(msg)
 

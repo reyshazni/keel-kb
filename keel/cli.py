@@ -9,7 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from keel import __version__, db, graph, guard, project, ui
+from keel import __version__, db, graph, guard, project, ui, workspace
 from keel.connectors import is_connector
 from keel.errors import KeelError
 from keel.evals import run_eval
@@ -396,6 +396,11 @@ def _init_choices(args: argparse.Namespace) -> tuple[str, tuple[str, ...]]:
 
 def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
     changes = project.upgrade(kb, check=args.check)
+    if workspace.is_set_up(kb):
+        changes += [
+            project.Change(f"../{c.path}", c.old, c.new)
+            for c in workspace.workspace(kb, check=args.check)[1]
+        ]
     for change in changes:
         print(change.diff() or f"new file: {change.path}")
     if not changes:
@@ -407,6 +412,20 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
     print(
         f"updated {len(changes)} files keel manages. Your notes, raw/, and keel.yaml are unchanged."
     )
+    return 0
+
+
+def _workspace(kb: Kb, args: argparse.Namespace) -> int:
+    cloned, changes = workspace.workspace(kb, check=args.check)
+    root = kb.home.parent
+    for name in cloned:
+        ui.ok(f"cloned {name}")
+    if args.check:
+        for change in changes:
+            print(change.diff() or f"new file: {change.path}")
+        return 1 if changes else 0
+    ui.ok(f"workspace ready: {root}", f"{len(changes)} files written")
+    ui.info(f"Start your agent in {root}: cd {root} && claude (or codex, or agy)")
     return 0
 
 
@@ -422,7 +441,10 @@ def _hook(args: argparse.Namespace) -> int:
     call = event["toolCall"] if antigravity else {}
     tool = call.get("name", "") if antigravity else event.get("tool_name", "")
     tool_input = (call.get("args") if antigravity else event.get("tool_input")) or {}
-    reason = _hook_reason(args.folder, Path(event.get("cwd") or Path.cwd()), tool, tool_input)
+    cwd = Path(event.get("cwd") or Path.cwd())
+    # Antigravity runs hooks in the folder of hooks.json, so -C is relative to the agent's cwd.
+    folder = cwd / args.folder if args.folder else None
+    reason = _hook_reason(folder, cwd, tool, tool_input)
     if reason is None:
         return 0
     if antigravity:
@@ -539,6 +561,11 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub.add_argument(
         "--fix-pii", action="store_true", help="mask matches of mask rules in kb/ docs"
     )
+
+    sub = command(
+        "workspace", _workspace, "set up the KB's parent folder as the place to start your agent"
+    )
+    sub.add_argument("--check", action="store_true", help="show the diff, change nothing")
 
     sub = command("upgrade", _upgrade, "refresh AGENTS.md, skills, and CI that keel manages")
     sub.add_argument(

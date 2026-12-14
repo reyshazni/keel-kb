@@ -12,6 +12,7 @@ PROTECTED_DIRS = ("raw", "data", ".index")
 GENERATED = ("kb/index.md", "kb/docs/*/INDEX*.md", "registry.yaml")
 # Agent settings can switch hooks off or add MCP servers, so only a person edits them.
 AGENT_CONFIG = (".claude/*.json", ".codex/*", ".agents/*.json", ".mcp.json")
+WORKSPACE_CONFIG = (*AGENT_CONFIG, ".agents/*", ".claude/skills/kb-*", "AGENTS.md", "CLAUDE.md")
 # Tool name to the input field with the path: Claude Code, then Antigravity.
 FILE_TOOLS = {
     "Edit": "file_path",
@@ -45,8 +46,12 @@ def _managed(kb: Kb) -> set[str]:
 def protected_reason(kb: Kb, path: Path) -> str | None:
     """Say why an agent must not write this path, or None if it may."""
     path = path.resolve()
-    # Code in repositories added to the session is outside the KB; agent permissions cover it.
+    root = kb.home.parent
     if not path.is_relative_to(kb.home):
+        # The workspace's own agent files sit next to the KB; code there is the agent's to change.
+        rel_root = path.relative_to(root).as_posix() if path.is_relative_to(root) else None
+        if rel_root and any(fnmatch.fnmatch(rel_root, p) for p in WORKSPACE_CONFIG):
+            return f"{rel_root} is the workspace's agent configuration. Run keel workspace"
         return None
     rel_home = path.relative_to(kb.home).as_posix()
     if rel_home in _managed(kb):

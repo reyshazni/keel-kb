@@ -86,11 +86,11 @@ def _write(home: Path, rel: str, text: str) -> None:
 def keel_wrote(text: str) -> bool:
     """Tell a file keel wrote from one a person or another tool wrote, by keel's marker."""
     # Settings files from before the hook existed carry only keel's allow rules.
-    markers = ("Managed by keel", "keel hook pre-tool", "Bash(keel search")
+    markers = ("Managed by keel", "hook pre-tool", "Bash(keel search")
     return any(m in text for m in markers) or text.startswith("---\nname: kb-")
 
 
-def _refuse_foreign(home: Path, paths: list[str]) -> None:
+def refuse_foreign(home: Path, paths: list[str]) -> None:
     """Stop before keel replaces files that someone else wrote."""
     if paths:
         msg = (
@@ -104,7 +104,7 @@ def _refuse_foreign(home: Path, paths: list[str]) -> None:
 def upgrade(kb: Kb, *, check: bool) -> list[Change]:
     """Return the managed files that differ from this keel version, and write them unless check."""
     changes = pending_changes(kb.home, kb.config.mode, kb.config.agents)
-    _refuse_foreign(kb.home, [c.path for c in changes if c.old and not keel_wrote(c.old)])
+    refuse_foreign(kb.home, [c.path for c in changes if c.old and not keel_wrote(c.old)])
     if not check:
         for change in changes:
             _write(kb.home, change.path, change.new)
@@ -149,7 +149,7 @@ def init(
         msg = f"{target} is not empty. The demo needs an empty or new folder"
         raise KeelError(msg)
     files = managed_files("git" if demo else mode, agents)
-    _refuse_foreign(
+    refuse_foreign(
         target,
         [
             rel
