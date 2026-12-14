@@ -1,6 +1,6 @@
 ---
 name: kb-add
-description: Add or update knowledge from the user's chat text or from a file (PDF, DOCX, PPTX, Excel, CSV). Use without being asked whenever the user states a fact worth keeping (a rule, process step, approver, number, deadline, fee, owner, decision) instead of asking a question, shares or names a file to keep, corrects something in the KB, or answers a "Not in the KB" gap. Also on /kb-add, "add to KB", "update the note", "this is the rule now". Example triggers in other languages (edit them for yours, see docs/guides/customize.md): Spanish "guarda esto en la KB", "la regla es"; Indonesian "simpan ke knowledge", "catat ini".
+description: Add or update knowledge from the user's chat text or from a file (PDF, DOCX, PPTX, Excel, CSV). Use without being asked whenever the user states a fact worth keeping (a rule, process step, approver, number, deadline, fee, owner, decision) instead of asking a question, shares or names a file to keep, corrects something in the KB, or answers a "Not in the KB" gap. Also on /kb-add, "add to KB", "update the note", "this is the rule now". Example triggers in other languages (edit them for yours, see https://reyshazni.github.io/keel-kb/guides/customize/): Spanish "guarda esto en la KB", "la regla es"; Indonesian "simpan ke knowledge", "catat ini".
 ---
 
 # kb-add

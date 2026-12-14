@@ -1,7 +1,7 @@
 """Track A retrieval benchmark: same corpus, same questions, every system offline, zero LLM tokens.
 
 Run: bench/setup.sh && bench/.work/venv/bin/python bench/run.py
-Writes bench/results/retrieval.json and prints a markdown table. See docs/explanation/benchmark.md.
+Writes bench/results/retrieval.json and prints a markdown table. See https://reyshazni.github.io/keel-kb/concepts/benchmark/.
 """
 import json
 import os

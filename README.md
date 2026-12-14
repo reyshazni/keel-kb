@@ -47,13 +47,30 @@ These come from the demo KB in `examples/acme-kb`, a fictional 12-person bike sh
 
 Needs git 2.42 or newer and Python 3.11 or newer, on macOS or Linux.
 
+### Ask your agent
+
+Paste this into Claude Code, Codex, Cursor, Gemini CLI, or any agent that can run commands:
+
+```text
+Install keel-kb for me and get it ready to use.
+
+1. Check that git is 2.42 or newer and Python is 3.11 or newer. If one is missing or too old, tell me the exact command to install it on my system, then stop.
+2. Clone https://github.com/reyshazni/keel-kb.git into a folder named keel-kb and work inside it.
+3. Run bin/setup. The last line must be SETUP OK. If a line starts with SETUP FAILED, show it to me and do what it says.
+4. Read AGENTS.md and follow it from now on.
+5. Show me it works: answer "How much is a tune-up?" from the demo KB, with its source.
+6. Ask me whether I want my own KB in local mode (personal notes on this device, no git) or git mode (shared, every change reviewed). Then set it up with https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/.
+```
+
+### Manual
+
 ```sh
 git clone https://github.com/reyshazni/keel-kb.git
 cd keel-kb
 bin/setup
 ```
 
-Then open your agent in the folder and ask something. Or run the commands yourself:
+The last line is `SETUP OK`. Then open your agent in the folder and ask something, or run the commands yourself:
 
 ```sh
 bin/keel search "refund"

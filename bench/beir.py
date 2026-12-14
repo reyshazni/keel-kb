@@ -55,7 +55,7 @@ def load_beir(name, sample_queries=0, max_docs=0, seed=7):
     and random other docs up to `max_docs` (the other docs act as distractors)."""
     root = WORK / "beir" / name
     if not root.exists():
-        sys.exit("missing {}: download it, see docs/concepts/benchmark.md".format(root))
+        sys.exit("missing {}: download it, see https://reyshazni.github.io/keel-kb/concepts/benchmark/".format(root))
     docs = []
     for line in open(root / "corpus.jsonl", encoding="utf-8"):
         d = json.loads(line)

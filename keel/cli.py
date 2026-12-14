@@ -47,7 +47,7 @@ RELATIONS = {
     "superseded_by": "replaced by",
 }
 # Question words dropped from queries, per language in keel.yaml `languages`.
-# To add a language, add a line here (see docs/guides/customize.md).
+# To add a language, add a line here (see https://reyshazni.github.io/keel-kb/guides/customize/).
 STOPWORDS_BY_LANG = {
     "en": "a an the of to in on for and or is are be with how what when who which do does can i we our "
           "my at by from as it this that",
@@ -447,7 +447,7 @@ def cmd_glossary(a):
         print("{}  [{}]  {}".format(r["term"], ", ".join(r["aliases"]), r["meaning"]))
 
 
-# Every connector card has the same parts, whatever the tool (docs/reference/doc-format.md#connector-cards).
+# Every connector card has the same parts, whatever the tool (https://reyshazni.github.io/keel-kb/reference/doc-format/#connector-cards).
 CONNECTOR_FIELDS = ["tool", "scope", "credentials", "last_verified"]
 CONNECTOR_SECTIONS = ["What lives here", "How to query", "Rules"]
 # ponytail: one fixed re-verify window for every connector; make it per card if some change faster.
@@ -1227,7 +1227,7 @@ def cmd_new(a):
 def cmd_eval(a):
     f = EVALS
     if not f.exists():
-        print("No eval cases yet. Add questions to evals/golden.jsonl, see docs/guides/start-your-own-kb.md.")
+        print("No eval cases yet. Add questions to evals/golden.jsonl, see https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/.")
         return
     cases = [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("//")]
     hits, rr, misses, total = 0, 0.0, [], 0

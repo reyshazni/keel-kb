@@ -5,6 +5,7 @@ site_url = "https://reyshazni.github.io/keel-kb/"
 repo_url = "https://github.com/reyshazni/keel-kb"
 repo_name = "reyshazni/keel-kb"
 edit_uri = "edit/main/docs/"
+extra_css = ["assets/extra.css"]
 copyright = "MIT License, keel-kb contributors"
 nav = [
   { "Home" = "index.md" },

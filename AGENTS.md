@@ -115,7 +115,7 @@ flowchart LR
 ## Writing rules in short
 
 - One topic per doc, under about 800 words. SOP titles start with a verb.
-- Required frontmatter: `id`, `title`, `summary`, `type`, `domain`, `owner`, `status`, `classification`, `sources`, `last_reviewed`, `review_by`, `aliases`. See `docs/reference/doc-format.md`.
+- Required frontmatter: `id`, `title`, `summary`, `type`, `domain`, `owner`, `status`, `classification`, `sources`, `last_reviewed`, `review_by`, `aliases`. See `https://reyshazni.github.io/keel-kb/reference/doc-format/`.
 - An `id` never changes. Rename the title, not the id.
 - Search before you write. Update the existing doc instead of making a duplicate.
 - If new information conflicts with a doc, stop and ask the user.

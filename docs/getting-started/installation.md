@@ -12,13 +12,32 @@ keel-kb runs on macOS and Linux. On Windows, use WSL.
 
 ## Install
 
-```sh
-git clone https://github.com/reyshazni/keel-kb.git
-cd keel-kb
-bin/setup
-```
+=== "Ask your agent"
 
-The last line is `SETUP OK`. Without git, download the ZIP from GitHub instead of cloning, and use `mode: local`. If you prefer, open your agent in the folder and type "setup". It runs `bin/setup` for you.
+    Paste this into Claude Code, Codex, Cursor, Gemini CLI, or any agent that can run commands:
+
+    ```text
+    Install keel-kb for me and get it ready to use.
+
+    1. Check that git is 2.42 or newer and Python is 3.11 or newer. If one is missing or too old, tell me the exact command to install it on my system, then stop.
+    2. Clone https://github.com/reyshazni/keel-kb.git into a folder named keel-kb and work inside it.
+    3. Run bin/setup. The last line must be SETUP OK. If a line starts with SETUP FAILED, show it to me and do what it says.
+    4. Read AGENTS.md and follow it from now on.
+    5. Show me it works: answer "How much is a tune-up?" from the demo KB, with its source.
+    6. Ask me whether I want my own KB in local mode (personal notes on this device, no git) or git mode (shared, every change reviewed). Then set it up with https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/.
+    ```
+
+=== "Manual"
+
+    ```sh
+    git clone https://github.com/reyshazni/keel-kb.git
+    cd keel-kb
+    bin/setup
+    ```
+
+    The last line is `SETUP OK`. Then open your agent in the `keel-kb` folder and ask a question.
+
+Without git, download the ZIP from GitHub instead of cloning, and use `mode: local`.
 
 `bin/setup` is safe to run again. It does these steps:
 
