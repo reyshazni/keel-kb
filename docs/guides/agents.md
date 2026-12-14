@@ -86,6 +86,10 @@ After a `keel upgrade` that changes a hook, the agent can ask again.
 | Codex | `~/.codex/config.toml` or `~/.codex/hooks.json` |
 | Antigravity | `~/.gemini/config/hooks.json`, or a `.agents/rules/*.md` file for rules |
 
+The guard blocks the agent from writing agent settings: `.claude/*.json`, `.codex/`, `.agents/*.json`, and `.mcp.json`. These files can switch hooks off or add MCP servers, so a document that tricks the agent cannot change them. You edit them yourself.
+
+If a teammate does not have `keel` installed, the hook command fails. Claude Code, Codex, and Antigravity then let the tool call run, so nobody is locked out, but that teammate has no guard. Install keel to turn it on.
+
 ## Other agents
 
 An agent that is not on the list can still use the KB if it can run a shell command. Tell it once: "Read AGENTS.md and AGENTS.local.md, and follow the answer protocol." To add knowledge, tell it: "Follow .agents/skills/kb-add/SKILL.md".

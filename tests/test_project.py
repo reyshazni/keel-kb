@@ -65,6 +65,41 @@ class InitTest(unittest.TestCase):
             keel("-C", f"{tmp}/team-kb", "upgrade")
             self.assertEqual(readme.read_text(), "# Ours\n")
 
+    def test_init_never_replaces_an_agent_setup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "repo"
+            (home / ".claude").mkdir(parents=True)
+            (home / "AGENTS.md").write_text("my rules\n")
+            (home / ".claude" / "settings.json").write_text("{}\n")
+            code, out = keel("init", str(home))
+            self.assertEqual(code, 1)
+            self.assertIn(".claude/settings.json, AGENTS.md", out)
+            self.assertEqual((home / "AGENTS.md").read_text(), "my rules\n")
+            self.assertFalse((home / "keel.yaml").exists())
+
+    def test_init_keeps_files_that_are_already_there(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "repo"
+            (home / "kb").mkdir(parents=True)
+            (home / "kb" / "glossary.md").write_text("my terms\n")
+            (home / ".gitignore").write_text("node_modules/")
+            self.assertEqual(keel("init", str(home), "--agents", "codex")[0], 0)
+            self.assertEqual((home / "kb" / "glossary.md").read_text(), "my terms\n")
+            ignore = (home / ".gitignore").read_text().splitlines()
+            self.assertEqual(ignore[0], "node_modules/")
+            self.assertIn(".env", ignore)
+            self.assertIn(".index/", ignore)
+
+    def test_init_refuses_the_home_folder(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            unittest.mock.patch.object(Path, "home", return_value=Path(tmp)),
+        ):
+            code, out = keel("init", tmp)
+            self.assertEqual(code, 1)
+            self.assertIn("home folder", out)
+            self.assertFalse((Path(tmp) / ".codex").exists())
+
     def test_init_refuses_an_existing_kb(self) -> None:
         self.assertEqual(keel("init", str(DEMO))[0], 1)
 
@@ -77,13 +112,26 @@ class UpgradeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             keel("init", f"{tmp}/kb", "--mode", "local")
             home = Path(tmp) / "kb"
-            (home / "AGENTS.md").write_text("edited by hand\n")
+            agents_md = home / "AGENTS.md"
+            agents_md.write_text(agents_md.read_text() + "edited by hand\n")
             (home / "AGENTS.local.md").write_text("my rules\n")
             self.assertEqual(keel("-C", str(home), "upgrade", "--check")[0], 1)
             self.assertEqual(keel("-C", str(home), "upgrade")[0], 0)
             self.assertEqual((home / "AGENTS.md").read_text(), managed_files("local")["AGENTS.md"])
             self.assertEqual((home / "AGENTS.local.md").read_text(), "my rules\n")
             self.assertEqual(keel("-C", str(home), "upgrade", "--check")[0], 0)
+
+    def test_upgrade_never_replaces_a_file_keel_did_not_write(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            keel("init", f"{tmp}/kb", "--mode", "local", "--agents", "codex")
+            home = Path(tmp) / "kb"
+            (home / "CLAUDE.md").write_text("my own rules\n")
+            config = home / "keel.yaml"
+            config.write_text(config.read_text().replace("[codex]", "[codex, claude]"))
+            code, out = keel("-C", str(home), "upgrade")
+            self.assertEqual(code, 1)
+            self.assertIn("CLAUDE.md, not written by keel", out)
+            self.assertEqual((home / "CLAUDE.md").read_text(), "my own rules\n")
 
 
 class DiscoveryTest(unittest.TestCase):
@@ -144,6 +192,7 @@ class ProposeTest(unittest.TestCase):
             (home / "kb" / "docs" / "ops").mkdir(parents=True)
             (home / "kb" / "docs" / "ops" / "a.md").write_text(f"---\n{note}\n---\n\nx\n")
             (home / "scratch.txt").write_text("not knowledge")
+            subprocess.run([*git, "add", "scratch.txt"], check=True)
             env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com"}
             env |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
             with unittest.mock.patch.dict("os.environ", env):
@@ -153,6 +202,9 @@ class ProposeTest(unittest.TestCase):
             files = subprocess.run(show, capture_output=True, text=True, check=True).stdout
             self.assertIn("kb/docs/ops/a.md", files)
             self.assertNotIn("scratch.txt", files)
+            cached = [*git, "diff", "--cached", "--name-only"]
+            staged = subprocess.run(cached, capture_output=True, text=True, check=True).stdout
+            self.assertIn("scratch.txt", staged)
 
 
 class VersionTest(unittest.TestCase):

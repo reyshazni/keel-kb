@@ -83,9 +83,28 @@ def _write(home: Path, rel: str, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def keel_wrote(text: str) -> bool:
+    """Tell a file keel wrote from one a person or another tool wrote, by keel's marker."""
+    # Settings files from before the hook existed carry only keel's allow rules.
+    markers = ("Managed by keel", "keel hook pre-tool", "Bash(keel search")
+    return any(m in text for m in markers) or text.startswith("---\nname: kb-")
+
+
+def _refuse_foreign(home: Path, paths: list[str]) -> None:
+    """Stop before keel replaces files that someone else wrote."""
+    if paths:
+        msg = (
+            f"{home} already has {', '.join(sorted(paths))}, not written by keel. keel would "
+            "replace them. Move your rules into AGENTS.local.md and your Claude Code settings "
+            "into .claude/settings.local.json, delete the old files, then run keel again"
+        )
+        raise KeelError(msg)
+
+
 def upgrade(kb: Kb, *, check: bool) -> list[Change]:
     """Return the managed files that differ from this keel version, and write them unless check."""
     changes = pending_changes(kb.home, kb.config.mode, kb.config.agents)
+    _refuse_foreign(kb.home, [c.path for c in changes if c.old and not keel_wrote(c.old)])
     if not check:
         for change in changes:
             _write(kb.home, change.path, change.new)
@@ -117,12 +136,28 @@ def init(
     if mode not in MODES:
         msg = f"--mode must be git or local, got '{mode}'"
         raise KeelError(msg)
+    if target.resolve() in {Path.home().resolve(), Path(target.resolve().anchor)}:
+        msg = (
+            f"{target} is your home folder or the disk root, where agents keep their own "
+            "settings. Use a new folder, for example: keel init my-kb"
+        )
+        raise KeelError(msg)
     if (target / CONFIG).exists():
         msg = f"{target / CONFIG} exists already. To refresh keel's files there, run: keel upgrade"
         raise KeelError(msg)
     if target.exists() and any(target.iterdir()) and demo:
         msg = f"{target} is not empty. The demo needs an empty or new folder"
         raise KeelError(msg)
+    files = managed_files("git" if demo else mode, agents)
+    _refuse_foreign(
+        target,
+        [
+            rel
+            for rel in files
+            if (target / rel).is_file()
+            and not keel_wrote((target / rel).read_text(encoding="utf-8"))
+        ],
+    )
     target.mkdir(parents=True, exist_ok=True)
     written = (
         _copy_demo(target)
@@ -130,21 +165,32 @@ def init(
         else _write_starter(target, mode, name or target.resolve().name, agents)
     )
     # Written once and owned by the user from then on; keel upgrade never touches them.
-    once = {
-        "README.md": "README.md",
-        "AGENTS.local.md": "AGENTS.local.md",
-        ".gitignore": "gitignore",
-    }
+    once = {"README.md": "README.md", "AGENTS.local.md": "AGENTS.local.md"}
     values = {"name": Kb.load(target).config.name}
     for rel, asset in once.items():
         if not (target / rel).exists():
             _write(target, rel, _fill((ASSETS / asset).read_text(encoding="utf-8"), values))
             written.append(rel)
+    if _merge_gitignore(target):
+        written.append(".gitignore")
     effective_mode = "git" if demo else mode
     for rel, text in managed_files(effective_mode, agents).items():
         _write(target, rel, text)
         written.append(rel)
     return sorted(set(written))
+
+
+def _merge_gitignore(target: Path) -> bool:
+    """Add keel's ignore lines that an existing .gitignore lacks; never remove a line."""
+    path = target / ".gitignore"
+    have = path.read_text(encoding="utf-8") if path.exists() else ""
+    lines = (ASSETS / "gitignore").read_text(encoding="utf-8").splitlines()
+    missing = [line for line in lines if line.strip() and line not in have.splitlines()]
+    if not missing:
+        return False
+    keep = have if not have or have.endswith("\n") else have + "\n"
+    path.write_text(keep + ("\n" if have else "") + "\n".join(missing) + "\n", encoding="utf-8")
+    return True
 
 
 def _write_starter(target: Path, mode: str, name: str, agents: tuple[str, ...]) -> list[str]:
@@ -159,18 +205,22 @@ def _write_starter(target: Path, mode: str, name: str, agents: tuple[str, ...]) 
     _write(target, CONFIG, config)
     kb = Kb.load(target)
     values["review_by"] = kb.review_by().isoformat()
-    _write(
-        target,
-        "kb/glossary.md",
-        _fill((ASSETS / "glossary.md").read_text(encoding="utf-8"), values),
-    )
     golden = (
         '// One JSON per line: {"q": "a question as people ask it", "expect_ids": ["doc-id"]}\n'
     )
-    _write(target, "evals/golden.jsonl", golden)
-    for keep in ("raw/.gitkeep", "inbox/.gitkeep", "kb/docs/.gitkeep"):
-        _write(target, keep, "")
-    return [CONFIG, "kb/glossary.md", "evals/golden.jsonl", "raw/.gitkeep", "inbox/.gitkeep"]
+    starters = {
+        "kb/glossary.md": _fill((ASSETS / "glossary.md").read_text(encoding="utf-8"), values),
+        "evals/golden.jsonl": golden,
+        "raw/.gitkeep": "",
+        "inbox/.gitkeep": "",
+        "kb/docs/.gitkeep": "",
+    }
+    written = [CONFIG]
+    for rel, text in starters.items():
+        if not (target / rel).exists():
+            _write(target, rel, text)
+            written.append(rel)
+    return written
 
 
 def _copy_demo(target: Path) -> list[str]:

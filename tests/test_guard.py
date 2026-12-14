@@ -40,10 +40,13 @@ class GuardTest(unittest.TestCase):
             ".agents/skills/kb-add/SKILL.md",
             ".codex/hooks.json",
             ".agents/hooks.json",
-            "/etc/hosts",
+            ".claude/settings.local.json",
+            ".codex/config.toml",
+            ".agents/mcp_config.json",
+            ".mcp.json",
         ):
             self.assertTrue(self.blocked("Write", file_path=path), path)
-        for path in ("kb/docs/sales/refund.md", "AGENTS.local.md", ".claude/settings.local.json"):
+        for path in ("kb/docs/sales/refund.md", "AGENTS.local.md", "kb/docs/sales/notes.json"):
             self.assertFalse(self.blocked("Edit", file_path=path), path)
 
     def test_bash(self) -> None:
@@ -64,6 +67,16 @@ class GuardTest(unittest.TestCase):
             "git diff 2>&1 | head",
         ):
             self.assertFalse(self.blocked("Bash", command=command), command)
+
+    def test_added_code_repositories_stay_writable(self) -> None:
+        for path in ("../repos/svc/data/seed.sql", "../repos/svc/AGENTS.md", "../repos/svc/raw/x"):
+            self.assertFalse(self.blocked("Write", file_path=path), path)
+        svc = "cd ../repos/svc && "
+        self.assertFalse(self.blocked("Bash", command=svc + "rm -rf data"))
+        self.assertFalse(
+            self.blocked("Bash", command=svc + "python3 manage.py loaddata data/x.json")
+        )
+        self.assertTrue(self.blocked("Bash", command=svc + "rm -rf ../../kb/raw"))
 
     def test_codex_patches(self) -> None:
         def patch(path: str) -> str:

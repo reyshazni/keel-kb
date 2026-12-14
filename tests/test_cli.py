@@ -177,6 +177,19 @@ class IngestTest(unittest.TestCase):
             self.assertEqual(rows[-1]["origin_url"], url)
             self.assertEqual(rows[-1]["source_modified"], "2026-11-30")
 
+    def test_a_second_file_never_replaces_an_edited_draft(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            run_main("init", f"{tmp}/kb", "--mode", "local")
+            for folder, text in (("a", "first report"), ("b", "second report")):
+                (Path(tmp) / folder).mkdir()
+                (Path(tmp) / folder / "report.md").write_text(f"# Report\n\n{text}\n")
+            run_in(f"{tmp}/kb", "ingest", f"{tmp}/a/report.md", "--domain", "sales")
+            draft = Path(tmp) / "kb" / "inbox" / "report.md"
+            draft.write_text(draft.read_text() + "my edits\n")
+            run_in(f"{tmp}/kb", "ingest", f"{tmp}/b/report.md", "--domain", "ops")
+            self.assertIn("my edits", draft.read_text())
+            self.assertIn("second report", (draft.parent / "report-2.md").read_text())
+
     def test_image_links_point_at_raw(self) -> None:
         moves = {"policy_artifacts/image_000.png": "../raw/sales/policy.assets/image_000.png"}
         markdown = "Text ![Image](policy_artifacts/image_000.png) more"

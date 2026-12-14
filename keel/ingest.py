@@ -311,7 +311,9 @@ def _ingest_document(kb: Kb, original: Original) -> list[str]:
         )
     if original.images != "drop" and tool == "markitdown" and src.suffix.lower() != ".txt":
         output.append("images: markitdown does not extract them. Install docling for --images")
-    draft = kb.inbox / f"{slugify(src.stem)}.md"
+    draft, n = kb.inbox / f"{slugify(src.stem)}.md", 2
+    while draft.exists():
+        draft, n = kb.inbox / f"{slugify(src.stem)}-{n}.md", n + 1
     header = (
         f"<!-- DRAFT from {kb.rel(raw)} via {tool} on {today().isoformat()}. Rewrite into "
         f"kb/docs/{domain}/ with frontmatter, then delete this draft. -->\n\n"

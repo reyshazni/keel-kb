@@ -16,9 +16,9 @@ jobs:
       - name: Checkout (SHA-256 repository)
         run: |
           git init -q --object-format=sha256 .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git fetch -q origin "+refs/heads/main:refs/remotes/origin/main" "+${{ github.ref }}:${{ github.ref }}"
-          git checkout -q "${{ github.ref }}"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch -q origin "+refs/heads/main:refs/remotes/origin/main" "+$GITHUB_REF:$GITHUB_REF"
+          git checkout -q "$GITHUB_REF"
       - name: Tag rules
         id: version
         run: |
@@ -32,16 +32,20 @@ jobs:
           [ -s notes.md ] || { echo "CHANGELOG.md has no '## $base' section"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           case "$version" in *rc*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          uv version --frozen "${{ steps.version.outputs.version }}"
+          uv version --frozen "$VERSION"
           uv build
       - name: Smoke test the wheel in a clean environment
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           wheel="$(ls dist/*.whl)"
           keel() { uvx -q --from "$PWD/$wheel" keel "$@"; }
-          keel --version | grep -qx "keel ${{ steps.version.outputs.version }}"
+          keel --version | grep -qx "keel $VERSION"
           keel init "$RUNNER_TEMP/acme" --demo
           keel -C "$RUNNER_TEMP/acme" index
           keel -C "$RUNNER_TEMP/acme" lint
@@ -49,7 +53,7 @@ jobs:
           keel -C "$RUNNER_TEMP/acme" upgrade --check
           keel init "$RUNNER_TEMP/mine" --mode local
           keel -C "$RUNNER_TEMP/mine" lint
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dist
           path: |
@@ -62,10 +66,10 @@ jobs:
     permissions:
       id-token: write   # trusted publishing: PyPI trusts this workflow, no token in the repo
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: dist
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv publish --trusted-publishing always dist/*
   github-release:
     needs: [build, pypi]
@@ -73,13 +77,15 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: dist
       - env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
         run: |
           flag=""
-          [ "${{ needs.build.outputs.prerelease }}" = "true" ] && flag="--prerelease"
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "${{ github.repository }}" \
-            --title "keel ${{ needs.build.outputs.version }}" --notes-file notes.md $flag
+          [ "$PRERELEASE" = "true" ] && flag="--prerelease"
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "keel $VERSION" --notes-file notes.md $flag

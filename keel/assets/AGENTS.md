@@ -88,6 +88,14 @@ For a broad question across many docs, delegate the search to a subagent if your
 - No card, no query: before you use any external connector (MCP server or CLI) for the first time, run `keel source --tool <name>`. If it reports no card, run the `kb-connect` skill to probe the tool and write its card, then answer. Stay inside the card's `scope` and `Rules`, and cite the card id with the result.
 - Saving depends on `mode` in `keel.yaml`. `git`: show the diff and commit only after the user approves. `local`: save directly, tell the user in one line what changed, and never run git.
 
+## Code repositories
+
+The user can add the team's code repositories to this session, for example `--add-dir ../repos/payments-service`. They sit next to this KB, never inside it.
+
+- Before you change code in an added repository, read its `AGENTS.md`, `CLAUDE.md`, or `README.md`, and follow it. Your agent does not always load them by itself.
+- Run git inside that repository: `git -C ../repos/<name> status`. This KB's git and the code's git never mix.
+- Knowledge about the code goes in this KB with the skills below. Facts that change with each code change stay in the code repository.
+
 ## Skill routing
 
 Claude Code loads the skills from `.claude/skills/`. Codex and Antigravity load the same skills from `.agents/skills/`. Any other agent reads the `SKILL.md` file named in the table and runs its commands.
