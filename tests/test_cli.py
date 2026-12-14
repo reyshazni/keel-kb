@@ -201,9 +201,14 @@ class IngestTest(unittest.TestCase):
 
 class PiiTest(unittest.TestCase):
     def test_default_pack(self) -> None:
-        found = {f.label for f in KB.pii.scan("card 4111 1111 1111 1111 and mail a@example.com")}
-        self.assertIn("card number", found)
-        self.assertIn("email address", found)
+        text = "card 4111 1111 1111 1111, mail a@example.com, call +62 812 3456 7890"
+        self.assertEqual({f.label for f in KB.pii.scan(text)}, {"card number"})
+        contact = load_pii((PACKAGE / "pii",), ("contact",))
+        found = {f.label for f in contact.scan(text)}
+        self.assertEqual(found, {"email address", "phone number with country code"})
+        key = KB.pii.scan("key AKIA" + "ABCDEFGHIJKLMNOP")
+        self.assertTrue(key[0].secret)
+        self.assertFalse(KB.pii.scan(text)[0].secret)
 
     def test_no_false_positives_on_normal_text(self) -> None:
         for text in (
@@ -222,14 +227,18 @@ class PiiTest(unittest.TestCase):
         }
         for text, label in secrets.items():
             self.assertIn(Finding(label, "error", "block"), KB.pii.scan(f"key {text} here"), label)
+        # Infrastructure details are not personal data, so only the infra pack flags them.
+        self.assertEqual(KB.pii.scan("node 10.12.3.4 down, see /Users/alice"), [])
+        infra = load_pii((PACKAGE / "pii",), ("infra",))
         ip = Finding("private IP address", "warn", "warn")
-        self.assertIn(ip, KB.pii.scan("node 10.12.3.4 down"))
-        self.assertIn(Finding("home folder path", "warn", "warn"), KB.pii.scan("see /Users/alice"))
-        self.assertEqual(KB.pii.scan("keel 0.2.10 and 8.8.8.8"), [])
+        self.assertIn(ip, infra.scan("node 10.12.3.4 down"))
+        self.assertIn(Finding("home folder path", "warn", "warn"), infra.scan("see /Users/alice"))
+        self.assertEqual(infra.scan("keel 0.2.10 and 8.8.8.8"), [])
 
     def test_mask_keeps_text_readable(self) -> None:
         names = {"private IP address", "home folder path"}
-        masked = KB.pii.mask("ssh to 192.168.1.20 from /home/bob", names)
+        infra = load_pii((PACKAGE / "pii",), ("infra",))
+        masked = infra.mask("ssh to 192.168.1.20 from /home/bob", names)
         self.assertEqual(
             masked, "ssh to [masked private IP address] from [masked home folder path]"
         )

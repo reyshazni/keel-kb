@@ -13,7 +13,7 @@ from keel.graph import RELATIONS, WIKILINK
 from keel.ingest import sha256
 from keel.kb import CLASSIFICATIONS, DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, today
 from keel.metrics import ENGINES, metric_query
-from keel.pii import Level
+from keel.pii import KEYCHAIN_HINT, Level
 
 TYPES = frozenset(
     {
@@ -255,7 +255,9 @@ def _check_pii(kb: Kb, text: str, rel: str, *, fixable: bool = True) -> Iterator
     """Report each rule by its action; a mask rule left unmasked in a doc is an error to fix."""
     for finding in kb.pii_scan(text, rel):
         where = f" (line {', '.join(map(str, finding.lines))})"
-        if finding.action == "block":
+        if finding.action == "block" and finding.secret:
+            yield "error", f"possible {finding.label}{where}. {KEYCHAIN_HINT}"
+        elif finding.action == "block":
             yield "error", f"possible {finding.label}{where}. If it is not, see pii_allow"
         elif finding.action == "mask" and fixable:
             yield "error", f"unmasked {finding.label}{where}: run keel lint --fix-pii"

@@ -11,7 +11,7 @@ from pathlib import Path
 from keel.frontmatter import Meta, as_list, parse_frontmatter
 from keel.ingest import manifest_add, sha256
 from keel.kb import Kb, today
-from keel.pii import Finding
+from keel.pii import KEYCHAIN_HINT, Finding
 from keel.text import slugify
 
 PAGE_SKIP_DIRS = frozenset({"raw", ".obsidian", ".git", ".trash", "node_modules"})
@@ -50,6 +50,7 @@ class Page:
     body: str
     blocked: list[str] = field(default_factory=list)
     rel: str = ""
+    secret: bool = False
 
 
 @dataclass
@@ -61,7 +62,7 @@ class Plan:
     unresolved_sources: dict[str, set[str]] = field(default_factory=dict)
     anchors_dropped: int = 0
     outside: list[Path] = field(default_factory=list)
-    blocked_raw: dict[Path, tuple[str, list[str]]] = field(default_factory=dict)
+    blocked_raw: dict[Path, tuple[str, list[str], bool]] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     domains: list[str] = field(default_factory=list)
     page_sources: int = 0
@@ -87,12 +88,13 @@ class Plan:
                 " (use --domain <name> to put every page in one domain)"
             ),
         ]
-        for page in blocked[:MAX_REPORT_ROWS]:
-            lines.append(f"BLOCKED {page.doc_id}: {', '.join(page.blocked)}")
-            lines.append(f"  if not a secret, add to pii_allow in keel.yaml: {page.rel}")
-        for rel, labels in sorted(self.blocked_raw.values())[:MAX_REPORT_ROWS]:
-            lines.append(f"BLOCKED raw {rel}: {', '.join(labels)}")
-            lines.append(f"  if not a secret, add to pii_allow in keel.yaml: {rel}")
+        rows = [(p.doc_id, p.blocked, p.rel, p.secret) for p in blocked]
+        rows += [(f"raw {r}", labels, r, s) for r, labels, s in self.blocked_raw.values()]
+        for name, labels, rel, secret in sorted(rows)[:MAX_REPORT_ROWS]:
+            lines.append(f"BLOCKED {name}: {', '.join(labels)}")
+            if secret:
+                lines.append(f"  a real secret: remove it from the old wiki. {KEYCHAIN_HINT}")
+            lines.append(f"  not a secret: add to pii_allow in keel.yaml: {rel}")
         lines += [f"SKIPPED {path}" for path in self.outside[:MAX_REPORT_ROWS]]
         for kind, items in (("LINK", self.unresolved_links), ("SOURCE", self.unresolved_sources)):
             for doc_id, targets in sorted(items.items())[:MAX_REPORT_ROWS]:
@@ -188,9 +190,10 @@ class Importer:
         except (UnicodeDecodeError, OSError):
             return
         rel = self.kb.rel(self.raw_target(path))
-        labels = [_found(f) for f in self.kb.pii_scan(text, rel) if f.action == "block"]
-        if labels:
-            self.plan.blocked_raw[path] = (rel, labels)
+        found = [f for f in self.kb.pii_scan(text, rel) if f.action == "block"]
+        if found:
+            secret = any(f.secret for f in found)
+            self.plan.blocked_raw[path] = (rel, [_found(f) for f in found], secret)
 
     def build_plan(self) -> Plan:
         paths = [
@@ -327,8 +330,11 @@ class Importer:
                     ", ".join(value) if isinstance(value, list) else value
                 )
         rel = self.kb.rel(dest)
-        blocked = [_found(f) for f in self.kb.pii_scan(text, rel) if f.action == "block"]
-        return Page(path, doc_id, dest.parent.name, new, self.kb.pii.mask(body), blocked, rel)
+        hits = [f for f in self.kb.pii_scan(text, rel) if f.action == "block"]
+        blocked, secret = [_found(f) for f in hits], any(f.secret for f in hits)
+        return Page(
+            path, doc_id, dest.parent.name, new, self.kb.pii.mask(body), blocked, rel, secret
+        )
 
     def _id(self, value: str) -> str | None:
         """Return the new id for a page name or [[link]], or None if no page has that name."""
