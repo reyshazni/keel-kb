@@ -1,0 +1,107 @@
+{
+ "dataset": "miracl:en",
+ "docs": 10000,
+ "queries": 100,
+ "k": 10,
+ "systems": {
+  "keel": {
+   "build_seconds": 0.7,
+   "seconds_per_query": 0.83,
+   "ndcg10": [
+    0.709,
+    0.658,
+    0.76
+   ],
+   "recall10": [
+    0.838,
+    0.781,
+    0.893
+   ],
+   "mrr10": [
+    0.755,
+    0.689,
+    0.819
+   ]
+  },
+  "bm25": {
+   "build_seconds": 0.8,
+   "seconds_per_query": 0.022,
+   "ndcg10": [
+    0.706,
+    0.654,
+    0.759
+   ],
+   "recall10": [
+    0.853,
+    0.805,
+    0.898
+   ],
+   "mrr10": [
+    0.725,
+    0.652,
+    0.796
+   ],
+   "p_vs_keel_ndcg10": 0.9268
+  },
+  "dense": {
+   "build_seconds": 1267.7,
+   "seconds_per_query": 0.015,
+   "ndcg10": [
+    0.866,
+    0.823,
+    0.9
+   ],
+   "recall10": [
+    0.932,
+    0.895,
+    0.962
+   ],
+   "mrr10": [
+    0.902,
+    0.851,
+    0.943
+   ],
+   "p_vs_keel_ndcg10": 0.0002
+  },
+  "qmd-search": {
+   "build_seconds": 9.2,
+   "seconds_per_query": 0.126,
+   "ndcg10": [
+    0.078,
+    0.039,
+    0.119
+   ],
+   "recall10": [
+    0.071,
+    0.035,
+    0.112
+   ],
+   "mrr10": [
+    0.129,
+    0.066,
+    0.195
+   ],
+   "p_vs_keel_ndcg10": 0.0002
+  },
+  "qmd-query": {
+   "build_seconds": 2283.1,
+   "seconds_per_query": 0.145,
+   "ndcg10": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "recall10": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "mrr10": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "p_vs_keel_ndcg10": 0.0002
+  }
+ }
+}
