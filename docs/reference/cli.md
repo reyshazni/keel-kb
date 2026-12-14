@@ -64,4 +64,4 @@ Install with `uv tool install keel-kb`. Every command except `init` and `hints` 
 | id | 3 |
 | body | 1, at most 5 |
 
-Coverage bonus: `4 * covered^2 / groups`. A group is one query term, or one matched glossary row with its aliases. `deprecated` and `superseded` docs score 0.3 times. Ties break on the doc id, so the order is the same on every run.
+Each term's points are multiplied by its IDF, scaled so a term in 1 doc counts 1 and a term in every doc counts almost 0. Coverage bonus: `4 * groups * (covered IDF / total IDF)^2`. With a fresh `.index/search.sqlite`, only the top 200 docs by FTS5 BM25 are scored. A group is one query term, or one matched glossary row with its aliases. `deprecated` and `superseded` docs score 0.3 times. Ties break on the doc id, so the order is the same on every run.

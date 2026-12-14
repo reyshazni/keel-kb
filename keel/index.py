@@ -5,6 +5,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from keel import fts
 from keel.db import load_tables
 from keel.graph import build_graph, save_graph
 from keel.kb import Doc, Kb
@@ -57,6 +58,7 @@ def build_index(kb: Kb) -> IndexReport:
         _write_domain_index(kb, domain, domain_docs)
     _write_root_index(kb, docs, by_domain)
     _write_registry(kb, docs)
+    fts.build(kb, docs)
     tables = load_tables(kb, docs)
     return IndexReport(len(docs), len(by_domain), len(graph["nodes"]), len(graph["edges"]), tables)
 

@@ -130,6 +130,8 @@ def keel_command(kit: Path, *args: str) -> list[str]:
 
 
 def keel_system(kit: Path) -> Search:
+    subprocess.run(keel_command(kit, "index"), capture_output=True, check=False)
+
     def search(q: str) -> list[str]:
         cmd = keel_command(kit, "search", q, "-n", str(K), "--json")
         out = subprocess.run(cmd, capture_output=True, text=True, check=False)

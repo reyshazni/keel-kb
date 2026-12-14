@@ -1,6 +1,6 @@
 # Benchmark
 
-Retrieval only, no LLM, on public datasets the keel-kb authors did not write. Run on GitHub Actions on 2026-12-14.
+Retrieval only, no LLM, on public datasets the keel-kb authors did not write. Run on GitHub Actions on 2026-12-14, with keel before the BM25 index of [ADR 0008](../adr/0008-bm25-index-in-sqlite.md).
 
 ## Results in short
 
