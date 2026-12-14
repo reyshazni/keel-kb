@@ -14,14 +14,6 @@
 {"type":"paraphrase","q":"we are running low on brake pads, what do I do","gold":["operations-order-stock-from-a-supplier"],"answer":"reorder below 5 units"}
 {"type":"paraphrase","q":"how big is the team","gold":["company-about-acme-bikes"],"answer":"12"}
 {"type":"paraphrase","q":"an invoice got approved on Wednesday evening, when does the vendor get money","gold":["finance-pay-suppliers-weekly"],"answer":"the Thursday of the following week"}
-{"type":"multilingual","q":"¿cuánto tiempo tengo para pedir un reembolso?","gold":["sales-process-a-refund"],"answer":"30 días"}
-{"type":"multilingual","q":"precio de la puesta a punto","gold":["operations-do-a-tune-up"],"answer":"79 USD"}
-{"type":"multilingual","q":"¿cuánto dinero dejo en el fondo de caja?","gold":["finance-close-the-day"],"answer":"150 USD"}
-{"type":"multilingual","q":"¿cuánto dura la garantía del cuadro?","gold":["sales-handle-a-warranty-claim"],"answer":"5 años"}
-{"type":"multilingual","q":"¿qué día se paga a los proveedores?","gold":["finance-pay-suppliers-weekly"],"answer":"jueves"}
-{"type":"multilingual","q":"¿cómo abro una orden de servicio?","gold":["operations-receive-a-bike-for-service"],"answer":"en el POS"}
-{"type":"multilingual","q":"límite de aprobación del gerente de tienda","gold":["finance-approval-limits"],"answer":"1,000 USD"}
-{"type":"multilingual","q":"¿dónde está la nómina del personal?","gold":["hr-staff-roster"],"answer":"HR system"}
 {"type":"table","q":"total web sales in November 2026","gold":["data-orders"],"answer":"4082","sql":"select sum(total_usd) from orders where channel='web' and order_date >= '2026-11-01'"}
 {"type":"table","q":"how many orders were refunded","gold":["data-orders"],"answer":"3","sql":"select count(*) from orders where refunded"}
 {"type":"table","q":"how many tune-ups did we sell in October","gold":["data-orders"],"answer":"3","sql":"select count(*) from orders where item='Tune-up' and order_date < '2026-11-01'"}

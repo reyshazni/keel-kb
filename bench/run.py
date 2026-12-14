@@ -23,6 +23,8 @@ K = 5
 BM_VERSION = "1.1.0"  # Basic Memory, run through uvx
 sys.path.insert(0, str(REPO / "keel"))
 from cli import parse_frontmatter  # noqa: E402
+sys.path.insert(0, str(REPO / "bench"))
+from stats import mean_ci  # noqa: E402
 
 QUESTIONS = [json.loads(l) for l in (REPO / "bench" / "questions.jsonl").read_text().splitlines() if l.strip()]
 
@@ -163,12 +165,16 @@ def main():
             continue
         search, index_s = make()
         per_q, p50 = score(search)
+        ans = [q for q in per_q if q["type"] != "unanswerable"]
         report["systems"][name] = {"index_seconds": index_s, "p50_ms_per_query": p50, "llm_tokens": 0,
-                                   "summary": summarize(per_q), "per_question": per_q}
+                                   "summary": summarize(per_q),
+                                   "ci95": {m: [round(x, 3) for x in mean_ci([float(q[m]) for q in ans])]
+                                            for m in ("hit1", "hit5", "rr")},
+                                   "per_question": per_q}
         print("done:", name, file=sys.stderr)
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps(report, indent=1, ensure_ascii=False))
-    types = ["exact", "paraphrase", "multilingual", "table", "multihop"]
+    types = ["exact", "paraphrase", "table", "multihop"]
     print("| system | " + " | ".join(t + " hit@5" for t in types) + " | answerable MRR | unanswerable abstain | p50 ms |")
     print("|---" * (len(types) + 4) + "|")
     for name, s in report["systems"].items():

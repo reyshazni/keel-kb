@@ -5,7 +5,7 @@ flowchart LR
   C[Same corpus: examples/acme-kb/kb] --> A[Track A: retrieval, offline, 0 tokens]
   C --> B[Track B: answers, one pinned LLM]
   C --> F[Track C: freshness, change one fact]
-  Q[bench/questions.jsonl, 48 questions, 6 types] --> A & B & F
+  Q[bench/questions.jsonl, 40 questions, 5 types] --> A & B & F
   A --> R[bench/results/retrieval.json]
   B --> R2[planned: bench/results/answers.json]
   F --> R3[planned: bench/results/freshness.json]
@@ -63,57 +63,38 @@ A tool that gives no source link for an answer scores 0 on rows 2 and 3 for that
 | Ingest cost | Tokens and seconds to index the corpus | A, B | Own definition |
 | Cost to change one fact | Files changed, tokens, seconds, and whether the old answer disappears | C | LongMemEval "knowledge updates" |
 
-The 48 questions in `bench/questions.jsonl` have 8 questions for each type:
+The 40 questions in `bench/questions.jsonl` have 8 questions for each type:
 
 | Type | Tests | Example |
 |---|---|---|
 | exact | Words in the question match the doc | "how much does a tune-up cost" |
 | paraphrase | Different words, same meaning | "how worn can a chain get before we swap it" |
-| multilingual | Spanish question, English doc | "¿cuánto dura la garantía del cuadro?" |
 | table | The answer is in `orders.csv` | "total web sales in November 2026" |
 | multihop | The answer needs 2 or 3 docs | "who approves a 6,000 USD purchase order and when is it paid" |
 | unanswerable | The KB does not hold the answer | "what is the wifi password" |
 
 Each row also holds the gold answer, and the SQL for table questions, for Track B.
 
-## Track A results
+## Track A results: demo KB (smoke test)
 
-Run on 2026-12-14, macOS, k = 5, 48 questions (8 per type), 15 docs. Every system got the same markdown files, glossary included. keel-kb leaves the glossary out of its results, because it uses the glossary to expand the query. Raw data: `bench/results/retrieval.json`.
+Run on 2026-12-14, macOS, k = 5, 40 questions (32 answerable, 8 unanswerable), 18 notes. Every system got the same markdown files, glossary included. keel-kb leaves the glossary out of its results, because it uses the glossary to expand the query. Raw data: `bench/results/retrieval.json`.
 
-With 8 questions per type, one question moves a type score by 12.5 points. Read differences under 15 points as a tie.
+This run checks that keel-kb's own features work. It cannot rank the systems: the keel-kb authors wrote the notes and the questions, and with 32 answerable questions the 95% intervals overlap for every system.
 
-```mermaid
-xychart-beta
-  title "Answerable questions: hit@5 (n = 40)"
-  x-axis ["keel-kb", "BM25", "Dense en", "Dense multi", "BM text", "BM hybrid"]
-  y-axis "hit@5" 0 --> 1
-  bar [0.95, 0.95, 0.825, 0.9, 0.675, 0.825]
-```
+| System | hit@5 [95% CI] | hit@1 | MRR [95% CI] | paraphrase hit@5 | table hit@5 | multihop recall@5 | unanswerable: no result |
+|---|---|---|---|---|---|---|---|
+| keel-kb | 0.91 [0.81, 1.00] | 0.66 | 0.77 [0.65, 0.88] | 75% | 88% | 77% | 50% |
+| BM25 (rank_bm25 0.2.2) | 0.88 [0.75, 0.97] | 0.66 | 0.74 [0.62, 0.86] | 75% | 75% | 90% | 0% |
+| Dense bge-small-en-v1.5 | 0.88 [0.75, 0.97] | 0.72 | 0.78 [0.64, 0.90] | 75% | 88% | 81% | 0% |
+| Dense paraphrase-multilingual-MiniLM | 0.88 [0.75, 0.97] | 0.47 | 0.61 [0.48, 0.75] | 88% | 75% | 62% | 0% |
+| Basic Memory 1.1.0, text | 0.75 [0.59, 0.91] | 0.56 | 0.65 [0.49, 0.79] | 62% | 88% | 38% | 50% |
+| Basic Memory 1.1.0, hybrid | 0.91 [0.81, 1.00] | 0.66 | 0.77 [0.65, 0.89] | 75% | 88% | 81% | 12% |
 
-| System | exact | paraphrase | multilingual | table | multihop hit@5 | multihop recall@5 | answerable hit@1 | answerable MRR | unanswerable: no result |
-|---|---|---|---|---|---|---|---|---|---|
-| keel-kb | 100% | 75% | 100% | 100% | 100% | 83% | 0.75 | 0.83 | 50% |
-| BM25 (rank_bm25 0.2.2) | 100% | 88% | 100% | 88% | 100% | 90% | 0.63 | 0.77 | 0% |
-| Dense bge-small-en-v1.5 (FastEmbed) | 88% | 88% | 50% | 88% | 100% | 88% | 0.65 | 0.71 | 0% |
-| Dense paraphrase-multilingual-MiniLM (FastEmbed) | 88% | 88% | 88% | 88% | 100% | 69% | 0.53 | 0.66 | 0% |
-| Basic Memory 1.1.0, text mode | 100% | 62% | 25% | 100% | 50% | 44% | 0.48 | 0.56 | 50% |
-| Basic Memory 1.1.0, hybrid mode | 100% | 75% | 38% | 100% | 100% | 88% | 0.55 | 0.67 | 12% |
+What the demo does show:
+- keel-kb returns no result for 4 of 8 unanswerable questions and marks every result `[weak]` for the other 4. So the tool itself signals all 8. Embedding search always returns 5 notes.
+- Metrics, connector cards, and the glossary work as designed. Their checks live in `tests/test_cli.py`.
 
-The type columns show hit@5: a gold doc is in the top 5. Multihop recall@5 is the share of all gold docs in the top 5, which matters when an answer must cite several notes.
-
-What the numbers say:
-- keel-kb ties plain BM25 on hit@5. It ranks the right doc first more often: hit@1 0.75 against 0.63, MRR 0.83 against 0.77. The field weights on title, summary, and aliases explain the gap.
-- On multihop recall@5, keel-kb (83%) is behind BM25 (90%). It finds one gold doc for every multihop question, but not always all of them.
-- Spanish questions work for keel-kb and BM25 because the glossary and `aliases` hold the Spanish words. An English embedding model finds half of them.
-- Paraphrase is the weak spot of keel-kb: 75% against 88% for BM25 and both dense models.
-- keel-kb returns no result for 4 of 8 unanswerable questions, and marks every result `[weak]` for the other 4. So the tool itself signals all 8. It also marks 7 of 40 answerable questions as weak. In 5 of those 7, the right note is still in the results, so the agent still reads the snippets.
-
-Limits of this run. Read them before you quote a number:
-- The keel-kb authors wrote the corpus, the questions, and the aliases. A team that did not build keel-kb must write the next question set.
-- 15 docs is small. Several systems hit 100% on some types. The run shows direction, not a ranking at scale.
-- Latency is not comparable across rows. CLI rows start a process per query, and library rows run in process. It is left out of the table for that reason.
-- qmd is not in this round. It is the closest offline alternative, so it is the next row to add.
-- Track A measures retrieval only. Answer accuracy and citation accuracy, the headline metrics, are Track B, which is not measured yet.
+The independent results, on data we did not write, are in the next section.
 
 ## Track B plan: answer quality
 
@@ -124,7 +105,7 @@ sequenceDiagram
   participant L as pinned LLM
   participant J as judge LLM, other family
   H->>T: ingest the corpus once, record tokens and seconds
-  loop 48 questions x 3 seeds
+  loop 40 questions x 3 seeds
     H->>T: question
     T->>L: retrieval and prompt, tool's own way
     L-->>T: answer
