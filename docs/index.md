@@ -1,39 +1,52 @@
 # keel-kb
 
-A company knowledge base in plain markdown and git. People and AI agents use it together. Every answer links to the doc that proves it.
+A knowledge base your AI agent keeps up to date, and you can still trust. Every answer links to the doc that proves it.
 
 ```mermaid
 flowchart LR
-  P[People] -->|ask, tell a rule, share a file| AG["Your AI agent<br/>Claude Code, Codex, Cursor..."]
-  AG -->|runs commands| CLI[bin/keel]
-  CLI -->|search, read, graph| KB[("kb/<br/>markdown docs<br/>in git")]
-  CLI -->|ingest, capture| RAW[("raw/<br/>original files<br/>in git, never edited")]
-  RAW -->|rebuilt by bin/keel index| DB[("data/kb.duckdb<br/>local cache, not in git")]
-  CLI -->|read-only SQL| DB
-  AG -->|change as a diff| H{Human approves?}
-  H -->|yes: commit| KB
-  AG -->|answer + doc ids| P
+  Y[You] -->|ask or tell| AG[Your AI agent]
+  AG -->|bin/keel| KB[(Notes in plain files)]
+  KB -->|answer + source| Y
+  AG -->|proposed change| OK{You approve?}
+  OK -->|yes| KB
 ```
 
-## Start here
+## Highlights
 
-| You want to | Read |
+- **Talk, do not file.** Ask a question or state a fact in chat. Your agent finds the answer or updates the right note.
+- **Answers with sources.** Every answer cites the note it came from. If the KB does not know, it says "Not in the KB".
+- **You stay in control.** The agent shows each change before it is saved. Nothing changes without your yes.
+- **Your files, forever.** Notes are plain markdown in git. Any editor opens them. No account, no server, no lock-in.
+- **Exact numbers.** Spreadsheets stay as they are. Questions about numbers run a query, so nothing is misread or retyped.
+- **Any agent.** Claude Code, Codex, Cursor, or another agent that can run a command.
+
+## What it looks like
+
+| You say | You get |
 |---|---|
-| Try it in 10 minutes | [Tutorial: your first answered question](tutorials/first-kb.md) |
-| Do one task | [How-to guides](how-to/add-knowledge.md): add knowledge, ingest a file, query tables, add a language, add a PII pack, use other agents, start your own KB |
-| Look up a command, field, or setting | [Reference](reference/cli.md): CLI, frontmatter, configuration, skills, graph relations |
-| Understand why it works this way | [Explanation](explanation/agent-native.md): agent-native, architecture, git and markdown, comparison, benchmark, limitations |
-| See the decisions | [Architecture decision records](adr/index.md) |
+| "How much is a tune-up?" | "79 USD, parts extra. (operations-do-a-tune-up)" |
+| "¿Cuánto cuesta una puesta a punto?" | The same answer, in Spanish |
+| "How did web sales compare with the store in November?" | "Web 4,082 USD, store 2,288 USD. (data-orders)", from a query on the spreadsheet |
+| "Do we ship abroad?" | "Not in the KB." |
+| "From January, refunds above 500 USD need the owner." | The agent finds the old rule, asks which is right, shows the change, and saves it after you agree |
 
-## Quickstart
+These come from the demo KB, a fictional 12-person bike shop.
 
-Needs git 2.42 or newer and Python 3.9 or newer.
+## Install
 
 ```sh
 git clone https://github.com/reyshazni/keel-kb.git
 cd keel-kb
 bin/setup
-bin/keel search "refund"
 ```
 
-Then open your agent in the folder and ask a question.
+Then open your agent in the folder and ask something. See [Installation](getting-started/installation.md) for the details.
+
+## Learn more
+
+| Next | Page |
+|---|---|
+| Try it in 10 minutes | [First steps](getting-started/first-steps.md) |
+| Do a specific task | [Guides](guides/ask-questions.md) |
+| Understand the design | [Why keel-kb](concepts/why-keel-kb.md) |
+| Look up a command or field | [Reference](reference/cli.md) |

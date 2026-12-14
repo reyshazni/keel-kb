@@ -1,6 +1,6 @@
 # AGENTS.md
 
-keel-kb is a company knowledge base in plain markdown and git. Humans and AI agents use it through one CLI, `bin/keel`. This file tells any agent how to read, answer, and write. It follows the agents.md format.
+keel-kb is a knowledge base in plain markdown and git. Humans and AI agents use it through one CLI, `bin/keel`. This file tells any agent how to read, answer, and write. It follows the agents.md format.
 
 ```mermaid
 flowchart LR
@@ -22,7 +22,7 @@ flowchart LR
 | `templates/` | Doc templates for `bin/keel new` |
 | `pii/` | PII packs (regex) for lint and ingest |
 
-`kb_root` is `examples/acme-kb`, a fictional demo company. All paths below are relative to `kb_root`.
+`kb_root` is `examples/acme-kb`, a fictional demo KB. All paths below are relative to `kb_root`.
 
 ## Setup and test commands
 
@@ -65,13 +65,14 @@ flowchart TD
 4. Connected knowledge: `bin/keel graph neighbors <id|term> [--depth 2] [--rel depends_on]` or `bin/keel graph path <a> --to <b>`.
 5. Numbers in tables: `bin/keel schema`, then `bin/keel sql "select ..."`. Never paste or estimate table data.
 6. Data in another system: `bin/keel source`. Tell the user where to look and who owns it.
-7. Nothing relevant after 2 searches: answer "Not in the KB". Ask whether the user knows the answer.
+7. Nothing relevant after 2 searches, or `search` says all matches are weak and no snippet answers the question: answer "Not in the KB". Ask whether the user knows the answer.
 
 For a broad question across many docs, delegate the search to a subagent if your harness has one, and work from its summary.
 
 ## Answer contract
 
-- Every factual claim cites its doc id, for example `(sales-process-a-refund)`. No citation, no claim.
+- Every factual claim cites its doc id, linked to the path that `search` or `get` printed, for example [`sales-process-a-refund`](examples/acme-kb/kb/docs/sales/process-a-refund.md). No citation, no claim.
+- When the user asks where a fact comes from, also give the `sources` line that `get` prints.
 - Copy numbers, thresholds, and deadlines exactly from the doc. Never round or infer.
 - If a doc is `draft`, `deprecated`, or `superseded`, say so. Prefer the doc in `superseded_by`.
 - If two docs disagree, show both ids and say which is newer. Do not pick one silently.
@@ -93,7 +94,7 @@ Claude Code loads the skills in `.claude/skills/`. Other agents follow the same 
 ```mermaid
 flowchart LR
   U[User message] --> Q{What kind?}
-  Q -->|question about how the company works| P[Answer protocol]
+  Q -->|question the KB can answer| P[Answer protocol]
   Q -->|states a rule, step, number, or shares a file| A[kb-add]
   Q -->|discussion reached decisions, or wrap-up| C[kb-capture]
   Q -->|is the KB current? lint, eval, or stale problems| R[kb-review]
@@ -102,7 +103,7 @@ flowchart LR
 
 | User message | Skill | File |
 |---|---|---|
-| A question about how the company works | none, use the answer protocol | this file |
+| A question the KB can answer | none, use the answer protocol | this file |
 | A rule, step, approver, number, deadline, decision, correction, or a file to keep | `kb-add` | `.claude/skills/kb-add/SKILL.md` |
 | A discussion reached decisions, or the user wraps up | `kb-capture` | `.claude/skills/kb-capture/SKILL.md` |
 | KB health, freshness, or failing lint, eval, or stale output | `kb-review` | `.claude/skills/kb-review/SKILL.md` |
@@ -110,7 +111,7 @@ flowchart LR
 ## Writing rules in short
 
 - One topic per doc, under about 800 words. SOP titles start with a verb.
-- Required frontmatter: `id`, `title`, `summary`, `type`, `domain`, `owner`, `status`, `classification`, `sources`, `last_reviewed`, `review_by`, `aliases`. See `docs/reference/frontmatter.md`.
+- Required frontmatter: `id`, `title`, `summary`, `type`, `domain`, `owner`, `status`, `classification`, `sources`, `last_reviewed`, `review_by`, `aliases`. See `docs/reference/doc-format.md`.
 - An `id` never changes. Rename the title, not the id.
 - Search before you write. Update the existing doc instead of making a duplicate.
 - If new information conflicts with a doc, stop and ask the user.

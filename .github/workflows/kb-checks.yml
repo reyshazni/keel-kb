@@ -7,7 +7,12 @@ on:
     - cron: "0 1 * * 1"   # Mondays 01:00 UTC: staleness report
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.9", "3.13"]
+    runs-on: ${{ matrix.os }}
     steps:
       # actions/checkout does not support SHA-256 repositories (docs/adr/0007-sha256-object-format.md).
       - name: Checkout (SHA-256 repository)
@@ -18,21 +23,18 @@ jobs:
           git checkout -q FETCH_HEAD
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.11"
-      - name: DuckDB for tables
-        run: pip install duckdb==2.0.1
-      - name: Index is up to date
+          python-version: ${{ matrix.python }}
+      - name: Setup from a fresh clone (index, lint, eval)
+        run: bin/setup
+      - name: Generated index files are committed
         run: |
           root=$(sed -n 's/^kb_root: *//p' keel.yaml)
-          python3 keel/cli.py index
           git diff --exit-code -- "$root/kb/index.md" "$root/kb/docs/*/INDEX.md" "$root/registry.yaml" || (echo "Run bin/keel index and commit" && exit 1)
-      - name: Lint (frontmatter, links, raw immutability, PII)
-        run: python3 keel/cli.py lint
+      - name: Unit tests (safety guards, PII, search, docs links)
+        run: .venv/bin/python3 -m unittest discover -s tests -v
       - name: Retrieval regression
-        run: python3 keel/cli.py eval --min 0.8
+        run: bin/keel eval --min 0.8
       - name: Table query
-        run: python3 keel/cli.py sql "select count(*) from orders"
-      - name: Unit tests
-        run: python3 -m unittest discover -s tests
+        run: bin/keel sql "select count(*) from orders"
       - name: Stale docs
-        run: python3 keel/cli.py stale --within 14
+        run: bin/keel stale --within 14

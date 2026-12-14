@@ -156,6 +156,8 @@ def main():
     report = {"date": time.strftime("%Y-%m-%d"), "k": K, "questions": len(QUESTIONS),
               "platform": platform.platform(terse=True), "python": platform.python_version(),
               "systems": {}}
+    if only and OUT.exists():  # a partial run keeps the other systems' last results
+        report["systems"] = json.loads(OUT.read_text())["systems"]
     for name, make in systems.items():
         if only and name not in only:
             continue

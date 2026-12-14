@@ -23,11 +23,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+__version__ = "0.1.0"
 TOOL = Path(__file__).resolve().parent.parent
 TEMPLATES = TOOL / "templates"
 PII_DIR = TOOL / "pii"
 
-TYPES = {"sop", "policy", "guide", "faq", "reference", "decision", "source", "data-dictionary"}
+TYPES = {"note", "sop", "policy", "guide", "faq", "reference", "decision", "source", "data-dictionary"}
 STATUSES = {"draft", "active", "deprecated", "superseded", "archived"}
 CLASSES = {"public", "internal", "confidential"}  # "restricted" never lives in this repo
 REQUIRED = ["id", "title", "summary", "type", "domain", "owner", "status",
@@ -44,7 +45,7 @@ RELATIONS = {
     "superseded_by": "replaced by",
 }
 # Question words dropped from queries, per language in keel.yaml `languages`.
-# To add a language, add a line here (see docs/how-to/add-a-language.md).
+# To add a language, add a line here (see docs/guides/customize.md).
 STOPWORDS_BY_LANG = {
     "en": "a an the of to in on for and or is are be with how what when who which do does can i we our "
           "my at by from as it this that",
@@ -147,7 +148,8 @@ def load_config():
 
 
 def load_pii(packs):
-    """Each pack is pii/<name>.json: {"errors": [[label, regex], ...], "warnings": [...]}."""
+    """Each pack is pii/<name>.json: {"errors": [[label, regex], ...], "warnings": [...]}.
+    An optional third item "luhn" keeps only matches whose digits pass the Luhn checksum (card numbers)."""
     errors, warnings = [], []
     for name in packs:
         f = PII_DIR / (name + ".json")
@@ -155,8 +157,8 @@ def load_pii(packs):
             die("keel.yaml pii_packs: no pack '{}' (have: {})".format(
                 name, ", ".join(sorted(p.stem for p in PII_DIR.glob("*.json")))))
         pack = json.loads(f.read_text(encoding="utf-8"))
-        errors += [(label, re.compile(rx)) for label, rx in pack.get("errors", [])]
-        warnings += [(label, re.compile(rx)) for label, rx in pack.get("warnings", [])]
+        errors += [(e[0], re.compile(e[1]), e[2] if len(e) > 2 else None) for e in pack.get("errors", [])]
+        warnings += [(e[0], re.compile(e[1]), e[2] if len(e) > 2 else None) for e in pack.get("warnings", [])]
     return errors, warnings
 
 
@@ -255,6 +257,18 @@ def _rg_candidates(terms):
     return [Path(p) for p in out.stdout.splitlines() if Path(p).name not in SKIP_NAMES]
 
 
+# ponytail: one fixed cutoff tuned on the demo KB (bench/questions.jsonl). Make it per-KB if real KBs disagree.
+WEAK_SCORE = 6
+
+
+def show(path):
+    """Path as the user sees it: relative to the repo root, so it opens from where bin/keel runs."""
+    try:
+        return str(Path(path).resolve().relative_to(TOOL))
+    except ValueError:
+        return str(path)
+
+
 def search(query, n=5, domain=None, include_inactive=False):
     groups = expand_terms(query)
     if not groups:
@@ -263,7 +277,10 @@ def search(query, n=5, domain=None, include_inactive=False):
     cands = _rg_candidates(terms)
     paths = cands if cands is not None else list(iter_docs())
     results = []
+    glossary = (KB / "glossary.md").resolve()
     for p in paths:
+        if Path(p).resolve() == glossary:
+            continue  # the glossary expands the query; `bin/keel glossary` shows it
         d = load_doc(p)
         m = d["meta"]
         if domain and m.get("domain") != domain:
@@ -302,9 +319,9 @@ def search(query, n=5, domain=None, include_inactive=False):
                 snippets.append((hits, i, line.strip()[:180]))
         snippets.sort(key=lambda x: (-x[0], x[1]))
         results.append({
-            "id": m.get("id", ""), "path": rel(p), "title": m.get("title", ""),
+            "id": m.get("id", ""), "path": show(p), "title": m.get("title", ""),
             "summary": m.get("summary", ""), "status": status, "type": m.get("type", ""),
-            "score": round(score, 1),
+            "score": round(score, 1), "weak": score < WEAK_SCORE,
             "snippets": [{"line": i, "text": t} for _, i, t in snippets[:2]],
         })
     results.sort(key=lambda r: (-r["score"], r["id"]))  # id breaks ties: rg returns files in any order
@@ -321,16 +338,20 @@ def cmd_search(a):
         return
     for r in res:
         flag = "" if r["status"] in ("active", "") else "  [" + r["status"].upper() + "]"
+        flag += "  [weak]" if r["weak"] else ""
         print("[{}] {}  {}{}".format(r["score"], r["id"], r["path"], flag))
         print("    {} : {}".format(r["title"], r["summary"]))
         for s in r["snippets"]:
             print("    L{}: {}".format(s["line"], s["text"]))
+    if all(r["weak"] for r in res):
+        print("All matches are weak. If no snippet answers the question, answer 'Not in the KB'.")
 
 
 # --------------------------------------------------------------------- get
 def resolve(ref):
-    p = (ROOT / ref)
-    if p.is_file():
+    """Doc id or path inside the KB. Paths outside kb_root are refused, so an agent cannot read other files."""
+    p = (ROOT / ref).resolve()
+    if p.is_file() and p.is_relative_to(ROOT):
         return p
     cache = INDEX_DIR / "ids.json"
     if cache.exists():
@@ -367,8 +388,13 @@ def cmd_get(a):
         start = found
     elif a.lines:
         s, _, e = a.lines.partition(":")
+        if not re.fullmatch(r"\d*", s) or not re.fullmatch(r"\d*", e):
+            die("--lines takes START:END, for example 20:60")
         start, end = max(1, int(s or 1)), min(len(lines), int(e or len(lines)))
-    print("# " + rel(p) + "  (lines {}-{} of {})".format(start, end, len(lines)))
+    print("# " + show(p) + "  (lines {}-{} of {})".format(start, end, len(lines)))
+    srcs = as_list(parse_frontmatter("\n".join(lines))[0].get("sources"))
+    if srcs:
+        print("# sources: " + ", ".join(s if re.match(r"^[a-z]+:", s) else show(ROOT / s) for s in srcs))
     for i in range(start, end + 1):
         print(lines[i - 1])
 
@@ -411,7 +437,11 @@ def _duck(read_only=True):
     if read_only and not DB_PATH.exists():
         die("no data yet. Run `bin/keel index` after setup, or ingest a table: bin/keel ingest <file.xlsx> --domain <d>")
     DATA.mkdir(exist_ok=True)
-    return duckdb.connect(str(DB_PATH), read_only=read_only)
+    if read_only:
+        # Queries see only the loaded tables: no file, URL, or extension access, and no SET to undo it.
+        return duckdb.connect(str(DB_PATH), read_only=True,
+                              config={"enable_external_access": False, "lock_configuration": True})
+    return duckdb.connect(str(DB_PATH))
 
 
 def cmd_schema(a):
@@ -434,10 +464,15 @@ def cmd_schema(a):
 
 
 def cmd_sql(a):
-    q = re.sub(r"--[^\n]*", "", " ".join(a.query)).strip().rstrip(";").strip()
-    if ";" in q:
+    try:
+        import duckdb
+    except ImportError:
+        die("duckdb not installed. Run: bin/setup")
+    q = " ".join(a.query).strip().rstrip(";")
+    stmts = duckdb.extract_statements(q)
+    if len(stmts) != 1:
         die("one statement only")
-    if not re.match(r"(?is)^\s*(select|with)\b", q):
+    if stmts[0].type != duckdb.StatementType.SELECT:
         die("read-only: only SELECT / WITH queries are allowed")
     con = _duck(read_only=True)
     cur = con.execute("select * from ({}) as q limit {}".format(q, int(a.limit)))
@@ -548,14 +583,23 @@ def read_manifest():
         return list(csv.DictReader(f))
 
 
+def luhn(digits):
+    total = 0
+    for i, d in enumerate(reversed(digits)):
+        d = int(d) * (2 if i % 2 else 1)
+        total += d - 9 if d > 9 else d
+    return total % 10 == 0
+
+
 def pii_scan(text):
     found = []
-    for name, pat in PII_ERRORS:
-        if pat.search(text):
-            found.append(("error", name))
-    for name, pat in PII_WARNINGS:
-        if pat.search(text):
-            found.append(("warn", name))
+    for level, rules in (("error", PII_ERRORS), ("warn", PII_WARNINGS)):
+        for name, pat, check in rules:
+            hits = (m.group(0) for m in pat.finditer(text))
+            if check == "luhn":
+                hits = (h for h in hits if luhn(re.sub(r"\D", "", h)))
+            if any(True for _ in hits):
+                found.append((level, name))
     return found
 
 
@@ -1046,6 +1090,7 @@ def cmd_eval(a):
 # ------------------------------------------------------------------- main
 def main(argv=None):
     p = argparse.ArgumentParser(prog="keel", description="keel-kb knowledge base CLI ({})".format(CFG["name"]))
+    p.add_argument("--version", action="version", version="keel " + __version__)
     sp = p.add_subparsers(dest="cmd", required=True)
 
     s = sp.add_parser("search", help="find docs (snippets first, cheap)")
@@ -1113,7 +1158,7 @@ def main(argv=None):
     s.set_defaults(fn=cmd_capture)
 
     s = sp.add_parser("new", help="create a doc from a template with a stable id")
-    s.add_argument("type", help="sop | policy | guide | faq | reference | decision | source | data-dictionary")
+    s.add_argument("type", help="note | sop | policy | guide | faq | reference | decision | source | data-dictionary")
     s.add_argument("--domain", required=True)
     s.add_argument("--slug", required=True)
     s.set_defaults(fn=cmd_new)
@@ -1124,7 +1169,12 @@ def main(argv=None):
     s.set_defaults(fn=cmd_eval)
 
     a = p.parse_args(argv)
-    a.fn(a)
+    try:
+        a.fn(a)
+    except Exception as e:
+        if type(e).__module__.lstrip("_").startswith("duckdb"):
+            die(str(e).splitlines()[0])
+        raise
 
 
 if __name__ == "__main__":

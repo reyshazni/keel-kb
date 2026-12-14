@@ -1,4 +1,4 @@
-# Configuration reference: keel.yaml
+# Configuration
 
 ```mermaid
 flowchart LR

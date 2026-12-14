@@ -1,6 +1,6 @@
 [project]
 site_name = "keel-kb"
-site_description = "A company knowledge base in plain markdown and git, for people and AI agents."
+site_description = "A knowledge base in plain markdown and git that your AI agent keeps up to date and you can still trust."
 site_url = "https://reyshazni.github.io/keel-kb/"
 repo_url = "https://github.com/reyshazni/keel-kb"
 repo_name = "reyshazni/keel-kb"
@@ -8,42 +8,29 @@ edit_uri = "edit/main/docs/"
 copyright = "MIT License, keel-kb contributors"
 nav = [
   { "Home" = "index.md" },
-  { "Tutorial" = [
-    { "Your first KB" = "tutorials/first-kb.md" },
+  { "Getting started" = [
+    { "Installation" = "getting-started/installation.md" },
+    { "First steps" = "getting-started/first-steps.md" },
   ] },
-  { "How-to" = [
-    { "Add knowledge" = "how-to/add-knowledge.md" },
-    { "Ingest a file" = "how-to/ingest-a-file.md" },
-    { "Query tables with SQL" = "how-to/query-tables-with-sql.md" },
-    { "Add a language" = "how-to/add-a-language.md" },
-    { "Add a PII pack" = "how-to/add-a-pii-pack.md" },
-    { "Use with other agents" = "how-to/use-with-other-agents.md" },
-    { "Start your own KB" = "how-to/start-your-own-kb.md" },
+  { "Guides" = [
+    { "Ask questions" = "guides/ask-questions.md" },
+    { "Add knowledge" = "guides/add-knowledge.md" },
+    { "Start your own KB" = "guides/start-your-own-kb.md" },
+    { "Use other agents" = "guides/use-other-agents.md" },
+    { "Customize" = "guides/customize.md" },
+  ] },
+  { "Concepts" = [
+    { "Why keel-kb" = "concepts/why-keel-kb.md" },
+    { "How it works" = "concepts/how-it-works.md" },
+    { "Benchmark" = "concepts/benchmark.md" },
+    { "Alternatives" = "concepts/alternatives.md" },
   ] },
   { "Reference" = [
     { "CLI" = "reference/cli.md" },
-    { "Frontmatter" = "reference/frontmatter.md" },
+    { "Doc format" = "reference/doc-format.md" },
     { "Configuration" = "reference/configuration.md" },
     { "Skills" = "reference/skills.md" },
-    { "Graph relations" = "reference/graph-relations.md" },
-  ] },
-  { "Explanation" = [
-    { "What agent-native means" = "explanation/agent-native.md" },
-    { "Architecture" = "explanation/architecture.md" },
-    { "Why git and markdown" = "explanation/why-git-and-markdown.md" },
-    { "Comparison" = "explanation/comparison.md" },
-    { "Benchmark" = "explanation/benchmark.md" },
-    { "Limitations" = "explanation/limitations.md" },
-  ] },
-  { "Decisions" = [
-    { "All decisions" = "adr/index.md" },
-    { "1. Git and markdown" = "adr/0001-git-and-markdown-over-a-database.md" },
-    { "2. Keyword search" = "adr/0002-keyword-search-over-embeddings.md" },
-    { "3. Fresh repository" = "adr/0003-fresh-repo-over-a-history-rewrite.md" },
-    { "4. MIT license" = "adr/0004-mit-license.md" },
-    { "5. KB scope only" = "adr/0005-knowledge-base-scope-only.md" },
-    { "6. Benchmark method" = "adr/0006-benchmark-method.md" },
-    { "7. SHA-256 format" = "adr/0007-sha256-object-format.md" },
+    { "Decisions" = "adr/index.md" },
   ] },
 ]
 

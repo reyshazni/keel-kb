@@ -6,15 +6,15 @@
  "python": "3.12.10",
  "systems": {
   "keel-kb": {
-   "index_seconds": 1.25,
-   "p50_ms_per_query": 391.8,
+   "index_seconds": 0.38,
+   "p50_ms_per_query": 331.3,
    "llm_tokens": 0,
    "summary": {
     "exact": {
      "hit1": 0.875,
      "hit5": 1.0,
      "rr": 0.938,
-     "recall5": 1.0,
+     "recall5": 0.938,
      "n": 8
     },
     "multihop": {
@@ -25,9 +25,9 @@
      "n": 8
     },
     "multilingual": {
-     "hit1": 0.75,
+     "hit1": 0.875,
      "hit5": 1.0,
-     "rr": 0.875,
+     "rr": 0.938,
      "recall5": 1.0,
      "n": 8
     },
@@ -41,7 +41,7 @@
     "table": {
      "hit1": 0.625,
      "hit5": 1.0,
-     "rr": 0.754,
+     "rr": 0.76,
      "recall5": 1.0,
      "n": 8
     },
@@ -50,10 +50,10 @@
      "n": 8
     },
     "answerable": {
-     "hit1": 0.725,
+     "hit1": 0.75,
      "hit5": 0.95,
-     "rr": 0.822,
-     "recall5": 0.917,
+     "rr": 0.835,
+     "recall5": 0.904,
      "n": 40
     }
    },
@@ -79,7 +79,6 @@
      "q": "how much does a tune-up cost",
      "got": [
       "operations-do-a-tune-up",
-      "company-glossary",
       "sales-handle-a-warranty-claim"
      ],
      "hit1": true,
@@ -93,7 +92,6 @@
      "q": "what float do we leave in the drawer",
      "got": [
       "finance-close-the-day",
-      "company-glossary",
       "hr-staff-roster"
      ],
      "hit1": true,
@@ -107,7 +105,6 @@
      "q": "frame warranty period",
      "got": [
       "sales-handle-a-warranty-claim",
-      "company-glossary",
       "sales-handle-a-return"
      ],
      "hit1": true,
@@ -153,15 +150,15 @@
      "q": "how long is store credit valid",
      "got": [
       "sales-handle-a-return",
-      "company-glossary",
       "sales-process-a-refund",
       "company-about-acme-bikes",
-      "finance-close-the-day"
+      "finance-close-the-day",
+      "operations-order-stock-from-a-supplier"
      ],
      "hit1": true,
      "hit5": true,
      "rr": 1.0,
-     "recall5": 1.0,
+     "recall5": 0.5,
      "abstained": false
     },
     {
@@ -171,8 +168,8 @@
       "finance-close-the-day",
       "finance-pay-suppliers-weekly",
       "operations-order-stock-from-a-supplier",
-      "company-glossary",
-      "sales-process-a-refund"
+      "sales-process-a-refund",
+      "sales-handle-a-warranty-claim"
      ],
      "hit1": false,
      "hit5": true,
@@ -186,9 +183,9 @@
      "got": [
       "sales-process-a-refund",
       "sales-handle-a-return",
-      "company-glossary",
       "finance-pay-suppliers-weekly",
-      "sales-pos-system"
+      "sales-pos-system",
+      "data-orders"
      ],
      "hit1": true,
      "hit5": true,
@@ -201,7 +198,6 @@
      "q": "the drawer is short by 8 dollars tonight, who do I tell",
      "got": [
       "finance-close-the-day",
-      "company-glossary",
       "company-how-this-kb-works"
      ],
      "hit1": true,
@@ -230,8 +226,8 @@
       "company-about-acme-bikes",
       "operations-receive-a-bike-for-service",
       "company-how-this-kb-works",
-      "company-glossary",
-      "finance-pay-suppliers-weekly"
+      "finance-pay-suppliers-weekly",
+      "operations-order-stock-from-a-supplier"
      ],
      "hit1": false,
      "hit5": true,
@@ -285,9 +281,9 @@
      "got": [
       "finance-pay-suppliers-weekly",
       "operations-order-stock-from-a-supplier",
-      "company-glossary",
       "sales-process-a-refund",
-      "sales-handle-a-warranty-claim"
+      "sales-handle-a-warranty-claim",
+      "finance-approval-limits"
      ],
      "hit1": true,
      "hit5": true,
@@ -300,10 +296,10 @@
      "q": "¿cuánto tiempo tengo para pedir un reembolso?",
      "got": [
       "sales-process-a-refund",
-      "company-glossary",
       "data-orders",
       "sales-handle-a-return",
-      "finance-approval-limits"
+      "finance-approval-limits",
+      "sales-pos-system"
      ],
      "hit1": true,
      "hit5": true,
@@ -316,7 +312,6 @@
      "q": "precio de la puesta a punto",
      "got": [
       "operations-do-a-tune-up",
-      "company-glossary",
       "sales-pos-system"
      ],
      "hit1": true,
@@ -329,14 +324,13 @@
      "type": "multilingual",
      "q": "¿cuánto dinero dejo en el fondo de caja?",
      "got": [
-      "company-glossary",
       "finance-close-the-day",
       "sales-pos-system",
       "sales-process-a-refund"
      ],
-     "hit1": false,
+     "hit1": true,
      "hit5": true,
-     "rr": 0.5,
+     "rr": 1.0,
      "recall5": 1.0,
      "abstained": false
     },
@@ -345,7 +339,6 @@
      "q": "¿cuánto dura la garantía del cuadro?",
      "got": [
       "sales-handle-a-warranty-claim",
-      "company-glossary",
       "sales-handle-a-return"
      ],
      "hit1": true,
@@ -359,8 +352,7 @@
      "q": "¿qué día se paga a los proveedores?",
      "got": [
       "finance-close-the-day",
-      "finance-pay-suppliers-weekly",
-      "company-glossary"
+      "finance-pay-suppliers-weekly"
      ],
      "hit1": false,
      "hit5": true,
@@ -373,7 +365,6 @@
      "q": "¿cómo abro una orden de servicio?",
      "got": [
       "operations-receive-a-bike-for-service",
-      "company-glossary",
       "sales-pos-system",
       "operations-do-a-tune-up"
      ],
@@ -388,7 +379,6 @@
      "q": "límite de aprobación del gerente de tienda",
      "got": [
       "finance-approval-limits",
-      "company-glossary",
       "sales-process-a-refund",
       "sales-handle-a-return"
      ],
@@ -446,8 +436,7 @@
      "q": "how many tune-ups did we sell in October",
      "got": [
       "data-orders",
-      "company-about-acme-bikes",
-      "company-glossary"
+      "company-about-acme-bikes"
      ],
      "hit1": true,
      "hit5": true,
@@ -463,7 +452,7 @@
       "company-about-acme-bikes",
       "data-orders",
       "operations-order-stock-from-a-supplier",
-      "company-glossary"
+      "sales-process-a-refund"
      ],
      "hit1": false,
      "hit5": true,
@@ -493,13 +482,13 @@
      "got": [
       "operations-receive-a-bike-for-service",
       "operations-do-a-tune-up",
-      "company-glossary",
       "sales-pos-system",
-      "data-orders"
+      "data-orders",
+      "company-about-acme-bikes"
      ],
      "hit1": false,
      "hit5": true,
-     "rr": 0.2,
+     "rr": 0.25,
      "recall5": 1.0,
      "abstained": false
     },
@@ -524,8 +513,8 @@
       "data-orders",
       "operations-order-stock-from-a-supplier",
       "sales-pos-system",
-      "company-glossary",
-      "sales-process-a-refund"
+      "sales-process-a-refund",
+      "company-about-acme-bikes"
      ],
      "hit1": true,
      "hit5": true,
@@ -538,10 +527,10 @@
      "q": "a 1,299 USD bike from 10 days ago is returned unridden, who must approve the money back",
      "got": [
       "sales-process-a-refund",
-      "company-glossary",
       "finance-approval-limits",
       "operations-receive-a-bike-for-service",
-      "company-about-acme-bikes"
+      "company-about-acme-bikes",
+      "sales-handle-a-return"
      ],
      "hit1": true,
      "hit5": true,
@@ -555,9 +544,9 @@
      "got": [
       "operations-receive-a-bike-for-service",
       "company-about-acme-bikes",
-      "company-glossary",
       "finance-pay-suppliers-weekly",
-      "data-orders"
+      "data-orders",
+      "sales-handle-a-warranty-claim"
      ],
      "hit1": true,
      "hit5": true,
@@ -588,13 +577,13 @@
       "sales-handle-a-warranty-claim",
       "sales-handle-a-return",
       "sales-process-a-refund",
-      "company-glossary",
-      "finance-pay-suppliers-weekly"
+      "finance-pay-suppliers-weekly",
+      "operations-receive-a-bike-for-service"
      ],
      "hit1": true,
      "hit5": true,
      "rr": 1.0,
-     "recall5": 0.5,
+     "recall5": 1.0,
      "abstained": false
     },
     {
@@ -603,9 +592,9 @@
      "got": [
       "sales-pos-system",
       "finance-close-the-day",
-      "company-glossary",
       "data-orders",
-      "hr-staff-roster"
+      "hr-staff-roster",
+      "operations-receive-a-bike-for-service"
      ],
      "hit1": true,
      "hit5": true,
@@ -620,13 +609,13 @@
       "sales-handle-a-return",
       "sales-process-a-refund",
       "finance-close-the-day",
-      "company-glossary",
-      "sales-pos-system"
+      "sales-pos-system",
+      "operations-receive-a-bike-for-service"
      ],
      "hit1": true,
      "hit5": true,
      "rr": 1.0,
-     "recall5": 1.0,
+     "recall5": 0.5,
      "abstained": false
     },
     {
@@ -678,8 +667,7 @@
      "type": "unanswerable",
      "q": "do we sell scooters",
      "got": [
-      "company-about-acme-bikes",
-      "company-glossary"
+      "company-about-acme-bikes"
      ],
      "hit1": false,
      "hit5": false,

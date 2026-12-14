@@ -1,34 +1,33 @@
 # keel-kb
 
-> A company knowledge base in plain markdown and git, for people and AI agents. One CLI, bin/keel, does search, section reads, a relation graph, SQL over tables, lint, PII checks, and a retrieval eval with no LLM tokens.
+> A knowledge base your AI agent keeps up to date, and you can still trust. Plain markdown in git. One CLI, bin/keel, for search, section reads, a relation graph, SQL over spreadsheets, lint, PII checks, and a retrieval eval with no LLM tokens. Every answer cites its source note.
 
-Agents start with AGENTS.md. The demo KB is examples/acme-kb, a fictional bicycle shop.
+Agents start with AGENTS.md. The demo KB is examples/acme-kb.
 
-## Docs
+## Getting started
 
-- [AGENTS.md](AGENTS.md): answer protocol, answer contract, hard rules, skill routing
-- [Tutorial: first KB](https://reyshazni.github.io/keel-kb/tutorials/first-kb/): clone to first answered question
-- [CLI reference](https://reyshazni.github.io/keel-kb/reference/cli/): every command and flag
-- [Frontmatter reference](https://reyshazni.github.io/keel-kb/reference/frontmatter/): required fields and lint rules
-- [Configuration reference](https://reyshazni.github.io/keel-kb/reference/configuration/): keel.yaml and PII packs
-- [Graph relations](https://reyshazni.github.io/keel-kb/reference/graph-relations/): part_of, depends_on, next, uses, related
-- [Skills](https://reyshazni.github.io/keel-kb/reference/skills/): kb-add, kb-capture, kb-review
+- [Installation](https://reyshazni.github.io/keel-kb/getting-started/installation/)
+- [First steps](https://reyshazni.github.io/keel-kb/getting-started/first-steps/)
 
-## How-to
+## Guides
 
-- [Add knowledge](https://reyshazni.github.io/keel-kb/how-to/add-knowledge/)
-- [Ingest a file](https://reyshazni.github.io/keel-kb/how-to/ingest-a-file/)
-- [Query tables with SQL](https://reyshazni.github.io/keel-kb/how-to/query-tables-with-sql/)
-- [Add a language](https://reyshazni.github.io/keel-kb/how-to/add-a-language/)
-- [Add a PII pack](https://reyshazni.github.io/keel-kb/how-to/add-a-pii-pack/)
-- [Use with other agents](https://reyshazni.github.io/keel-kb/how-to/use-with-other-agents/)
-- [Start your own KB](https://reyshazni.github.io/keel-kb/how-to/start-your-own-kb/)
+- [Ask questions](https://reyshazni.github.io/keel-kb/guides/ask-questions/)
+- [Add knowledge](https://reyshazni.github.io/keel-kb/guides/add-knowledge/)
+- [Start your own KB](https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/)
+- [Use other agents](https://reyshazni.github.io/keel-kb/guides/use-other-agents/)
+- [Customize](https://reyshazni.github.io/keel-kb/guides/customize/)
 
-## Optional
+## Concepts
 
-- [What agent-native means](https://reyshazni.github.io/keel-kb/explanation/agent-native/): agent-native KB against apps that call the LLM
-- [Architecture](https://reyshazni.github.io/keel-kb/explanation/architecture/)
-- [Benchmark](https://reyshazni.github.io/keel-kb/explanation/benchmark/): evaluation plan and retrieval results
-- [Comparison](https://reyshazni.github.io/keel-kb/explanation/comparison/)
-- [Limitations](https://reyshazni.github.io/keel-kb/explanation/limitations/)
+- [Why keel-kb](https://reyshazni.github.io/keel-kb/concepts/why-keel-kb/): principles and non-goals
+- [How it works](https://reyshazni.github.io/keel-kb/concepts/how-it-works/)
+- [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/)
+- [Alternatives](https://reyshazni.github.io/keel-kb/concepts/alternatives/)
+
+## Reference
+
+- [CLI](https://reyshazni.github.io/keel-kb/reference/cli/)
+- [Doc format](https://reyshazni.github.io/keel-kb/reference/doc-format/)
+- [Configuration](https://reyshazni.github.io/keel-kb/reference/configuration/)
+- [Skills](https://reyshazni.github.io/keel-kb/reference/skills/)
 - [Decisions](https://reyshazni.github.io/keel-kb/adr/)

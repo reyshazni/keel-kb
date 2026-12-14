@@ -11,3 +11,4 @@ Each record states one decision, why it was made, and what it costs. Records are
 | 5 | [Scope: the knowledge base only](0005-knowledge-base-scope-only.md) |
 | 6 | [Benchmark method: rules before judges, offline first](0006-benchmark-method.md) |
 | 7 | [SHA-256 object format](0007-sha256-object-format.md) |
+| 8 | [A general knowledge base, not a company-only one](0008-general-knowledge-base.md) |
