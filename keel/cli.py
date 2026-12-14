@@ -337,8 +337,10 @@ def _import(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _propose(kb: Kb, args: argparse.Namespace) -> int:
-    print(propose(kb, args.branch, args.message))
-    print(f"Next: git push -u origin {args.branch}, then open a pull request (gh pr create).")
+    print(propose(kb, args.branch, args.message, args.summary))
+    print(
+        f"Next: git push -u origin {args.branch}, then open a pull request (gh pr create --fill)."
+    )
     return 0
 
 
@@ -622,6 +624,11 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub = command("propose", _propose, "git mode: commit KB changes on a new branch for review")
     sub.add_argument("--branch", required=True, help="new branch name, for example kb/refund-limit")
     sub.add_argument("--message", default="docs: update knowledge base")
+    sub.add_argument(
+        "--summary",
+        action="append",
+        help="one plain line per change for the reviewer, repeatable. Goes in the commit body",
+    )
 
     sub = command("new", _new, "create a doc from a template with a stable id")
     sub.add_argument("type", help=DOC_TYPES)
