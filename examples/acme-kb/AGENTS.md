@@ -119,5 +119,6 @@ flowchart LR
 - Search before you write. Update the existing doc instead of making a duplicate.
 - If new information conflicts with a doc, stop and ask the user.
 - Add aliases in every configured language to `aliases` and to `kb/glossary.md`.
-- Fill graph relations with existing ids: `part_of`, `depends_on`, `next`, `uses`, `related`.
+- Fill graph relations with existing ids: `part_of`, `depends_on`, `next`, `uses`, `related`. When two docs disagree and nobody can decide yet, add `contradicts: [<id>]` to the newer one.
+- A doc with several sources marks each claim with a footnote, `[^1]: raw/...`, whose path is in `sources`.
 - After any change, `keel index && keel lint` must pass.

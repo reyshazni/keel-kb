@@ -47,13 +47,32 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 | Missing required field | error |
 | Bad id format, duplicate id | error |
 | Unknown type, status, classification, or domain | error |
-| Source path does not exist | error |
+| Source path does not exist, is absolute, or leaves the KB. `repo:` source without a full commit | error |
+| Footnote with no definition, or one that cites a path not in `sources` | error |
 | Broken `.md` link, unknown `[[id]]`, unknown relation id | error |
 | `TODO` in an active doc | error |
 | PII pack error pattern | error |
 | `review_by` passed on an active doc | warning |
 | More than 1,500 words | warning |
 | PII pack warning pattern | warning |
+| Active doc with 2 or more sources and no footnotes | warning |
+| Active doc with an open `contradicts` | warning |
+| Code block in an active `sop` that is not copied from a raw source | warning |
+| File in `raw/MANIFEST.csv` that no doc cites | warning |
+| Generated index over 25 KB | warning |
+
+## Footnotes: which source backs which claim
+
+When a doc has more than one source, mark each claim with a footnote whose definition is one of its `sources`:
+
+```markdown
+Refunds above 200 USD need the store manager.[^policy] The limit rose in 2026.[^chat]
+
+[^policy]: raw/company/acme-handbook.md
+[^chat]: raw/chat/2026-11-02-refund-limit.md
+```
+
+Lint checks that every footnote has a definition and that every definition is in `sources`.
 
 ## Graph relations
 
@@ -74,6 +93,7 @@ flowchart LR
 | `uses` | frontmatter | This note uses the target pointer card or table |
 | `related` | frontmatter | Related, no order |
 | `supersedes`, `superseded_by` | frontmatter | Replacement chain |
+| `contradicts` | frontmatter | Two docs disagree and nobody has decided yet. Lint warns until the owner resolves it with `superseded_by` or removes the edge |
 | `links_to` | `[[id]]` in the body | Inline link |
 | `mentions` | glossary match in the body | The note mentions a glossary term |
 

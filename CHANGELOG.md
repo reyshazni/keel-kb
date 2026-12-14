@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Provenance checks in lint: footnotes `[^n]` must be defined and point to a path in `sources`, and an active doc with several sources and no footnotes gets a warning. New `contradicts` relation keeps a conflict visible until the owner resolves it. A raw file that no doc cites gets a warning. A code block in an active `sop` that is not copied from a raw source gets a warning.
 - Index: `kb/index.md` now tells agents to run `keel search` first, matching `AGENTS.md`. A domain index above 200 rows splits into `INDEX-N.md` parts. Lint warns when a generated index passes 25 KB.
 - Live sources: `repo:<remote>@<40-char sha>:<path>` cites a file in a git repository at one commit. Lint rejects a `repo:` source without the full commit. `keel capture --via "cmd: <command>"` saves command output to `raw/cmd/` with the command, time, and hash. The kb-add skill uses both.
 - Write guard: `.claude/settings.json` is now managed, and it registers `keel hook pre-tool`. The hook blocks agent writes (Edit, Write, and common shell writes such as `cp`, `>`, `sed -i`) to `raw/`, `data/`, `.index/`, generated files, files keel manages, and paths outside the KB. Put your own settings in `.claude/settings.local.json`.

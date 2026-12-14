@@ -51,6 +51,9 @@ MAX_INDEX_BYTES = 25 * 1024
 MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 TODO = re.compile(r"\bTODO\b")
+FOOTNOTE_DEF = re.compile(r"^\[\^([^\]]+)\]:\s*(\S+)", re.MULTILINE)
+FOOTNOTE_REF = re.compile(r"\[\^([^\]]+)\](?!:)")
+CODE_BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 RAW_SKIP = frozenset({"MANIFEST.csv", ".gitkeep"})
 
 Issue = tuple[Level, str]
@@ -109,6 +112,15 @@ def _check_doc(kb: Kb, doc: Doc, ids: set[str], duplicate_of: str | None) -> Ite
         yield from _check_metric(doc)
     yield from _check_dates(doc)
     yield from _check_references(kb, doc, ids)
+    yield from _check_footnotes(doc)
+    if doc.status == "active" and doc.items("contradicts"):
+        others = ", ".join(doc.items("contradicts"))
+        yield (
+            "warn",
+            f"open conflict with {others}: ask the owner, then set superseded_by or drop it",
+        )
+    if doc.status == "active" and doc.type == "sop":
+        yield from _check_verbatim(kb, doc)
     if doc.status == "active" and TODO.search(doc.text):
         yield "error", "active doc still contains TODO (fill it or set status: draft)"
     words = len(doc.body.split())
@@ -196,6 +208,31 @@ def _check_links(doc: Doc, ids: set[str]) -> Iterator[Issue]:
             yield "error", f"unknown [[{ref}]]"
 
 
+def _check_footnotes(doc: Doc) -> Iterator[Issue]:
+    """Each claim can name its source with a footnote [^n] whose definition is one of `sources`."""
+    defined = dict(FOOTNOTE_DEF.findall(doc.body))
+    sources = set(doc.items("sources"))
+    for label in sorted(set(FOOTNOTE_REF.findall(doc.body)) - set(defined)):
+        yield "error", f"footnote [^{label}] has no definition"
+    for label, target in sorted(defined.items()):
+        if target.rstrip(".,;") not in sources:
+            yield "error", f"footnote [^{label}] cites '{target}', which is not in sources"
+    if doc.status == "active" and len(sources) > 1 and not defined:
+        yield "warn", "several sources but no footnotes: mark which claim comes from which [^1]"
+
+
+def _check_verbatim(kb: Kb, doc: Doc) -> Iterator[Issue]:
+    """Commands in an SOP must be copied from a raw source, never retyped."""
+    paths = (kb.local_source(s) for s in doc.items("sources"))
+    texts = [p.read_text(encoding="utf-8", errors="replace") for p in paths if p and p.is_file()]
+    if not texts:
+        return
+    for block in CODE_BLOCK.findall(doc.body):
+        if block.strip() and not any(block.strip() in text for text in texts):
+            first = block.strip().splitlines()[0][:60]
+            yield "warn", f"code block '{first}' is not in any raw source: copy it exactly"
+
+
 def _check_pii(kb: Kb, text: str) -> Iterator[Issue]:
     for level, label in kb.pii.scan(text):
         yield level, f"possible {label}"
@@ -209,6 +246,7 @@ def read_manifest(path: Path) -> list[dict[str, str]]:
 
 
 def _check_raw(kb: Kb) -> Iterator[Issue]:
+    cited = {s for d in kb.docs(include_archive=True) for s in d.items("sources")}
     listed = set()
     for row in read_manifest(kb.manifest):
         path = kb.root / row["path"]
@@ -217,6 +255,8 @@ def _check_raw(kb: Kb) -> Iterator[Issue]:
             yield "error", f"{row['path']} listed in MANIFEST but missing"
         elif sha256(path) != row["sha256"]:
             yield "error", f"{row['path']} was MODIFIED (raw/ is immutable; add a new file instead)"
+        elif kb.rel(path) not in cited:
+            yield "warn", f"{row['path']} is captured but no doc cites it: file it with kb-add"
     files = kb.raw.rglob("*") if kb.raw.exists() else []
     for path in files:
         if path.is_file() and path.name not in RAW_SKIP and kb.rel(path) not in listed:

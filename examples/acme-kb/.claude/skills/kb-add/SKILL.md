@@ -25,10 +25,11 @@ Goal: turn the user's input into a correct, reviewed KB doc with a traceable sou
 - Same topic exists: edit that doc in place, keep its `id`, update `sources` (append the new raw path), `last_reviewed`, `review_by` (+6 months).
 - New topic: `keel new <note|sop|policy|guide|faq|reference|decision> --domain <d> --slug <kebab-slug>`, then fill it.
 - A definition of a number people ask for ("sales means net of refunds"): `keel new metric --domain <d> --slug <s>`. Fill the definition, unit, engine, and the `## Query` block. With engine `keel-sql`, the query filters on `{start}` and `{end}`. For data in another system, use engine `semantic-layer`, `sql-view`, or `external`, put the metric name or SQL to run there, and link the pointer card in `uses`.
-- **Conflict** with an existing doc (different number, approver, step order, deadline): STOP. Show both statements with their ids and sources. Ask which is correct. If the new one wins, update the doc (or for a policy/decision: mark the old one `status: superseded` with `superseded_by`).
+- **Conflict** with an existing doc (different number, approver, step order, deadline): STOP. Show both statements with their ids and sources. Ask which is correct. If the new one wins, update the doc (or for a policy/decision: mark the old one `status: superseded` with `superseded_by`). If nobody can decide now, keep both values visible: add `contradicts: [<other id>]` to the newer doc and tell the user who owns the decision. Lint keeps warning until it is resolved.
 
 ## 4. Write rules
-- Only what the source says. Copy numbers, amounts, deadlines, approvers exactly. Unknown fields stay `TODO` and you tell the user.
+- Only what the source says. Copy numbers, amounts, deadlines, approvers, commands, and step order exactly.
+- More than one source: mark each claim with a footnote whose definition is one of `sources`, for example `[^1]: raw/chat/2026-11-02-limit.md`. Unknown fields stay `TODO` and you tell the user.
 - One topic per doc, under ~800 words. Split bigger sources into several docs that link with `[[id]]`.
 - `summary`: one specific line (who, what, when). `aliases`: synonyms in every language listed in keel.yaml people would type.
 - `status: active` only if the user confirms the content is current and approved; otherwise `draft`.
