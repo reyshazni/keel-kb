@@ -11,7 +11,7 @@ flowchart LR
 4. Run the checks:
    ```sh
    bin/setup --dev           # once: ruff and mypy into .venv
-   bin/keel index && bin/keel lint && bin/keel eval
+   bin/keel -C examples/acme-kb index && bin/keel -C examples/acme-kb lint && bin/keel -C examples/acme-kb eval
    .venv/bin/ruff format . && .venv/bin/ruff check . && .venv/bin/mypy
    .venv/bin/python3 -m unittest
    ```
@@ -21,6 +21,8 @@ flowchart LR
    ```
 6. Commit messages use `<prefix>: <short summary>` with `feat`, `fix`, `docs`, `chore`, or `ci`.
 7. Never add real organization data, real names, or real personal data. The demo KB is fictional and uses `example.com`.
+
+Releases follow the rules in the Release section of [AGENTS.md](AGENTS.md): a tag `vX.Y.Z` on `main` publishes to PyPI.
 
 Preview the docs site at http://127.0.0.1:8000 with `uvx zensical serve`. The site deploys to GitHub Pages on every push to `main`.
 

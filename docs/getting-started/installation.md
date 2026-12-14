@@ -4,11 +4,11 @@
 
 | Need | Check with | Get it |
 |---|---|---|
-| git 2.42 or newer | `git --version` | macOS: `brew install git`. Ubuntu: `sudo apt-get install git` |
-| Python 3.11 or newer | `python3 --version` | macOS: `xcode-select --install`. Ubuntu: `sudo apt-get install python3` |
+| uv | `uv --version` | macOS and Linux: `curl -LsSf https://astral.sh/uv/install.sh \| sh`. See [uv installation](https://docs.astral.sh/uv/getting-started/installation/) |
 | An AI agent that runs commands | | Claude Code, Codex CLI, Cursor, Gemini CLI, or Aider |
+| git, for `git` mode only | `git --version` | macOS: `xcode-select --install`. Ubuntu: `sudo apt-get install git` |
 
-keel-kb runs on macOS and Linux. On Windows, use WSL.
+uv installs a matching Python for keel if you do not have one. keel-kb runs on macOS and Linux. On Windows, use WSL.
 
 ## Install
 
@@ -19,40 +19,41 @@ keel-kb runs on macOS and Linux. On Windows, use WSL.
     ```text
     Install keel-kb for me and get it ready to use.
 
-    1. Check that git is 2.42 or newer and Python is 3.11 or newer. If one is missing or too old, tell me the exact command to install it on my system, then stop.
-    2. Clone https://github.com/reyshazni/keel-kb.git into a folder named keel-kb and work inside it.
-    3. Run bin/setup. The last line must be SETUP OK. If a line starts with SETUP FAILED, show it to me and do what it says.
-    4. Read AGENTS.md and follow it from now on.
-    5. Show me it works: answer "How much is a tune-up?" from the demo KB, with its source.
-    6. Ask me whether I want my own KB in local mode (personal notes on this device, no git) or git mode (shared, every change reviewed). Then set it up with https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/.
+    1. Check that uv is installed with `uv --version`. If it is missing, show me the install command from https://docs.astral.sh/uv/getting-started/installation/ for my system, then stop.
+    2. Run `uv tool install keel-kb`, then `keel --version`.
+    3. Run `keel init acme-demo --demo` and work inside the acme-demo folder. Read its AGENTS.md and follow it from now on.
+    4. Show me it works: answer "How much is a tune-up?" from the demo KB, with its source.
+    5. Ask me whether I want my own KB in local mode (personal notes on this device, no git) or git mode (shared, every change reviewed). Then set it up with https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/.
     ```
 
 === "Manual"
 
     ```sh
-    git clone https://github.com/reyshazni/keel-kb.git
-    cd keel-kb
-    bin/setup
+    uv tool install keel-kb
+    keel init acme-demo --demo
+    cd acme-demo
+    keel search tune-up
     ```
 
-    The last line is `SETUP OK`. Then open your agent in the `keel-kb` folder and ask a question.
+    Then open your agent in the `acme-demo` folder and ask a question.
 
-Without git, download the ZIP from GitHub instead of cloning, and use `mode: local`.
+`uv tool install keel-kb` puts the `keel` command on your PATH. It includes DuckDB, for spreadsheet questions.
 
-`bin/setup` is safe to run again. It does these steps:
+To import PDF, Word, and PowerPoint files, install the extra. That adds about 400 MB:
 
-1. It checks Python.
-2. It makes a local `.venv` with DuckDB, for spreadsheet questions.
-3. It tells you if ripgrep is missing. Search works without it, only slower.
-4. It builds the index and runs the checks.
+```sh
+uv tool install "keel-kb[ingest]"
+```
 
-It never uses `sudo`. To import PDF, Word, and PowerPoint files, run `bin/setup --with-ingest`. That adds about 400 MB.
-
-Without `.venv`, search and reading still work. Spreadsheet questions do not.
+Search is faster with ripgrep. macOS: `brew install ripgrep`. Ubuntu: `sudo apt-get install ripgrep`. Without it, search still works.
 
 ## If something fails
 
-Read the line that starts with `SETUP FAILED`. It names the missing piece and the command that installs it.
+| Message | Do this |
+|---|---|
+| `keel: command not found` | Run `uv tool update-shell`, then open a new terminal |
+| `no keel.yaml in ... or above` | `cd` into your KB folder, or run `keel -C <folder> <command>` |
+| `this KB uses format N` | Run `uv tool upgrade keel-kb` |
 
 ## Next
 

@@ -17,12 +17,18 @@ flowchart LR
     c1[index] --> c2[lint] --> c3[eval]
     c4[stale]
   end
+  subgraph Folder
+    f1[init] --> f2[upgrade]
+  end
 ```
 
-`bin/keel` runs the `keel` package (`python3 -P -m keel`) with the repo `.venv` when it exists. Paths in output are relative to `kb_root` in `keel.yaml`. Without `.venv`, every command works except `sql`, `schema` tables, and ingest of PDF, DOCX, PPTX, and Excel.
+Install with `uv tool install keel-kb`. Every command except `init` and `hints` works on the KB around the current folder: keel walks up to the nearest `keel.yaml`. `keel -C <folder> <command>` runs it as if you started in that folder. Paths in output are relative to the folder of `keel.yaml`. `keel --version` prints the version.
 
 | Command | Arguments and flags | Default | What it does |
 |---|---|---|---|
+| `init` | `folder`, `--mode git\|local`, `--name N`, `--demo` | `.`, `--mode git` | Makes a KB folder. `--demo` copies the Acme Bikes demo. Refuses a folder that has `keel.yaml` |
+| `upgrade` | `--check` | | Rewrites the files keel manages and prints the diff. `--check` changes nothing and exits 1 if any differ. See [Upgrade](../guides/upgrade.md) |
+| `hints` | `kind` | list | Connector probe hints: `postgres`, `bigquery`, `grafana`, `kubernetes` |
 | `search` | `query...`, `-n N`, `--domain D`, `--all`, `--json` | `-n 5` | Ranked docs with title, summary, and 2 snippets. `--all` includes archived docs |
 | `get` | `ref`, `--section HEADING`, `--lines A:B` | whole doc | Prints a doc by id or path, or one section, or a line range |
 | `glossary` | `term...` | all rows | Glossary rows that match the term or an alias |
@@ -36,7 +42,7 @@ flowchart LR
 | `stale` | `--within DAYS` | 30 | Active docs whose `review_by` is within DAYS |
 | `ingest` | `file`, `--domain D` (required), `--classification`, `--sheet`, `--table` | `internal` | Copies the original into `raw/`, then makes an `inbox/` draft or a DuckDB table and a data-dictionary card |
 | `capture` | `--title T` (required), `--author A`, text on stdin | `$USER` | Saves the user's exact words to `raw/chat/` |
-| `new` | `type`, `--domain D`, `--slug S` | | Makes a doc from `templates/<type>.md` with id `<domain>-<slug>` |
+| `new` | `type`, `--domain D`, `--slug S` | | Makes a doc from `templates/<type>.md` (yours, else keel's) with id `<domain>-<slug>` |
 | `eval` | `-k K`, `--min R` | `-k 5`, `--min 0.8` | recall@k and MRR on `evals/golden.jsonl`. Exit 1 below `--min` |
 
 ## Exit codes
@@ -44,7 +50,7 @@ flowchart LR
 | Code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | Error, lint errors, or eval below `--min` |
+| 1 | Error, lint errors, eval below `--min`, or `upgrade --check` found changes |
 | 2 | Wrong arguments (argparse), or `metric` matched more than one metric |
 
 ## Search scoring

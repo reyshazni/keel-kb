@@ -17,7 +17,7 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 
 | Field | Type | Rule |
 |---|---|---|
-| `id` | string | lowercase-kebab, unique, never changes. `bin/keel new` makes it `<domain>-<slug>` |
+| `id` | string | lowercase-kebab, unique, never changes. `keel new` makes it `<domain>-<slug>` |
 | `title` | string | SOP titles start with a verb |
 | `summary` | string | One specific line: who, what, when |
 | `type` | enum | `note`, `metric`, `sop`, `policy`, `guide`, `faq`, `reference`, `decision`, `source`, `data-dictionary` |
@@ -27,7 +27,7 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 | `classification` | enum | `public`, `internal`, `confidential`. `restricted` is never allowed in the repo |
 | `sources` | list | Paths in `raw/` or URLs (`https://`, `gdrive:`, `sheet:`, `db:`). An active doc needs at least one, except a `source` card |
 | `last_reviewed` | date | `YYYY-MM-DD` |
-| `review_by` | date | `YYYY-MM-DD`. `bin/keel new` sets it to today plus `review_months` |
+| `review_by` | date | `YYYY-MM-DD`. `keel new` sets it to today plus `review_months` |
 | `aliases` | list | Synonyms in every configured language |
 
 ## Optional fields
@@ -78,17 +78,17 @@ flowchart LR
 | `mentions` | glossary match in the body | The note mentions a glossary term |
 
 ```sh
-bin/keel graph neighbors sales-process-a-refund --depth 2
-bin/keel graph path sales-handle-a-return --to finance-approval-limits
-bin/keel graph orphans
-bin/keel graph export --format mermaid > graph.mmd
+keel graph neighbors sales-process-a-refund --depth 2
+keel graph path sales-handle-a-return --to finance-approval-limits
+keel graph orphans
+keel graph export --format mermaid > graph.mmd
 ```
 
 `path` prefers typed relations, and uses `mentions` only when no typed path exists. Lint fails on a relation to an unknown id.
 
 ## Metrics
 
-A metric note fixes the meaning of a number people ask for, such as "sales". The agent runs it with `bin/keel metric`, so every answer uses the same definition.
+A metric note fixes the meaning of a number people ask for, such as "sales". The agent runs it with `keel metric`, so every answer uses the same definition.
 
 | Field or section | Rule |
 |---|---|
@@ -98,7 +98,7 @@ A metric note fixes the meaning of a number people ask for, such as "sales". The
 | `## Definition`, `## Includes and excludes` | What counts, and what does not |
 | `## Query` | One code block. With `keel-sql`, it must filter on `{start}` and `{end}` |
 
-| `engine` | Where the data lives | What `bin/keel metric` does |
+| `engine` | Where the data lives | What `keel metric` does |
 |---|---|---|
 | `keel-sql` | A table loaded in the KB | Runs the query read-only for `--from` and `--to` |
 | `semantic-layer` | dbt Semantic Layer, Looker, Cube, or similar | Prints the metric name and the pointer card. The agent runs it with its own tool |
@@ -118,7 +118,7 @@ Lint fails if `unit` or `engine` is missing, if the `## Query` block is missing,
 
 ## Connector cards
 
-A connector card is a `source` card with a `tool`. It tells any agent what an external tool reaches, how to query it, and what never to do. Agents follow "no card, no query": before the first use of a connector, `bin/keel source --tool <name>` must find its card, or the agent runs the `kb-connect` skill to write one.
+A connector card is a `source` card with a `tool`. It tells any agent what an external tool reaches, how to query it, and what never to do. Agents follow "no card, no query": before the first use of a connector, `keel source --tool <name>` must find its card, or the agent runs the `kb-connect` skill to write one.
 
 | Part | Where | Example |
 |---|---|---|
@@ -131,6 +131,6 @@ A connector card is a `source` card with a `tool`. It tells any agent what an ex
 | `## How to query` | body | 2 or 3 real calls with short results, in code blocks |
 | `## Rules` | body | Limits and what is off limits |
 
-The structure is the same for every tool, so keel-kb checks it without knowing the tool. Probe hints for common tools are in `templates/connectors/` (Postgres, BigQuery, Grafana, Kubernetes). Make a card with `bin/keel new connector --domain <d> --slug <name>`. The demo has a fictional example: `examples/acme-kb/kb/sources/sales/analytics-db.md`.
+The structure is the same for every tool, so keel-kb checks it without knowing the tool. `keel hints` prints probe hints for common tools (Postgres, BigQuery, Grafana, Kubernetes). Make a card with `keel new connector --domain <d> --slug <name>`. The demo has a fictional example: `kb/sources/sales/analytics-db.md` in a folder made with `keel init --demo`.
 
 The rules in a card guide the agent. The hard limit is the permission of the connector itself, so give it a read-only role.

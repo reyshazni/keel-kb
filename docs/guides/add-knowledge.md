@@ -17,11 +17,11 @@ flowchart LR
 
 Say it plainly: "Refunds above 1,000 USD need the owner." The agent:
 
-1. Saves your exact words: `bin/keel capture --title "refund approval"`.
+1. Saves your exact words: `keel capture --title "refund approval"`.
 2. Searches for a note on the topic.
-3. Updates it, or makes a new one with `bin/keel new`.
+3. Updates it, or makes a new one with `keel new`.
 4. Stops and asks if the new fact conflicts with an old one.
-5. Runs `bin/keel index && bin/keel lint`.
+5. Runs `keel index && keel lint`.
 6. Shows the diff, and commits only after you say yes.
 
 ## From a file
@@ -29,12 +29,12 @@ Say it plainly: "Refunds above 1,000 USD need the owner." The agent:
 Say "Keep this: ~/Downloads/returns-policy.pdf", or run:
 
 ```sh
-bin/keel ingest ~/Downloads/returns-policy.pdf --domain sales
+keel ingest ~/Downloads/returns-policy.pdf --domain sales
 ```
 
 | File type | What happens |
 |---|---|
-| PDF, Word, PowerPoint (needs `bin/setup --with-ingest`), text | Original kept in `raw/`. A markdown draft goes to `inbox/`, then becomes notes |
+| PDF, Word, PowerPoint (needs `uv tool install "keel-kb[ingest]"`), text | Original kept in `raw/`. A markdown draft goes to `inbox/`, then becomes notes |
 | CSV, Excel | Original kept in `raw/`. Loaded as a table you can query. A card describes its columns |
 
 If the file holds personal data or a password, ingest blocks it and stores nothing.

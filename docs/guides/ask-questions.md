@@ -14,8 +14,8 @@ flowchart LR
 ## Find and read
 
 ```sh
-bin/keel search "refund approval"
-bin/keel get finance-approval-limits --section "Approval"
+keel search "refund approval"
+keel get finance-approval-limits --section "Approval"
 ```
 
 `search` shows the top 5 notes with their path, a summary, and the matching lines. Low scores are marked `[weak]`. `get` prints one note, or one section of it, with the path and the original sources it came from.
@@ -23,7 +23,7 @@ bin/keel get finance-approval-limits --section "Approval"
 ## Follow a process
 
 ```sh
-bin/keel graph neighbors operations-receive-a-bike-for-service
+keel graph neighbors operations-receive-a-bike-for-service
 ```
 
 This shows what comes before and after a step, and what it depends on.
@@ -33,7 +33,7 @@ This shows what comes before and after a step, and what it depends on.
 A number like "sales" can mean several things. A metric note fixes the meaning, so the answer is the same every time:
 
 ```sh
-bin/keel metric sales
+keel metric sales
 ```
 
 ```text
@@ -43,7 +43,7 @@ More than one metric matches. Ask the user which one they mean:
 ```
 
 ```sh
-bin/keel metric sales-net-sales --from 2026-11-01 --to 2026-12-01
+keel metric sales-net-sales --from 2026-11-01 --to 2026-12-01
 ```
 
 ```text
@@ -54,8 +54,8 @@ value   orders
 When no metric fits, query the table directly, and say which definition you used:
 
 ```sh
-bin/keel schema
-bin/keel sql "select channel, sum(total_usd) from orders group by 1"
+keel schema
+keel sql "select channel, sum(total_usd) from orders group by 1"
 ```
 
 Only one read-only `select` is allowed. To define a new metric, tell your agent the definition. See [Doc format](../reference/doc-format.md#metrics).
@@ -65,7 +65,7 @@ Only one read-only `select` is allowed. To define a new metric, tell your agent 
 Some data belongs in another system, such as contacts or live figures. The KB holds a pointer card instead:
 
 ```sh
-bin/keel source
+keel source
 ```
 
 ## When nothing matches
