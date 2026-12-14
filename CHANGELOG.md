@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- PII is configurable in `keel.yaml`: `pii_packs: []` turns checks off. `pii_errors` and `pii_warnings` set the action (block, mask, warn, off). `pii_mask` sets the style (label, stars, keep-ends, redact), with `pii_mask_keep` characters kept at each end. A pack rule can override its own action. `keel lint --fix-pii` masks existing docs. Masking never changes `raw/`, so a secret in an ingested file still blocks.
 - Ingest provenance: `keel ingest --origin <url> --source-modified <time>` records where a file came from in two new `raw/MANIFEST.csv` columns. Older manifests upgrade in place. `--images link` (default) keeps images from PDF, Word, and PowerPoint as files in `raw/` next to the original, instead of base64 in the draft. `describe` adds model-written descriptions marked unverified. `drop` leaves them out.
 - File names equal ids: `keel new` and `keel import` write `<id>.md`, so `[[id]]` links open in Obsidian. Lint warns when a file name differs from its id. The demo files are renamed to match.
 - `keel get --toc` lists headings with line numbers and word counts. `get` shows a token estimate. Search snippets name their section, so the agent reads only that section.

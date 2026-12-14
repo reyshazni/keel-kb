@@ -51,10 +51,10 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 | Footnote with no definition, or one that cites a path not in `sources` | error |
 | Broken `.md` link, unknown `[[id]]`, unknown relation id | error |
 | `TODO` in an active doc | error |
-| PII pack error pattern | error |
+| PII rule with action `block`, or a `mask` rule left unmasked | error |
 | `review_by` passed on an active doc | warning |
 | More than 1,500 words | warning |
-| PII pack warning pattern | warning |
+| PII rule with action `warn` | warning |
 | Active doc with 2 or more sources and no footnotes | warning |
 | Active doc with an open `contradicts` | warning |
 | File name is not `<id>.md` (the glossary is exempt) | warning |

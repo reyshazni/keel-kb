@@ -93,9 +93,8 @@ def lint(kb: Kb) -> Findings:
             last_seen[doc.id] = where
     captured = [p for folder in ("chat", "cmd") for p in (kb.raw / folder).rglob("*.md")]
     for path in captured:
-        findings.add(
-            kb.rel(path), _check_pii(kb, path.read_text(encoding="utf-8", errors="replace"))
-        )
+        text = path.read_text(encoding="utf-8", errors="replace")
+        findings.add(kb.rel(path), _check_pii(kb, text, fixable=False))
     findings.add("raw", _check_raw(kb))
     findings.add("index", _check_index_size(kb))
     return findings
@@ -249,9 +248,27 @@ def _check_verbatim(kb: Kb, doc: Doc) -> Iterator[Issue]:
             yield "warn", f"code block '{first}' is not in any raw source: copy it exactly"
 
 
-def _check_pii(kb: Kb, text: str) -> Iterator[Issue]:
-    for level, label in kb.pii.scan(text):
-        yield level, f"possible {label}"
+def _check_pii(kb: Kb, text: str, *, fixable: bool = True) -> Iterator[Issue]:
+    """Report each rule by its action; a mask rule left unmasked in a doc is an error to fix."""
+    for finding in kb.pii.scan(text):
+        if finding.action == "block":
+            yield "error", f"possible {finding.label}"
+        elif finding.action == "mask" and fixable:
+            yield "error", f"unmasked {finding.label}: run keel lint --fix-pii"
+        else:
+            yield "warn", f"possible {finding.label}"
+
+
+def fix_pii(kb: Kb) -> list[Path]:
+    """Mask mask-rule matches in kb/ docs, never in raw/; return the files changed."""
+    changed = []
+    for path in kb.doc_paths(include_archive=True):
+        text = path.read_text(encoding="utf-8")
+        masked = kb.pii.mask(text)
+        if masked != text:
+            path.write_text(masked, encoding="utf-8")
+            changed.append(path)
+    return changed
 
 
 def read_manifest(path: Path) -> list[dict[str, str]]:

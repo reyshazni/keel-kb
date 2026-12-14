@@ -1,0 +1,102 @@
+"""Checks that fail if PII toggles, per-rule actions, or masking styles stop working."""
+
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from keel import cli
+from keel.errors import KeelError
+from keel.ingest import capture
+from keel.kb import Kb
+from keel.pii import Masking
+
+CARD = "4111 1111 1111 1111"
+KEY = "AKIA" + "ABCDEFGHIJKLMNOP"
+
+
+def keel(*argv: str) -> tuple[int, str]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        code = cli.main(list(argv))
+    return code, out.getvalue()
+
+
+class MaskingTest(unittest.TestCase):
+    def test_styles(self) -> None:
+        self.assertEqual(Masking("keep-ends", 3).apply("card", CARD), "411" + "*" * 13 + "111")
+        self.assertEqual(Masking("keep-ends", 4).apply("card", CARD), "4111" + "*" * 11 + "1111")
+        self.assertEqual(Masking("keep-ends", 3).apply("pin", "12345"), "*****")
+        self.assertEqual(Masking("stars").apply("card", "1234"), "****")
+        self.assertEqual(Masking("redact").apply("card", CARD), "[REDACTED]")
+        self.assertEqual(Masking("label").apply("card number", CARD), "[masked card number]")
+
+
+class PolicyTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name) / "kb"
+        keel("init", str(self.home), "--mode", "local")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def configure(self, **settings: str) -> Kb:
+        config = self.home / "keel.yaml"
+        lines = [
+            line for line in config.read_text().splitlines() if not line.startswith("pii_packs")
+        ]
+        lines += [f"{key}: {value}" for key, value in settings.items()]
+        config.write_text("\n".join(lines) + "\n")
+        return Kb.load(self.home)
+
+    def test_empty_pack_list_turns_checks_off(self) -> None:
+        kb = self.configure(pii_packs="[]")
+        self.assertEqual(kb.pii.scan(f"{CARD} {KEY}"), [])
+
+    def test_off_action_skips_a_level(self) -> None:
+        kb = self.configure(pii_packs="[default]", pii_errors="off")
+        self.assertEqual([f.label for f in kb.pii.scan(f"card {CARD}")], [])
+
+    def test_mask_on_capture_keeps_the_ends(self) -> None:
+        kb = self.configure(pii_packs="[default]", pii_errors="mask", pii_mask="keep-ends")
+        path = capture(kb, f"refund to card {CARD}", "refund", "me")
+        self.assertIn("411" + "*" * 13 + "111", path.read_text())
+        self.assertNotIn(CARD, path.read_text())
+
+    def test_mask_never_hides_a_secret_in_a_stored_original(self) -> None:
+        self.configure(pii_packs="[default]", pii_errors="mask")
+        note = Path(self.tmp.name) / "note.md"
+        note.write_text(f"card {CARD}\n")
+        code, out = keel("-C", str(self.home), "ingest", str(note), "--domain", "ops")
+        self.assertEqual(code, 1)
+        self.assertIn("blocked", out)
+
+    def test_rule_action_overrides_the_level(self) -> None:
+        (self.home / "pii").mkdir()
+        rule = ["employee ID", "EMP-\\d{6}", None, "mask"]
+        (self.home / "pii" / "staff.json").write_text(json.dumps({"errors": [rule]}))
+        kb = self.configure(pii_packs="[default, staff]", pii_mask="redact")
+        path = capture(kb, "owner EMP-123456", "owner", "me")
+        self.assertIn("owner [REDACTED]", path.read_text())
+        with self.assertRaises(KeelError):
+            capture(kb, f"key {KEY}", "key", "me")
+
+    def test_lint_fix_pii_masks_docs(self) -> None:
+        self.configure(pii_packs="[default]", pii_warnings="mask", pii_mask="stars")
+        doc = self.home / "kb" / "docs" / "ops" / "ops-db.md"
+        doc.parent.mkdir(parents=True)
+        meta = "id: ops-db\ntitle: DB\nsummary: s\ntype: note\nstatus: draft"
+        doc.write_text(f"---\n{meta}\n---\n\nPrimary at 10.0.0.12\n")
+        code, out = keel("-C", str(self.home), "lint")
+        self.assertEqual(code, 1)
+        self.assertIn("unmasked private IP address", out)
+        code, out = keel("-C", str(self.home), "lint", "--fix-pii")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Primary at *********", doc.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

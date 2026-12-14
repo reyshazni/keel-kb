@@ -11,7 +11,7 @@ from typing import Self
 
 from keel.errors import KeelError
 from keel.frontmatter import Meta, as_list, parse_frontmatter
-from keel.pii import PiiScanner, load_pii
+from keel.pii import ACTIONS, MASK_STYLES, Level, Masking, PiiScanner, load_pii
 from keel.text import STOPWORDS_BY_LANG
 
 PACKAGE = Path(__file__).resolve().parent
@@ -58,6 +58,10 @@ class Config:
     review_months: int
     format: int
     max_classification: str
+    pii_errors: str
+    pii_warnings: str
+    pii_mask: str
+    pii_mask_keep: int
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -70,13 +74,24 @@ class Config:
             mode=_text(raw, "mode", "git"),
             languages=tuple(as_list(raw.get("languages")) or ["en"]),
             domains=tuple(as_list(raw.get("domains"))),
-            pii_packs=tuple(as_list(raw.get("pii_packs")) or ["default"]),
+            pii_packs=tuple(as_list(raw["pii_packs"])) if "pii_packs" in raw else ("default",),
             review_months=int(_text(raw, "review_months", str(_DEFAULT_REVIEW_MONTHS))),
             format=int(_text(raw, "format", str(FORMAT))),
             max_classification=_text(raw, "max_classification", "confidential"),
+            pii_errors=_text(raw, "pii_errors", "block"),
+            pii_warnings=_text(raw, "pii_warnings", "warn"),
+            pii_mask=_text(raw, "pii_mask", "label"),
+            pii_mask_keep=int(_text(raw, "pii_mask_keep", "3")),
         )
         if config.mode not in MODES:
             msg = f"keel.yaml mode must be git or local, got '{config.mode}'"
+            raise KeelError(msg)
+        for key in ("pii_errors", "pii_warnings"):
+            if getattr(config, key) not in ACTIONS:
+                msg = f"keel.yaml {key} must be one of {', '.join(ACTIONS)}"
+                raise KeelError(msg)
+        if config.pii_mask not in MASK_STYLES:
+            msg = f"keel.yaml pii_mask must be one of {', '.join(MASK_STYLES)}"
             raise KeelError(msg)
         if config.max_classification not in CLASSIFICATIONS:
             msg = f"keel.yaml max_classification must be one of {', '.join(CLASSIFICATIONS)}"
@@ -212,7 +227,14 @@ class Kb:
 
     @cached_property
     def pii(self) -> PiiScanner:
-        return load_pii((self.home / "pii", PACKAGE / "pii"), self.config.pii_packs)
+        actions: dict[Level, str] = {
+            "error": self.config.pii_errors,
+            "warn": self.config.pii_warnings,
+        }
+        masking = Masking(self.config.pii_mask, self.config.pii_mask_keep)
+        return load_pii(
+            (self.home / "pii", PACKAGE / "pii"), self.config.pii_packs, actions, masking
+        )
 
     def rel(self, path: Path) -> str:
         """Path relative to kb_root, as stored in indexes and the manifest."""

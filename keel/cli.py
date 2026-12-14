@@ -17,7 +17,7 @@ from keel.importer import Importer
 from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import EXTERNAL_SOURCE, Doc, Kb
-from keel.lint import CLASSES, lint, stale
+from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_date, find_metrics, metric_query
 from keel.propose import propose
 from keel.scaffold import new_doc
@@ -275,7 +275,10 @@ def _index(kb: Kb, _: argparse.Namespace) -> int:
     return 0
 
 
-def _lint(kb: Kb, _: argparse.Namespace) -> int:
+def _lint(kb: Kb, args: argparse.Namespace) -> int:
+    if args.fix_pii:
+        for path in fix_pii(kb):
+            print(f"masked: {kb.rel(path)}")
     findings = lint(kb)
     for warning in findings.warnings:
         print(f"WARN  {warning}")
@@ -498,7 +501,10 @@ def _add_query_commands(command: Callable[[str, Command, str], argparse.Argument
 
 def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.ArgumentParser]) -> None:
     command("index", _index, "regenerate INDEX.md files, kb/index.md, registry.yaml")
-    command("lint", _lint, "validate frontmatter, links, raw immutability, PII")
+    sub = command("lint", _lint, "validate frontmatter, links, raw immutability, PII")
+    sub.add_argument(
+        "--fix-pii", action="store_true", help="mask matches of mask rules in kb/ docs"
+    )
 
     sub = command("upgrade", _upgrade, "refresh AGENTS.md, skills, and CI that keel manages")
     sub.add_argument(

@@ -9,6 +9,12 @@ languages: [en]
 domains: []
 # Packs from keel, or your own in pii/<name>.json next to this file. Add id for Indonesia.
 pii_packs: [default]
+# What a match does: block, mask, warn, or off. Errors are secrets and cards; warnings are IPs, emails, paths.
+pii_errors: block
+pii_warnings: warn
+# How mask looks: label, stars, keep-ends (keeps pii_mask_keep characters at each end), or redact.
+pii_mask: label
+pii_mask_keep: 3
 review_months: 6
 # Highest classification a doc may carry here: public, internal, or confidential. One KB per audience.
 max_classification: confidential

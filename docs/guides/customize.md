@@ -34,6 +34,22 @@ PII packs are lists of patterns in `pii/<name>.json`, in a `pii/` folder next to
 2. Add it to `keel.yaml`: `pii_packs: [default, uk]`.
 3. Run `keel lint`.
 
+To mask one kind of data instead of blocking it, give that rule an action, for example `["employee ID", "EMP-\\d{6}", null, "mask"]`.
+
+## Turn PII checks off, or mask instead of block
+
+All of it is in `keel.yaml`:
+
+```yaml
+pii_packs: [default]     # [] turns PII checks off
+pii_errors: block        # block | mask | warn | off   (secrets, card numbers)
+pii_warnings: warn       # block | mask | warn | off   (IPs, emails, home paths)
+pii_mask: keep-ends      # label | stars | keep-ends | redact
+pii_mask_keep: 3         # keep-ends: 4111 1111 1111 1111 becomes 411*************111
+```
+
+To mask docs that already hold such data, run `keel lint --fix-pii`, then review the diff. See [Configuration](../reference/configuration.md#pii-actions-and-masking) for what each action does.
+
 Patterns find common formats only. Read every change before you approve it.
 
 ## Change doc templates

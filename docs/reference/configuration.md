@@ -20,7 +20,11 @@ flowchart LR
 | `kb_root` | path | `.` | Folder that holds `kb/`, `raw/`, `evals/`, `inbox/`, relative to `keel.yaml`. Leave it at `.` unless the KB sits in a subfolder |
 | `languages` | list | `[en]` | Stopword lists to load. Built in: `en`, `es`, `id` |
 | `domains` | list | any | Allowed `domain` values. Lint fails on others. Empty means any |
-| `pii_packs` | list | `[default]` | Packs from `pii/<name>.json` next to `keel.yaml`, else the packs in keel |
+| `pii_packs` | list | `[default]` | Packs from `pii/<name>.json` next to `keel.yaml`, else the packs in keel. `[]` turns PII checks off |
+| `pii_errors` | `block`, `mask`, `warn`, `off` | `block` | What an error rule (secrets, card numbers) does on a match |
+| `pii_warnings` | `block`, `mask`, `warn`, `off` | `warn` | What a warning rule (IPs, emails, home paths) does on a match |
+| `pii_mask` | `label`, `stars`, `keep-ends`, `redact` | `label` | How a masked value looks |
+| `pii_mask_keep` | int | 3 | Characters `keep-ends` leaves at each end |
 | `max_classification` | `public`, `internal`, or `confidential` | `confidential` | Highest `classification` a doc may carry. Lint fails on a doc above it. Set `internal` for a KB that people outside the core team can read |
 | `review_months` | int | 6 | Months from today for `review_by` in new docs and ingest cards |
 
@@ -40,14 +44,38 @@ review_months: 6
 
 A `templates/<type>.md` or `pii/<name>.json` next to `keel.yaml` overrides the one in keel with the same name. keel never changes these folders.
 
+## PII actions and masking
+
+Each rule does one of 4 things on a match:
+
+| Action | On capture | On ingest of a file | In lint |
+|---|---|---|---|
+| `block` | Refuses the text | Refuses the file | Error |
+| `mask` | Saves the text masked | Masks the draft. An error rule blocks instead, because the original in `raw/` would keep the secret | Error until `keel lint --fix-pii` masks the doc |
+| `warn` | Saves, with a warning | Imports, with a warning | Warning |
+| `off` | Nothing | Nothing | Nothing |
+
+How each `pii_mask` style shows the card number `4111 1111 1111 1111`:
+
+| `pii_mask` | Result |
+|---|---|
+| `label` | `[masked card number]` |
+| `stars` | `*******************` |
+| `keep-ends` with `pii_mask_keep: 3` | `411*************111` |
+| `redact` | `[REDACTED]` |
+
+Masking never changes a file in `raw/`.
+
 ## PII pack format
 
 ```json
 {
-  "errors":   [["label", "python regex"]],
-  "warnings": [["label", "python regex"]]
+  "errors":   [["label", "python regex"], ["label", "python regex", "luhn"]],
+  "warnings": [["label", "python regex", null, "mask"]]
 }
 ```
+
+Each rule is `[label, regex, check, action]`. `check` is `"luhn"` for card numbers, or `null`. `action` is optional and overrides `pii_errors` or `pii_warnings` for that one rule.
 
 | Pack | Errors | Warnings |
 |---|---|---|

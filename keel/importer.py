@@ -250,8 +250,8 @@ class Importer:
                 new[f"x_{slugify(key).replace('-', '_')}"] = (
                     ", ".join(value) if isinstance(value, list) else value
                 )
-        blocked = [label for level, label in self.kb.pii.scan(text) if level == "error"]
-        return Page(path, doc_id, dest.parent.name, new, body, blocked)
+        blocked = [f.label for f in self.kb.pii.scan(text) if f.action == "block"]
+        return Page(path, doc_id, dest.parent.name, new, self.kb.pii.mask(body), blocked)
 
     def apply(self, *, skip_blocked: bool) -> list[str]:
         """Write raw files, history, and pages; never overwrite a doc that differs."""

@@ -18,7 +18,7 @@ from keel.ingest import capture, relink_images
 from keel.kb import PACKAGE, PINNED_REPO, Doc, Kb
 from keel.lint import missing_fields
 from keel.metrics import metric_query
-from keel.pii import load_pii
+from keel.pii import Finding, load_pii
 from keel.search import search
 from keel.text import term_pattern, tokenize
 
@@ -171,7 +171,8 @@ class IngestTest(unittest.TestCase):
                 "2026-11-30",
             )
             self.assertEqual(code, 0, out)
-            rows = list(csv.DictReader(manifest.open()))
+            with manifest.open() as f:
+                rows = list(csv.DictReader(f))
             self.assertEqual(rows[0]["origin_url"], "")
             self.assertEqual(rows[-1]["origin_url"], url)
             self.assertEqual(rows[-1]["source_modified"], "2026-11-30")
@@ -187,9 +188,7 @@ class IngestTest(unittest.TestCase):
 
 class PiiTest(unittest.TestCase):
     def test_default_pack(self) -> None:
-        found = {
-            label for _, label in KB.pii.scan("card 4111 1111 1111 1111 and mail a@example.com")
-        }
+        found = {f.label for f in KB.pii.scan("card 4111 1111 1111 1111 and mail a@example.com")}
         self.assertIn("card number", found)
         self.assertIn("email address", found)
 
@@ -209,13 +208,15 @@ class PiiTest(unittest.TestCase):
             "ghp_" + "a" * 36: "access token",
         }
         for text, label in secrets.items():
-            self.assertIn(("error", label), KB.pii.scan(f"key {text} here"), label)
-        self.assertIn(("warn", "private IP address"), KB.pii.scan("node 10.12.3.4 down"))
-        self.assertIn(("warn", "home folder path"), KB.pii.scan("see /Users/alice/notes"))
+            self.assertIn(Finding(label, "error", "block"), KB.pii.scan(f"key {text} here"), label)
+        ip = Finding("private IP address", "warn", "warn")
+        self.assertIn(ip, KB.pii.scan("node 10.12.3.4 down"))
+        self.assertIn(Finding("home folder path", "warn", "warn"), KB.pii.scan("see /Users/alice"))
         self.assertEqual(KB.pii.scan("keel 0.2.10 and 8.8.8.8"), [])
 
     def test_mask_keeps_text_readable(self) -> None:
-        masked = KB.pii.mask_warnings("ssh to 192.168.1.20 from /home/bob")
+        names = {"private IP address", "home folder path"}
+        masked = KB.pii.mask("ssh to 192.168.1.20 from /home/bob", names)
         self.assertEqual(
             masked, "ssh to [masked private IP address] from [masked home folder path]"
         )

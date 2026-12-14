@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from keel import db
 from keel.errors import KeelError
 from keel.kb import Kb, today
+from keel.pii import Finding
 from keel.text import slugify
 
 if TYPE_CHECKING:
@@ -178,20 +179,44 @@ def _store_images(
     return moves
 
 
-def _pii_gate(kb: Kb, text: str, what: str) -> list[str]:
-    """Refuse text with personal data or credentials; return warnings for softer matches."""
-    found = kb.pii.scan(text)
-    errors = [label for level, label in found if level == "error"]
-    if errors:
+@dataclass(frozen=True)
+class Gate:
+    """How the PII gate treats one input: a stored original cannot be masked, nor can a table."""
+
+    keeps_original: bool
+    can_mask: bool = True
+    mask_warnings: bool = False
+
+
+def _pii_gate(kb: Kb, text: str, what: str, gate: Gate) -> tuple[str, list[str]]:
+    """Apply each rule's action to text: block refuses, mask rewrites, warn reports."""
+
+    def action(finding: Finding) -> str:
+        wanted = "mask" if gate.mask_warnings and finding.level == "warn" else finding.action
+        if wanted == "mask" and gate.keeps_original and finding.level == "error":
+            return "block"  # the original would still hold the secret in raw/
+        return wanted if gate.can_mask or wanted != "mask" else "warn"
+
+    found = [(f, action(f)) for f in kb.pii.scan(text)]
+    blocked = [f.label for f, act in found if act == "block"]
+    if blocked:
         msg = (
-            f"blocked: {what} contains possible {', '.join(errors)}. Personal data and credentials "
-            "stay in their system of record; add a pointer card instead (keel new source ...)."
+            f"blocked: {what} contains possible {', '.join(blocked)}. Keep it in its system "
+            "of record and add a pointer card instead (keel new source ...)."
         )
         raise KeelError(msg)
-    warnings = [label for level, label in found if level == "warn"]
-    if warnings:
-        return [f"WARNING: {what} may contain {', '.join(warnings)}. Review before writing docs."]
-    return []
+    output = []
+    masked = {f.label for f, act in found if act == "mask"}
+    if masked:
+        text = kb.pii.mask(text, masked)
+        where = "; raw/ keeps the original" if gate.keeps_original else ""
+        output.append(f"masked {', '.join(sorted(masked))} in {what}{where}")
+    warned = [f.label for f, act in found if act == "warn"]
+    if warned:
+        output.append(
+            f"WARNING: {what} may contain {', '.join(warned)}. Review before writing docs."
+        )
+    return text, output
 
 
 def ingest(kb: Kb, original: Original, sheet: str | None, table: str | None) -> list[str]:
@@ -211,7 +236,8 @@ def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> 
     src, domain = original.path, original.domain
     columns, rows = db.load_table(kb, src, table, sheet)
     try:
-        output = _pii_gate(kb, db.table_text(kb, table, PII_SAMPLE_ROWS), src.name)
+        sample = db.table_text(kb, table, PII_SAMPLE_ROWS)
+        _, output = _pii_gate(kb, sample, src.name, Gate(keeps_original=True, can_mask=False))
     except KeelError:
         db.drop_table(kb, table)
         raise
@@ -269,10 +295,9 @@ def _ingest_document(kb: Kb, original: Original) -> list[str]:
         msg = 'no converter found. Install one: uv tool install "keel-kb[ingest]"'
         raise KeelError(msg)
     markdown, tool, images, base = converted
-    output = _pii_gate(kb, markdown, src.name)
-    if original.mask_warnings:
-        markdown = kb.pii.mask_warnings(markdown)
-        output.append("masked warning-level matches in the draft; raw/ keeps the original")
+    markdown, output = _pii_gate(
+        kb, markdown, src.name, Gate(keeps_original=True, mask_warnings=original.mask_warnings)
+    )
     raw, stored = _store_raw(kb, original)
     output.append(stored)
     if images and original.images != "drop":
@@ -301,10 +326,7 @@ def capture(kb: Kb, text: str, title: str, author: str, via: str = "agent chat")
     if not text:
         msg = "pipe the user's exact words on stdin"
         raise KeelError(msg)
-    for level, label in kb.pii.scan(text):
-        if level == "error":
-            msg = f"blocked: input contains a possible {label}. Remove it first."
-            raise KeelError(msg)
+    text, _ = _pii_gate(kb, text, "the input", Gate(keeps_original=False))
     kind = "cmd" if via.startswith("cmd:") else "chat"
     folder = kb.raw / kind
     folder.mkdir(parents=True, exist_ok=True)
