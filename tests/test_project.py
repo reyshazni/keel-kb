@@ -51,10 +51,19 @@ class InitTest(unittest.TestCase):
             self.assertTrue((home / ".codex" / "hooks.json").exists())
             self.assertTrue((home / ".agents" / "skills" / "kb-add" / "SKILL.md").exists())
             self.assertFalse((home / ".claude").exists())
-            self.assertFalse((home / ".gemini").exists())
             self.assertFalse((home / ".agents" / "hooks.json").exists())
             self.assertEqual(keel("-C", str(home), "upgrade", "--check")[0], 0)
             self.assertEqual(keel("init", f"{tmp}/x", "--agents", "cursor")[0], 1)
+
+    def test_init_writes_a_readme_the_user_owns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            keel("init", f"{tmp}/team-kb", "--agents", "codex")
+            readme = Path(tmp) / "team-kb" / "README.md"
+            self.assertTrue(readme.read_text().startswith("# team-kb\n"))
+            self.assertIn("https://github.com/reyshazni/keel-kb", readme.read_text())
+            readme.write_text("# Ours\n")
+            keel("-C", f"{tmp}/team-kb", "upgrade")
+            self.assertEqual(readme.read_text(), "# Ours\n")
 
     def test_init_refuses_an_existing_kb(self) -> None:
         self.assertEqual(keel("init", str(DEMO))[0], 1)

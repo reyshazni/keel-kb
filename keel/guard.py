@@ -10,18 +10,17 @@ from keel.project import managed_files
 
 PROTECTED_DIRS = ("raw", "data", ".index")
 GENERATED = ("kb/index.md", "kb/docs/*/INDEX*.md", "registry.yaml")
-# Tool name to the input field with the path: Claude Code, Gemini CLI, Antigravity.
+# Tool name to the input field with the path: Claude Code, then Antigravity.
 FILE_TOOLS = {
     "Edit": "file_path",
     "Write": "file_path",
     "MultiEdit": "file_path",
     "NotebookEdit": "notebook_path",
-    "write_file": "file_path",
-    "replace": "file_path",
+    "write_file": "Path",
     "edit_file": "Path",
 }
-# Shell tool name to the input field with the command: Claude Code and Codex, Gemini, Antigravity.
-SHELL_TOOLS = {"Bash": "command", "run_shell_command": "command", "run_command": "CommandLine"}
+# Shell tool name to the input field with the command: Claude Code and Codex, then Antigravity.
+SHELL_TOOLS = {"Bash": "command", "run_command": "CommandLine"}
 WRITERS = frozenset(
     "cp mv rm rmdir tee touch mkdir ln truncate dd install chmod chown rsync unzip tar "
     "patch".split()
@@ -110,11 +109,8 @@ def _patch_reason(kb: Kb, patch: str, cwd: Path) -> str | None:
 def check_tool_call(kb: Kb, tool: str, tool_input: dict[str, object], cwd: Path) -> str | None:
     """Return why this tool call must be blocked, or None to let it run."""
     if field := FILE_TOOLS.get(tool):
-        # Gemini CLI and Antigravity share write_file, with file_path and Path.
-        path = tool_input.get(field) or tool_input.get("Path", "")
-        return protected_reason(kb, cwd / str(path))
+        return protected_reason(kb, cwd / str(tool_input.get(field, "")))
     if field := SHELL_TOOLS.get(tool):
-        cwd = cwd / str(tool_input.get("dir_path") or ".")
         return _bash_reason(kb, str(tool_input.get(field, "")), cwd)
     if tool == "apply_patch":
         return _patch_reason(kb, str(tool_input.get("command", "")), cwd)

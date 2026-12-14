@@ -58,4 +58,4 @@ Patterns find common formats only. Read every change before you approve it.
 
 ## Add rules for your agent
 
-Write them in `AGENTS.local.md`. Claude Code reads it through `CLAUDE.md`, Gemini CLI through `.gemini/settings.json`, and `AGENTS.md` tells Codex and other agents to read it. `keel upgrade` never changes it.
+Write them in `AGENTS.local.md`. Claude Code reads it through `CLAUDE.md`, and `AGENTS.md` tells Codex, Antigravity, and other agents to read it. `keel upgrade` never changes it.

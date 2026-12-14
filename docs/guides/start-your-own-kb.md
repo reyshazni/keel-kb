@@ -18,13 +18,14 @@ keel init my-kb --mode local     # or --mode git
 cd my-kb
 ```
 
-Pick any folder name. keel does not depend on it. In a terminal, `keel init` asks for the mode and the agents you use: Claude Code, Gemini CLI, Codex, Antigravity. To skip the questions, pass `--mode` and `--agents claude,codex` (see [Choose your agents](agents.md)). `keel init` writes these files:
+Pick any folder name. keel does not depend on it. In a terminal, `keel init` asks for the mode and the agents you use: Claude Code, Codex, Antigravity. For a shared KB, keep all 3 agents, because teammates use different agents (see [Shared KB](agents.md#shared-kb-support-every-agent)). To skip the questions, pass `--mode` and `--agents claude,codex` (see [Choose your agents](agents.md)). `keel init` writes these files:
 
 | File | What it is | Who changes it |
 |---|---|---|
 | `keel.yaml` | Name, mode, agents, languages, domains, PII packs | You |
 | `kb/glossary.md` | Your terms and their aliases | You and your agent |
 | `evals/golden.jsonl` | Questions that check search | You |
+| `README.md` | What this folder is and how to use it, with a link to keel-kb | You |
 | `AGENTS.local.md` | Rules for this KB only | You |
 | `AGENTS.md`, `.agents/skills/`, and the files of each agent in `agents` (see [Choose your agents](agents.md)) | How agents use the KB, and the hook that blocks writes to `raw/` and generated files | keel, on `keel upgrade` |
 | `.github/workflows/keel.yml` (git mode) | Checks on every pull request | keel, on `keel upgrade` |

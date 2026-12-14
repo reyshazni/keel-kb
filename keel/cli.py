@@ -385,6 +385,10 @@ def _init_choices(args: argparse.Namespace) -> tuple[str, tuple[str, ...]]:
         if mode is None:
             mode = ui.choose("Mode? git: shared, reviewed. local: personal", MODES, "git")
         if agents is None:
+            if mode == "git":
+                ui.info(
+                    "Shared KB: keep every agent your team uses, so each teammate's agent works"
+                )
             agents = ",".join(ui.choose_many("Agents?", AGENTS, AGENTS))
     names = tuple(a.strip() for a in (agents or ",".join(AGENTS)).split(",") if a.strip())
     return mode or "git", names
@@ -458,12 +462,12 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
     sub.add_argument(
         "--agents",
-        help="comma list of claude, gemini, codex, antigravity (default all); asks in a terminal",
+        help="comma list of claude, codex, antigravity (default all); asks in a terminal",
     )
     sub.set_defaults(standalone=_init)
 
     sub = commands.add_parser(
-        "hook", help="write guard hook for Claude Code, Gemini CLI, Codex, and Antigravity"
+        "hook", help="write guard hook for Claude Code, Codex, and Antigravity"
     )
     sub.add_argument("event", choices=["pre-tool"])
     sub.set_defaults(standalone=_hook)

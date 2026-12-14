@@ -20,11 +20,8 @@
     ],
     "deny": [
       "Edit(**/raw/**)",
-      "Write(**/raw/**)",
       "Edit(**/data/**)",
-      "Write(**/data/**)",
       "Edit(**/.index/**)",
-      "Write(**/.index/**)",
       "Edit(**/kb/index.md)",
       "Edit(**/kb/docs/*/INDEX*.md)",
       "Edit(**/registry.yaml)",
@@ -36,7 +33,6 @@
       "Edit(**/.claude/skills/kb-*/**)",
       "Edit(**/.claude/settings.json)",
       "Edit(**/.agents/skills/kb-*/**)",
-      "Edit(**/.gemini/settings.json)",
       "Edit(**/.codex/hooks.json)",
       "Edit(**/.agents/hooks.json)"
     ]

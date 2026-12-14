@@ -17,7 +17,6 @@ DEMO_SKIP = frozenset({"data", ".index", "__pycache__"})
 # Each agent's own files, by path in the KB and asset name. Skills go to .agents/skills for all.
 AGENT_FILES = {
     "claude": {"CLAUDE.md": "CLAUDE.md", ".claude/settings.json": "settings.json"},
-    "gemini": {".gemini/settings.json": "gemini-settings.json"},
     "codex": {".codex/hooks.json": "codex-hooks.json"},
     "antigravity": {".agents/hooks.json": "antigravity-hooks.json"},
 }
@@ -130,13 +129,16 @@ def init(
         if demo
         else _write_starter(target, mode, name or target.resolve().name, agents)
     )
+    # Written once and owned by the user from then on; keel upgrade never touches them.
     once = {
+        "README.md": "README.md",
         "AGENTS.local.md": "AGENTS.local.md",
         ".gitignore": "gitignore",
     }
+    values = {"name": Kb.load(target).config.name}
     for rel, asset in once.items():
         if not (target / rel).exists():
-            _write(target, rel, (ASSETS / asset).read_text(encoding="utf-8"))
+            _write(target, rel, _fill((ASSETS / asset).read_text(encoding="utf-8"), values))
             written.append(rel)
     effective_mode = "git" if demo else mode
     for rel, text in managed_files(effective_mode, agents).items():

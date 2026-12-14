@@ -5,7 +5,7 @@
 | Need | Check with | Get it |
 |---|---|---|
 | uv | `uv --version` | macOS and Linux: `curl -LsSf https://astral.sh/uv/install.sh \| sh`. See [uv installation](https://docs.astral.sh/uv/getting-started/installation/) |
-| An AI agent that runs commands | | Claude Code, Gemini CLI, Codex, or Antigravity. See [Choose your agents](../guides/agents.md) |
+| An AI agent that runs commands | | Claude Code, Codex, or Antigravity. See [Choose your agents](../guides/agents.md) |
 | git, for `git` mode only | `git --version` | macOS: `xcode-select --install`. Ubuntu: `sudo apt-get install git` |
 
 uv installs a matching Python for keel if you do not have one. keel-kb runs on macOS and Linux. On Windows, use WSL.
@@ -14,7 +14,7 @@ uv installs a matching Python for keel if you do not have one. keel-kb runs on m
 
 === "Ask your agent"
 
-    Paste this into Claude Code, Gemini CLI, Codex, or Antigravity:
+    Paste this into Claude Code, Codex, or Antigravity:
 
     ```text
     Install keel-kb for me and get it ready to use.
