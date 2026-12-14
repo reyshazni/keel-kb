@@ -4,16 +4,22 @@ This page answers three questions: where the KB folder lives, how many KBs you n
 
 ## Recommended setup for a team
 
-Make one central KB per team, in its own repository, next to the code repositories in your workspace. Do not make one KB per repository or per service.
+Make one central KB per team, in its own repository. Group it with the team's code repositories in one workspace folder. Do not make one KB per repository or per service.
 
 ```text
-~/work/                    your workspace, a plain folder
-  team-kb/                 the central KB: its own git repository, made with keel init --mode git
-  payments-service/        a code repository
-  platform-infra/          a code repository
-  mobile-app/              a code repository
-  old-wiki/                an earlier wiki: bring it in with keel import, then archive it
+~/work/payments-team/            the workspace: a plain folder, not a repository
+  team-kb/                       the central KB: its own git repository, made with keel init --mode git
+  repos/
+    payments-service/            a code repository
+    platform-infra/              a code repository
+    mobile-app/                  a code repository
+  archive/
+    old-wiki/                    an earlier wiki, read-only after keel import
 ```
+
+- One workspace folder per team. If you work with two teams, make `~/work/<team>/` for each.
+- The KB sits at the top of the workspace, so every repository finds it at the same path: `../../team-kb`.
+- Do not put the KB inside `repos/`, and do not make the workspace a git repository. The KB has its own history and its own readers.
 
 | | One central KB per team | One KB per repository or service |
 |---|---|---|
@@ -30,25 +36,25 @@ Put each kind of knowledge in one place:
 | Facts that change with each code change | The code repository | README, setup, API docs, code comments |
 | Notes that some readers must not see | A separate KB | A client KB, a confidential KB |
 
-### Use the KB from a code repository
+### Where to run what
 
-An agent that works in a code repository can read the team KB without moving:
+| Task | Start the agent in | Commands |
+|---|---|---|
+| Ask the KB, add or fix knowledge | `team-kb/` | The agent runs `keel search`, `keel get`, and the `kb-*` skills |
+| Change code, and look up team knowledge on the way | `repos/<repo>/` | `keel -C ../../team-kb search "..."`, then `keel -C ../../team-kb get <id>` |
+| Work across several repositories | `~/work/payments-team/` | `keel -C team-kb search "..."` |
+| Check the KB before a merge | CI of `team-kb` | `keel index`, `keel lint`, `keel eval`, from `.github/workflows/keel.yml` |
 
-```sh
-keel -C ../team-kb search "payout stuck"
-keel -C ../team-kb get payments-restart-a-stuck-payout --section Steps
-```
-
-Add one line to the `AGENTS.md` of each code repository: "For team knowledge, run `keel -C ../team-kb search` first, and read with `keel -C ../team-kb get <id>`." Read with `get`, because the paths in the output are relative to the KB folder, not to the code repository.
-
-To add or change knowledge, start the agent in `team-kb/`. Only there does it load the KB's skills, the write guard, and the review flow.
+- Reading works from anywhere with `keel -C <path to the KB>`. Read with `get`, because the paths in the output are relative to the KB folder.
+- Writing happens only with the agent started in `team-kb/`. Only there does the agent load the KB's skills, the write guard, and the review flow.
+- Add one line to the `AGENTS.md` of each code repository: "For team knowledge, run `keel -C ../../team-kb search` first, and read with `keel -C ../../team-kb get <id>`. To change knowledge, ask the user to open `team-kb`."
 
 ### Move an earlier wiki in
 
 ```sh
 cd team-kb
-keel import ../old-wiki          # dry run: shows every page, link, and source it cannot move
-keel import ../old-wiki --apply
+keel import ../archive/old-wiki          # dry run: shows every page, link, and source it cannot move
+keel import ../archive/old-wiki --apply
 keel index && keel lint
 ```
 
