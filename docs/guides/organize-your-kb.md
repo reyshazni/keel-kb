@@ -1,84 +1,75 @@
 # Organize your KB
 
-This page answers three questions: where the KB folder lives, how many KBs you need, and how to lay out the folders inside one. It ends with layouts for an engineering team, a business team, and one person.
+In short:
+
+- One KB per team, in its own git repository, next to the team's code repositories.
+- To change knowledge, start the agent in the KB. To change code, start it in the code repository, and read the KB with `keel -C`.
+- Inside the KB, 3 to 10 domains, chosen by who owns the knowledge.
 
 ## Recommended setup for a team
 
-Make one central KB per team, in its own repository. Group it with the team's code repositories in one workspace folder. Do not make one KB per repository or per service.
+One team, one workspace folder, one KB.
 
 ```text
-~/work/payments-team/            the workspace: a plain folder, not a repository
-  team-kb/                       the central KB: its own git repository, made with keel init --mode git
+payments-team/               workspace: a plain folder, not a git repository
+  team-kb/                   the team's KB: one git repository, made with keel init --mode git
   repos/
-    payments-service/            a code repository
-    platform-infra/              a code repository
-    mobile-app/                  a code repository
+    payments-service/        code repository
+    platform-infra/          code repository
   archive/
-    old-wiki/                    an earlier wiki, read-only after keel import
+    old-wiki/                earlier wiki, read-only after keel import
 ```
 
-- One workspace folder per team. If you work with two teams, make `~/work/<team>/` for each.
-- The KB sits at the top of the workspace, so every repository finds it at the same path: `../../team-kb`.
-- Do not put the KB inside `repos/`, and do not make the workspace a git repository. The KB has its own history and its own readers.
+Best practices:
 
-| | One central KB per team | One KB per repository or service |
+- One KB per team. Never one KB per repository or per service. Questions cross services, and one search, one glossary, and one graph cover them all.
+- The KB is its own git repository at the top of the workspace. It never goes inside `repos/` or inside a code repository.
+- The workspace folder is not a git repository. It only groups the team's repositories.
+- Knowledge that changes with each code change stays in the code repository: README, setup, API docs.
+- A second KB only for a different audience: a client, or confidential notes.
+
+### Where to run
+
+Start the agent inside a repository, never in `payments-team/` itself. The workspace folder has no instructions and no write guard.
+
+| You want to | Start the agent in | The agent runs |
 |---|---|---|
-| A question that crosses services | One search finds it | You must know which KB to open |
-| Graph links between services | Work | Break at the KB border |
-| Glossary and metric definitions | One of each | One per KB, and they drift apart |
-| Owner and review | One place | Spread out, and they go stale |
+| Ask the KB, add or fix knowledge | `payments-team/team-kb/` | `keel search`, `keel get`, and the `kb-*` skills |
+| Change code, and look up knowledge on the way | `payments-team/repos/<repo>/` | `keel -C ../../team-kb search "..."` and `keel -C ../../team-kb get <id>` |
 
-Put each kind of knowledge in one place:
+- Write knowledge only from `team-kb/`. Only there does the agent load the skills, the write guard, and the review flow.
+- From a code repository, only read. Use `get`, because the paths that `search` prints are relative to `team-kb/`.
+- Add this line to the `AGENTS.md` of each code repository:
 
-| Knowledge | Where | Examples |
-|---|---|---|
-| How the team runs, fixes, and decides things | The team KB | Runbooks, on-call, decisions, how a flow works, who owns what |
-| Facts that change with each code change | The code repository | README, setup, API docs, code comments |
-| Notes that some readers must not see | A separate KB | A client KB, a confidential KB |
+    ```text
+    For team knowledge, run `keel -C ../../team-kb search` first, then `keel -C ../../team-kb get <id>`. To change knowledge, ask the user to open team-kb.
+    ```
 
-### Where to run what
-
-| Task | Start the agent in | Commands |
-|---|---|---|
-| Ask the KB, add or fix knowledge | `team-kb/` | The agent runs `keel search`, `keel get`, and the `kb-*` skills |
-| Change code, and look up team knowledge on the way | `repos/<repo>/` | `keel -C ../../team-kb search "..."`, then `keel -C ../../team-kb get <id>` |
-| Work across several repositories | `~/work/payments-team/` | `keel -C team-kb search "..."` |
-| Check the KB before a merge | CI of `team-kb` | `keel index`, `keel lint`, `keel eval`, from `.github/workflows/keel.yml` |
-
-- Reading works from anywhere with `keel -C <path to the KB>`. Read with `get`, because the paths in the output are relative to the KB folder.
-- Writing happens only with the agent started in `team-kb/`. Only there does the agent load the KB's skills, the write guard, and the review flow.
-- Add one line to the `AGENTS.md` of each code repository: "For team knowledge, run `keel -C ../../team-kb search` first, and read with `keel -C ../../team-kb get <id>`. To change knowledge, ask the user to open `team-kb`."
+- CI checks the KB on each pull request to `team-kb`: `keel index`, `keel lint`, `keel eval`, from `.github/workflows/keel.yml`.
 
 ### Move an earlier wiki in
 
+Run these in `payments-team/team-kb/`:
+
 ```sh
-cd team-kb
-keel import ../archive/old-wiki          # dry run: shows every page, link, and source it cannot move
+keel import ../archive/old-wiki          # dry run: lists every page, link, and source it cannot move
 keel import ../archive/old-wiki --apply
 keel index && keel lint
 ```
 
-Then make the old wiki read-only, so nobody adds to two places.
+Then make the old wiki read-only, so nobody writes in two places.
 
-## Where the KB lives
+## Why the agent starts in the KB folder
 
-| Where | Use it for | How you open it |
+Agents load project files only from the folder you start them in, and from its parent folders. A folder below it does not count:
+
+| Agent | Loads from the start folder | Misses when you start in a parent folder |
 |---|---|---|
-| Its own git repository | A team or company KB. The recommended default | Open the repository in your agent |
-| A `kb/` folder inside a code repository | The knowledge of one service or one codebase, reviewed with the code | `cd kb`, then start your agent there |
-| A local folder, `mode: local` | Personal notes on one device | Open the folder in your agent |
+| Claude Code | `CLAUDE.md` and the hook in `.claude/settings.json` | The KB's hook. The KB's `CLAUDE.md` loads only after the agent touches a file in the KB |
+| Codex | `AGENTS.md` from the repository root down to the start folder, and `.codex/hooks.json` | The KB's `AGENTS.md` and hook |
+| Antigravity | `AGENTS.md` and `.agents/` in the start folder and its parents | The KB's `AGENTS.md`, skills, and hook |
 
-Always start your agent in the KB folder itself, the folder with `keel.yaml`. Agents load their project files from the folder you open:
-
-| Agent | What it loads from the folder you open | What it misses if you open a parent folder |
-|---|---|---|
-| Claude Code | `CLAUDE.md` and the hook in `.claude/settings.json` | The KB's `CLAUDE.md` loads only after the agent touches a file in the KB. The KB's hook does not load |
-| Codex | `AGENTS.md` files from the repository root down to the folder you open | The KB's `AGENTS.md` and `.codex/hooks.json` |
-| Antigravity | `AGENTS.md` and `.agents/` in the folder you open and its parent folders | The KB's `AGENTS.md`, skills, and hook |
-
-So if your KB is `kb/` in a code repository, run `cd kb && claude`, not `claude` at the repository root. `keel` commands work from any folder inside the KB, and `keel -C kb <command>` works from the repository root.
-
-A KB inside a code repository has one more cost: the code and the knowledge share one review process and one set of readers. If people outside the engineering team need the knowledge, give it its own repository.
+A personal KB follows the same rule: a local folder with `mode: local`, and the agent starts in it.
 
 ## How many KBs
 
