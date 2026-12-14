@@ -61,4 +61,5 @@ Git has no per-file read permission. Anyone who can read the repository can read
 
 ## Next
 
-[Upgrade](upgrade.md): get new keel versions without touching your notes.
+- [Organize your KB](organize-your-kb.md): where the KB lives, how many you need, and folder layouts for engineering and business teams.
+- [Upgrade](upgrade.md): get new keel versions without touching your notes.
