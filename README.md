@@ -25,7 +25,7 @@ keel-kb holds no LLM. Your own agent (Claude Code, Codex, Cursor, or another) ru
 
 ## Quickstart
 
-You need git and Python 3.9 or newer. `bin/setup` also installs ripgrep and DuckDB.
+You need git 2.42 or newer (this repo uses SHA-256 object IDs) and Python 3.9 or newer. `bin/setup` also installs ripgrep and DuckDB.
 
 ```sh
 git clone https://github.com/reyshazni/keel-kb.git

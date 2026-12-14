@@ -5,7 +5,7 @@ flowchart LR
   A[1. Clone] --> B[2. bin/setup] --> C[3. Search] --> D[4. Read a section] --> E[5. Follow the graph] --> F[6. Query a table] --> G[7. Ask an agent]
 ```
 
-You use the fictional demo company Acme Bikes in `examples/acme-kb`. You need git and Python 3.9 or newer.
+You use the fictional demo company Acme Bikes in `examples/acme-kb`. You need git 2.42 or newer and Python 3.9 or newer.
 
 ## 1. Clone
 
