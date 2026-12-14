@@ -371,6 +371,8 @@ def _init(args: argparse.Namespace) -> int:
     target = Path(args.folder)
     mode, agents = _init_choices(args)
     written = project.init(target, mode, args.name, demo=args.demo, agents=agents)
+    # Build the index now, so search, graph, and sql answer the first question.
+    build_index(Kb.load(target))
     ui.ok(f"made {target}", f"{len(written)} files, mode {mode}, agents {', '.join(agents)}")
     ui.info(f"Next: cd {target}, start your agent there, and ask a question")
     ui.info("Check with: keel lint")
