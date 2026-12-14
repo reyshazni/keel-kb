@@ -1,4 +1,4 @@
-# 7. SHA-256 object format
+# 5. SHA-256 object format
 
 Date: 2026-12-14. Status: accepted.
 

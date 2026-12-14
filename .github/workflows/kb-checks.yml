@@ -14,7 +14,7 @@ jobs:
         python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      # actions/checkout does not support SHA-256 repositories (docs/adr/0007-sha256-object-format.md).
+      # actions/checkout does not support SHA-256 repositories (docs/adr/0005-sha256-object-format.md).
       - name: Checkout (SHA-256 repository)
         run: |
           git init -q --object-format=sha256 .

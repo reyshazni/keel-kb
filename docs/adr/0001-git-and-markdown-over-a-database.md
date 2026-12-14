@@ -3,7 +3,7 @@
 Date: 2026-12-14. Status: accepted.
 
 ## Context
-Company rules change slowly and need review before they apply. Agents need to read them without API keys or servers.
+Rules, decisions, and how-tos change slowly and need review before they apply. Agents need to read them without API keys or servers.
 
 ## Decision
 Docs are markdown files with YAML frontmatter in git. Generated indexes, a graph, and DuckDB tables are rebuilt from the files.
