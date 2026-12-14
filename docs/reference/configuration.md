@@ -50,5 +50,5 @@ A `templates/<type>.md` or `pii/<name>.json` next to `keel.yaml` overrides the o
 
 | Pack | Errors | Warnings |
 |---|---|---|
-| `default` | card number, IBAN, credential-looking string | phone with country code, email |
+| `default` | card number, IBAN, credential-looking string, cloud access key ID (AWS, Alibaba Cloud), private key, service account key, GitHub, GitLab, and Slack tokens | phone with country code, email, private IP address, home folder path (`/Users/<name>`, `/home/<name>`, `C:\Users\<name>`) |
 | `id` (Indonesia) | NIK (16 digits), NPWP | Indonesian phone number, passport-like number |

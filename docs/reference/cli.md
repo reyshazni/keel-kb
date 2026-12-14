@@ -40,7 +40,7 @@ Install with `uv tool install keel-kb`. Every command except `init` and `hints` 
 | `index` | none | | Writes `kb/index.md`, `kb/docs/*/INDEX.md`, `registry.yaml`, `.index/`, and loads DuckDB tables |
 | `lint` | none | | Checks frontmatter, ids, domains, links, relations, raw sha256, PII. Exit 1 on any error |
 | `stale` | `--within DAYS` | 30 | Active docs whose `review_by` is within DAYS |
-| `ingest` | `file`, `--domain D` (required), `--classification`, `--sheet`, `--table` | `internal` | Copies the original into `raw/`, then makes an `inbox/` draft or a DuckDB table and a data-dictionary card |
+| `ingest` | `file`, `--domain D` (required), `--classification`, `--sheet`, `--table`, `--mask-warnings` | `internal` | Copies the original into `raw/`, then makes an `inbox/` draft or a DuckDB table and a data-dictionary card. Errors (secrets, cards) block. `--mask-warnings` replaces warnings (IPs, home paths, emails) in the draft with `[masked ...]`. `raw/` always keeps the original |
 | `capture` | `--title T` (required), `--author A`, text on stdin | `$USER` | Saves the user's exact words to `raw/chat/` |
 | `new` | `type`, `--domain D`, `--slug S` | | Makes a doc from `templates/<type>.md` (yours, else keel's) with id `<domain>-<slug>` |
 | `eval` | `-k K`, `--min R` | `-k 5`, `--min 0.8` | recall@k and MRR on `evals/golden.jsonl`. Exit 1 below `--min` |

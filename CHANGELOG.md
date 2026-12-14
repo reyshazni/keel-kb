@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- PII: the `default` pack now blocks cloud access key IDs (AWS, Alibaba Cloud), private keys, service account keys, and GitHub, GitLab, and Slack tokens. It warns on private IP addresses and home folder paths. `keel ingest --mask-warnings` masks warnings in the draft and keeps `raw/` unchanged.
 - Fix: `sources` must be relative paths inside the KB. Before, an absolute path such as `/etc/hosts` passed lint, and `keel index` loaded it into DuckDB, where `keel sql` could read it.
 - keel is a package: `uv tool install keel-kb` installs the `keel` command. Each KB is its own folder with a `keel.yaml`. keel finds it by walking up from the current folder, or `keel -C <folder>`.
 - `keel init <folder> [--mode git|local] [--demo]` makes a KB: config, starter glossary, `AGENTS.md`, `CLAUDE.md`, skills, and in git mode a CI workflow. `--demo` copies the Acme Bikes demo.

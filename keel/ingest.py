@@ -5,7 +5,7 @@ import datetime as dt
 import hashlib
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from keel import db
@@ -23,6 +23,7 @@ class Original:
     path: Path
     domain: str
     classification: str
+    mask_warnings: bool = False
 
 
 def sha256(path: Path) -> str:
@@ -115,7 +116,7 @@ def ingest(kb: Kb, original: Original, sheet: str | None, table: str | None) -> 
         msg = f"file not found: {original.path}"
         raise KeelError(msg)
     kb.inbox.mkdir(exist_ok=True)
-    original = Original(original.path, slugify(original.domain), original.classification)
+    original = replace(original, domain=slugify(original.domain))
     if original.path.suffix.lower() in db.TABLE_SUFFIXES:
         name = slugify(table or original.path.stem).replace("-", "_")
         return _ingest_table(kb, original, sheet, name)
@@ -185,6 +186,9 @@ def _ingest_document(kb: Kb, original: Original) -> list[str]:
         raise KeelError(msg)
     markdown, tool = converted
     output = _pii_gate(kb, markdown, src.name)
+    if original.mask_warnings:
+        markdown = kb.pii.mask_warnings(markdown)
+        output.append("masked warning-level matches in the draft; raw/ keeps the original")
     raw, stored = _store_raw(kb, original)
     output.append(stored)
     draft = kb.inbox / f"{slugify(src.stem)}.md"

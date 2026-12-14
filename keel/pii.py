@@ -26,6 +26,9 @@ class PiiRule:
     pattern: re.Pattern[str]
     check: str | None
 
+    def mask(self, text: str) -> str:
+        return self.pattern.sub(f"[masked {self.label}]", text)
+
     def matches(self, text: str) -> bool:
         if self.check != "luhn":
             return self.pattern.search(text) is not None
@@ -44,6 +47,12 @@ class PiiScanner:
             ("warn", self.warnings),
         )
         return [(level, r.label) for level, rules in levels for r in rules if r.matches(text)]
+
+    def mask_warnings(self, text: str) -> str:
+        """Replace warning-level matches, for example private IPs, with a [masked label] tag."""
+        for rule in self.warnings:
+            text = rule.mask(text)
+        return text
 
 
 def _rule(entry: list[str]) -> PiiRule:

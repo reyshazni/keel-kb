@@ -272,7 +272,8 @@ def _stale(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _ingest(kb: Kb, args: argparse.Namespace) -> int:
-    original = Original(Path(args.file).expanduser().resolve(), args.domain, args.classification)
+    path = Path(args.file).expanduser().resolve()
+    original = Original(path, args.domain, args.classification, mask_warnings=args.mask_warnings)
     lines = ingest(kb, original, args.sheet, args.table)
     print("\n".join(lines))
     return 0
@@ -433,6 +434,11 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub.add_argument("--classification", default="internal", choices=sorted(CLASSES))
     sub.add_argument("--sheet")
     sub.add_argument("--table")
+    sub.add_argument(
+        "--mask-warnings",
+        action="store_true",
+        help="mask IPs, home paths, and emails in the draft; raw/ keeps the original",
+    )
 
     sub = command("capture", _capture, "save the user's exact chat words (stdin) as a raw source")
     sub.add_argument("--title", required=True)

@@ -141,6 +141,25 @@ class PiiTest(unittest.TestCase):
         ):
             self.assertEqual(KB.pii.scan(text), [], text)
 
+    def test_secrets_block_and_infra_warns(self) -> None:
+        secrets = {
+            "AKIA" + "ABCDEFGHIJKLMNOP": "cloud access key ID",
+            "LTAI" + "5tABCDEFGHIJKLMN": "cloud access key ID",
+            "-----BEGIN RSA " + "PRIVATE KEY-----": "private key",
+            "ghp_" + "a" * 36: "access token",
+        }
+        for text, label in secrets.items():
+            self.assertIn(("error", label), KB.pii.scan(f"key {text} here"), label)
+        self.assertIn(("warn", "private IP address"), KB.pii.scan("node 10.12.3.4 down"))
+        self.assertIn(("warn", "home folder path"), KB.pii.scan("see /Users/alice/notes"))
+        self.assertEqual(KB.pii.scan("keel 0.2.10 and 8.8.8.8"), [])
+
+    def test_mask_keeps_text_readable(self) -> None:
+        masked = KB.pii.mask_warnings("ssh to 192.168.1.20 from /home/bob")
+        self.assertEqual(
+            masked, "ssh to [masked private IP address] from [masked home folder path]"
+        )
+
     def test_every_pack_compiles(self) -> None:
         packs = tuple(p.stem for p in (PACKAGE / "pii").glob("*.json"))
         self.assertTrue(load_pii((PACKAGE / "pii",), packs).errors)
