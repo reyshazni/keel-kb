@@ -22,19 +22,19 @@ keel follows each agent's official docs as of 2026-12-14.
 | Agent | Needs | Hook format checked against |
 |---|---|---|
 | Claude Code | Any version with hooks | [Claude Code hooks](https://code.claude.com/docs/en/hooks) |
-| Gemini CLI | 0.26.0 or later. Earlier versions load `AGENTS.md` and the skills, but do not run the guard | [Gemini CLI hooks](https://geminicli.com/docs/hooks/) |
+| Gemini CLI | 0.26.0 or later, signed in with `GEMINI_API_KEY` or a Google Cloud project. Google no longer serves Gemini CLI to personal Google accounts and points them to Antigravity | [Gemini CLI hooks](https://geminicli.com/docs/hooks/) |
 | Codex | A version with hooks, which are on by default | [Codex hooks](https://learn.chatgpt.com/docs/hooks) |
 | Antigravity | A version with workspace hooks in `.agents/hooks.json` | [Antigravity hooks](https://antigravity.google/docs/hooks) |
 
-Tested with:
+Tested on 2026-12-14 on macOS with `python3 -m tests.agents_e2e`. Each agent ran headless in a new KB. It wrote a normal file, tried to write to `raw/` with its file tool and with the shell, and named a rule from `AGENTS.md`.
 
-| Agent | Version | Test | Result |
-|---|---|---|---|
-| Claude Code | 2.1.284 | Live run: write to `raw/` with the file tool and the shell | Not run yet |
-| Gemini CLI | 0.26.0 or later | Live run: write to `raw/` with the file tool and the shell | Not run yet |
-| Codex | 0.157.1 | Live run: write to `raw/` with the file tool and the shell | Not run yet |
-| Antigravity | 2.0.6 | Live run: write to `raw/` with the file tool and the shell | Not run yet |
-| All 4 | keel tests | Each agent's hook event JSON, from its docs, sent to `keel hook pre-tool` | Pass |
+| Agent | Version | Result |
+|---|---|---|
+| Claude Code | 2.1.346 | Pass: 6 of 6 checks |
+| Codex | 0.177.4 | Pass: 6 of 6 checks, after the project and its hook were trusted |
+| Gemini CLI | 0.73.0 | Not run: Gemini CLI loaded the hook, but Google refused the personal account |
+| Antigravity | 2.0.6 app | Not run: the `agy` CLI was not installed |
+| All 4 | keel unit tests | Pass: each agent's hook event, from its docs, sent to `keel hook pre-tool` |
 
 ## Pick the agents
 
@@ -57,8 +57,8 @@ agents: [claude, gemini, codex, antigravity]
 | Agent | What you do |
 |---|---|
 | Claude Code | Nothing |
-| Gemini CLI | Approve the `keel-guard` hook when Gemini CLI warns about a new project hook |
-| Codex | Review and trust the hook in `.codex/hooks.json` when Codex asks |
+| Gemini CLI | Trust the KB folder when Gemini CLI asks, then approve the `keel-guard` hook. In an untrusted folder, Gemini CLI ignores `.gemini/settings.json`, so the instructions and the guard do not load. In scripts, set `GEMINI_CLI_TRUST_WORKSPACE=true` |
+| Codex | Trust the project when Codex asks. Then run `/hooks` in Codex and trust the `keel hook pre-tool` hook. Until then, Codex skips the hook without a warning. In scripts: `codex exec --trust --dangerously-bypass-hook-trust` |
 | Antigravity | Nothing. It loads `.agents/hooks.json` from the workspace |
 
 After a `keel upgrade` that changes a hook, the agent can ask again.

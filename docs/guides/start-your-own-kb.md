@@ -25,6 +25,7 @@ Pick any folder name. keel does not depend on it. In a terminal, `keel init` ask
 | `keel.yaml` | Name, mode, agents, languages, domains, PII packs | You |
 | `kb/glossary.md` | Your terms and their aliases | You and your agent |
 | `evals/golden.jsonl` | Questions that check search | You |
+| `README.md` | What this folder is and how to use it, with a link to keel-kb | You |
 | `AGENTS.local.md` | Rules for this KB only | You |
 | `AGENTS.md`, `.agents/skills/`, and the files of each agent in `agents` (see [Choose your agents](agents.md)) | How agents use the KB, and the hook that blocks writes to `raw/` and generated files | keel, on `keel upgrade` |
 | `.github/workflows/keel.yml` (git mode) | Checks on every pull request | keel, on `keel upgrade` |

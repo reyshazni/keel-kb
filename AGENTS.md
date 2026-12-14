@@ -24,6 +24,14 @@ bin/keel -C examples/acme-kb index           # after you change the demo or the 
 bin/keel -C examples/acme-kb upgrade         # after you change anything in keel/assets/
 ```
 
+After a change to agent files, hooks, or `keel init`, run the local agent check. It builds the wheel, installs it in a temp venv, makes a KB, and runs each installed agent headless against the write guard. Each agent needs its latest version and a signed-in CLI. Live runs call the agents' models.
+
+```sh
+.venv/bin/python3 -m tests.agents_e2e                    # all agents found on PATH
+.venv/bin/python3 -m tests.agents_e2e --no-live          # install, init, lint, and hook checks only
+.venv/bin/python3 -m tests.agents_e2e --agents codex --keep
+```
+
 The code standard lives in `pyproject.toml`. A hook runs it after each edit to a `.py` file and reports what to fix.
 
 ## Rules for changes

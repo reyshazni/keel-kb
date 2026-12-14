@@ -130,13 +130,16 @@ def init(
         if demo
         else _write_starter(target, mode, name or target.resolve().name, agents)
     )
+    # Written once and owned by the user from then on; keel upgrade never touches them.
     once = {
+        "README.md": "README.md",
         "AGENTS.local.md": "AGENTS.local.md",
         ".gitignore": "gitignore",
     }
+    values = {"name": Kb.load(target).config.name}
     for rel, asset in once.items():
         if not (target / rel).exists():
-            _write(target, rel, (ASSETS / asset).read_text(encoding="utf-8"))
+            _write(target, rel, _fill((ASSETS / asset).read_text(encoding="utf-8"), values))
             written.append(rel)
     effective_mode = "git" if demo else mode
     for rel, text in managed_files(effective_mode, agents).items():

@@ -31,7 +31,7 @@ keel lint
 |---|---|
 | `AGENTS.md`, `.agents/skills/kb-*/SKILL.md` | `kb/`, `raw/`, `evals/` |
 | Claude Code: `CLAUDE.md`, `.claude/skills/kb-*/SKILL.md`, `.claude/settings.json` | `keel.yaml` |
-| Gemini CLI: `.gemini/settings.json` | `AGENTS.local.md` |
+| Gemini CLI: `.gemini/settings.json` | `AGENTS.local.md`, `README.md` |
 | Codex: `.codex/hooks.json` | `.claude/settings.local.json` |
 | `.github/workflows/keel.yml` (git mode) | |
 
