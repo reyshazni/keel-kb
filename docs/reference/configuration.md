@@ -21,6 +21,7 @@ flowchart LR
 | `languages` | list | `[en]` | Stopword lists to load. Built in: `en`, `es`, `id` |
 | `domains` | list | any | Allowed `domain` values. Lint fails on others. Empty means any |
 | `pii_packs` | list | `[default]` | Packs from `pii/<name>.json` next to `keel.yaml`, else the packs in keel |
+| `max_classification` | `public`, `internal`, or `confidential` | `confidential` | Highest `classification` a doc may carry. Lint fails on a doc above it. Set `internal` for a KB that people outside the core team can read |
 | `review_months` | int | 6 | Months from today for `review_by` in new docs and ingest cards |
 
 ## Example

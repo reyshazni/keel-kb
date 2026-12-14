@@ -87,5 +87,28 @@ class ProvenanceTest(unittest.TestCase):
         )
 
 
+class ClassificationTest(unittest.TestCase):
+    def test_docs_above_the_ceiling_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "kb"
+            with contextlib.redirect_stdout(io.StringIO()):
+                cli.main(["init", str(home), "--mode", "local"])
+            config = home / "keel.yaml"
+            config.write_text(
+                config.read_text().replace(
+                    "max_classification: confidential", "max_classification: internal"
+                )
+            )
+            folder = home / "kb" / "docs" / "ops"
+            folder.mkdir(parents=True)
+            meta = "id: ops-pay\ntitle: Pay\nsummary: s\ntype: note\nstatus: active"
+            (folder / "pay.md").write_text(f"---\n{meta}\nclassification: confidential\n---\n\nx\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = cli.main(["-C", str(home), "lint"])
+            self.assertEqual(code, 1)
+            self.assertIn("above this KB's max_classification 'internal'", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

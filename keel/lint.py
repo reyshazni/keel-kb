@@ -11,7 +11,7 @@ from keel.connectors import connector_problems, is_connector
 from keel.frontmatter import Meta
 from keel.graph import RELATIONS, WIKILINK
 from keel.ingest import sha256
-from keel.kb import DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, today
+from keel.kb import CLASSIFICATIONS, DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, today
 from keel.metrics import ENGINES, metric_query
 from keel.pii import Level
 
@@ -30,7 +30,7 @@ TYPES = frozenset(
     }
 )
 STATUSES = frozenset({"draft", "active", "deprecated", "superseded", "archived"})
-CLASSES = frozenset({"public", "internal", "confidential"})  # restricted never lives in the repo
+CLASSES = frozenset(CLASSIFICATIONS)
 # mode local keeps the fields a note needs to be found and trusted, mode git adds team governance.
 REQUIRED_LOCAL = ("id", "title", "summary", "type", "status")
 REQUIRED = (
@@ -146,6 +146,16 @@ def _check_fields(kb: Kb, doc: Doc, duplicate_of: str | None) -> Iterator[Issue]
         yield "error", "restricted content must not live in this repo"
     elif classification and classification not in CLASSES:
         yield "error", f"classification '{classification}' not in {sorted(CLASSES)}"
+    elif classification and _above(classification, kb.config.max_classification):
+        ceiling = kb.config.max_classification
+        yield (
+            "error",
+            f"classification '{classification}' is above this KB's max_classification '{ceiling}'",
+        )
+
+
+def _above(classification: str, ceiling: str) -> bool:
+    return CLASSIFICATIONS.index(classification) > CLASSIFICATIONS.index(ceiling)
 
 
 def _check_metric(doc: Doc) -> Iterator[Issue]:

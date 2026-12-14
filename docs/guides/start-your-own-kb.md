@@ -51,7 +51,13 @@ Open your agent in the folder. Tell it what you know, or give it your files. See
 
 When you have a few notes, add 5 real questions to `evals/golden.jsonl`, one JSON object per line: `{"q": "my bread ratio", "expect_ids": ["cooking-sourdough-ratio"]}`. Then `keel eval` tells you if search finds the right notes.
 
-In `git` mode, keep the repository private if it holds anything personal. Git has no per-file read permission, so use one repository per audience.
+## One KB per audience
+
+Git has no per-file read permission. Anyone who can read the repository can read every note in it. So:
+
+- Make one KB per audience: one for you, one per team, one per client. Never mix personal notes and client work in one KB.
+- Set `max_classification` in `keel.yaml` to the highest level that audience may read. Lint fails on any doc above it.
+- In `git` mode, keep the repository private if it holds anything personal or confidential.
 
 ## Next
 

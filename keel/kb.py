@@ -18,6 +18,8 @@ PACKAGE = Path(__file__).resolve().parent
 CONFIG = "keel.yaml"
 FORMAT = 1
 MODES = ("git", "local")
+# Lowest to highest. "restricted" never lives in a KB.
+CLASSIFICATIONS = ("public", "internal", "confidential")
 SKIP_NAMES = frozenset({"index.md", "README.md"})
 GENERATED_INDEX = re.compile(r"^INDEX(-\d+)?\.md$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -55,6 +57,7 @@ class Config:
     pii_packs: tuple[str, ...]
     review_months: int
     format: int
+    max_classification: str
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -70,9 +73,13 @@ class Config:
             pii_packs=tuple(as_list(raw.get("pii_packs")) or ["default"]),
             review_months=int(_text(raw, "review_months", str(_DEFAULT_REVIEW_MONTHS))),
             format=int(_text(raw, "format", str(FORMAT))),
+            max_classification=_text(raw, "max_classification", "confidential"),
         )
         if config.mode not in MODES:
             msg = f"keel.yaml mode must be git or local, got '{config.mode}'"
+            raise KeelError(msg)
+        if config.max_classification not in CLASSIFICATIONS:
+            msg = f"keel.yaml max_classification must be one of {', '.join(CLASSIFICATIONS)}"
             raise KeelError(msg)
         if config.format > FORMAT:
             msg = f"this KB uses format {config.format}, keel reads up to {FORMAT}. "
