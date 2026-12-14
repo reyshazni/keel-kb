@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `keel init` builds the index, so the demo answers number questions at once. Before, `keel sql` said `no data yet` until you ran `keel index`.
+- Fix: setting `domains:` in `keel.yaml` no longer fails lint on the starter glossary, whose domain is `general`.
+- Docs: Installation, First steps, and Start your own KB rewritten for people new to the terminal, with a personal path and a team path. Every command was run as written.
 - `keel workspace` sets up the KB's parent folder as the one place to start your agent. It clones the repositories listed in `repos:` in `keel.yaml` next to the KB, then writes `AGENTS.md`, `CLAUDE.md`, and the `.claude/`, `.codex/`, and `.agents/` setup there, pointing at the KB. The guard runs as `keel -C <kb> hook pre-tool` and blocks agent writes to those workspace files. `keel upgrade` refreshes them.
 - `keel` finds the KB from its parent folder too, when exactly one KB sits one level down. With several, it asks for `-C`.
 - Fix: `keel -C <folder> hook pre-tool` resolves a relative folder against the agent's working folder. Antigravity runs hooks from the folder of `hooks.json`, so the guard did not find the KB there.

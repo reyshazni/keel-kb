@@ -34,32 +34,16 @@ These come from the demo KB, a fictional 12-person bike shop.
 
 ## Install
 
-=== "Ask your agent"
+```sh
+uv tool install keel-kb
+keel init acme-demo --demo
+cd acme-demo
+claude          # or codex, or agy
+```
 
-    Paste this into Claude Code, Codex, or Antigravity:
+Then ask: `How much is a tune-up?`
 
-    ```text
-    Install keel-kb for me and get it ready to use.
-
-    1. Check that uv is installed with `uv --version`. If it is missing, show me the install command from https://docs.astral.sh/uv/getting-started/installation/ for my system, then stop.
-    2. Run `uv tool install keel-kb`, then `keel --version`.
-    3. Run `keel init acme-demo --demo` and work inside the acme-demo folder. Read its AGENTS.md and follow it from now on. Tell me to start you again inside acme-demo later, so you load its skills and write guard.
-    4. Show me it works: answer "How much is a tune-up?" from the demo KB, with its source.
-    5. Ask me whether I want my own KB in local mode (personal notes on this device, no git) or git mode (shared, every change reviewed). Then set it up with https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/.
-    ```
-
-=== "Manual"
-
-    ```sh
-    uv tool install keel-kb
-    keel init acme-demo --demo
-    cd acme-demo
-    keel search tune-up
-    ```
-
-    Then open your agent in the `acme-demo` folder and ask a question.
-
-See [Installation](getting-started/installation.md) for what you need and how to import PDF and Office files.
+New to the terminal, or no agent yet? [Installation](getting-started/installation.md) walks through every step, from opening a terminal to the first answer.
 
 ## Learn more
 

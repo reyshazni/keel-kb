@@ -66,10 +66,12 @@ No match in the KB. ... answer 'Not in the KB'.
 ```sh
 uv tool install keel-kb
 keel init acme-demo --demo && cd acme-demo
-keel search refund
+claude          # or codex, or agy. Then ask: How much is a tune-up?
 ```
 
-Your own KB is a separate folder: `keel init my-kb`. Upgrades never touch your notes: `uv tool upgrade keel-kb`, then `keel upgrade`. Or paste one prompt into your agent and let it install and walk you through it: see [Installation](https://reyshazni.github.io/keel-kb/getting-started/installation/). Needs [uv](https://docs.astral.sh/uv/).
+- New to the terminal: [Installation](https://reyshazni.github.io/keel-kb/getting-started/installation/) walks through every step. Needs [uv](https://docs.astral.sh/uv/).
+- Your own KB, personal or for a team: [Start your own KB](https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/).
+- Upgrades never touch your notes: `uv tool upgrade keel-kb`, then `keel upgrade`.
 
 ## Status
 
