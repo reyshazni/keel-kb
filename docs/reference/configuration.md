@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  Y[keel.yaml] --> C[load_config in keel/cli.py]
+  Y[keel.yaml] --> C[Config.load in keel/kb.py]
   C --> P[Paths under kb_root]
   C --> S[Stopwords per language]
   C --> L[Lint: allowed domains]

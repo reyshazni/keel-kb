@@ -70,7 +70,7 @@ A new engine, such as hybrid search with embeddings, joins only when the benchma
 
 ### 6. Small on purpose
 
-The core is one stdlib Python file and a shell script. There is no server, no database to run, and no account. DuckDB and file converters are optional. Every feature has to earn its place in the code, and the rest stays out.
+The core is a small stdlib Python package and a shell script. There is no server, no database to run, and no account. DuckDB and file converters are optional. Every feature has to earn its place in the code, and the rest stays out.
 
 ## Who it is for
 

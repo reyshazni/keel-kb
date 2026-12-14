@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+- Code: `keel/` is a typed package of small modules instead of one `cli.py` file. Output, exit codes, and generated files are unchanged. `bin/keel` runs `python3 -P -m keel`, so a `keel` folder in the working directory cannot replace the real package.
+- Code standard: ruff (every rule), mypy strict, and one-line comments and docstrings, set in `pyproject.toml`. CI runs it in a `code` job. An agent hook runs it after each edit to a `.py` file. `bin/setup --dev` installs the tools.
+- Data-dictionary `table:` names must be letters, digits, and underscores before they reach SQL.
+- `MANIFEST.csv` and chat captures record the time with the UTC offset.
+- Benchmark scripts run as modules: `python -m bench.beir`, `python -m bench.run`, `python -m bench.scale`, `python -m bench.datasets.fetch`.
+- The pull request template asks for What, Why, How, and Risk and Mitigation, as points.
 - CLI `bin/keel`: search, get, glossary, graph, source, schema, sql, ingest, capture, new, index, lint, stale, eval. `bin/keel --version`.
 - Two modes in `keel.yaml`: `mode: git` (changes are diffs you approve and commit, full frontmatter) and `mode: local` (personal notes, no git, the agent saves directly, 5 required fields). `bin/keel eval` no longer fails when a new KB has no eval cases.
 - `keel.yaml` configuration: `kb_root`, languages, domains, PII packs, review period.

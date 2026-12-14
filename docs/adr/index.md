@@ -9,3 +9,4 @@ Each record states one technical decision, why it was made, and what it costs. A
 | 3 | [DuckDB tables as a rebuilt cache](0003-duckdb-tables-as-a-rebuilt-cache.md) |
 | 4 | [SQL and path sandbox](0004-sql-and-path-sandbox.md) |
 | 5 | [SHA-256 object format](0005-sha256-object-format.md) |
+| 6 | [Code standard checked by tools](0006-code-standard-checked-by-tools.md) |

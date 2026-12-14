@@ -144,8 +144,8 @@ The expected risk for wiki-style tools: a commenter on the Karpathy gist reports
 
 ```sh
 bench/setup.sh                                  # needs uv
-bench/.work/venv/bin/python bench/run.py        # all systems, about 10 minutes
-bench/.work/venv/bin/python bench/run.py keel-kb "BM25 (rank_bm25)"   # some systems
+bench/.work/venv/bin/python -m bench.run        # all systems, about 10 minutes
+bench/.work/venv/bin/python -m bench.run keel-kb "BM25 (rank_bm25)"   # some systems
 ```
 
 The runner gives Basic Memory a throwaway `HOME` in `bench/.work/home`, so the run does not change your own configuration.

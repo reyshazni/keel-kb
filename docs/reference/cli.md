@@ -19,7 +19,7 @@ flowchart LR
   end
 ```
 
-`bin/keel` runs `keel/cli.py` with the repo `.venv` when it exists. Paths in output are relative to `kb_root` in `keel.yaml`. Without `.venv`, every command works except `sql`, `schema` tables, and ingest of PDF, DOCX, PPTX, and Excel.
+`bin/keel` runs the `keel` package (`python3 -P -m keel`) with the repo `.venv` when it exists. Paths in output are relative to `kb_root` in `keel.yaml`. Without `.venv`, every command works except `sql`, `schema` tables, and ingest of PDF, DOCX, PPTX, and Excel.
 
 | Command | Arguments and flags | Default | What it does |
 |---|---|---|---|
