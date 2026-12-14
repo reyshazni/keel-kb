@@ -12,7 +12,7 @@ Goal: turn the user's input into a correct, reviewed KB doc with a traceable sou
 - **File in a git repository**: cite it pinned, `repo:<remote>@<full commit sha>:<path>#L10-L20`. Get the sha with `git rev-parse HEAD` in that repository.
 - **Chat text**: pipe the user's exact words (verbatim, not your paraphrase) into
   `keel capture --title "<short title>"` . Use a heredoc: `keel capture --title "x" <<'TXT' ... TXT`.
-- **File**: `keel ingest "<path>" --domain <domain> [--classification internal|confidential]`
+- **File**: `keel ingest "<path>" --domain <domain> [--classification internal|confidential]`. If the file came from a wiki, drive, or URL, add `--origin <url>` and `--source-modified <date>` so the KB knows where to check for changes.
   - PDF/DOCX/PPTX: produces a draft in `inbox/`. Read it with `keel get inbox/<file>.md --lines 1:200` in chunks.
   - Excel/CSV: loads a DuckDB table and drafts `kb/data-dictionary/<table>.md`. Fill in column meanings with the user; do NOT copy rows into markdown. Add `--sheet` for non-first sheets.
 - If capture or ingest reports possible personal data or credentials: stop, tell the user, do not continue.

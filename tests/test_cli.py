@@ -1,6 +1,7 @@
 """Smallest checks that fail if config, safety guards, PII packs, search, or docs links break."""
 
 import contextlib
+import csv
 import datetime as dt
 import io
 import re
@@ -13,7 +14,7 @@ from typing import ClassVar
 from keel import cli
 from keel.connectors import connector_problems, is_connector
 from keel.db import has_duckdb
-from keel.ingest import capture
+from keel.ingest import capture, relink_images
 from keel.kb import PACKAGE, PINNED_REPO, Doc, Kb
 from keel.lint import missing_fields
 from keel.metrics import metric_query
@@ -145,6 +146,43 @@ class LiveSourceTest(unittest.TestCase):
             self.assertEqual(path.parent.name, "cmd")
             self.assertIn("via: cmd: kubectl get pods -n app", path.read_text())
             self.assertIn("cmd:me", kb.manifest.read_text())
+
+
+class IngestTest(unittest.TestCase):
+    def test_origin_is_recorded_and_old_manifests_upgrade(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            run_main("init", f"{tmp}/kb", "--mode", "local")
+            manifest = Path(tmp) / "kb" / "raw" / "MANIFEST.csv"
+            old = "path,sha256,origin,ingested_at,classification\n"
+            old += "raw/a.md,abc,file:a.md,2026-01-01,internal\n"
+            manifest.write_text(old)
+            note = Path(tmp) / "policy.md"
+            note.write_text("# Refund policy\n\nRefunds within 30 days.\n")
+            url = "https://wiki.example.com/policy"
+            code, out = run_in(
+                f"{tmp}/kb",
+                "ingest",
+                str(note),
+                "--domain",
+                "sales",
+                "--origin",
+                url,
+                "--source-modified",
+                "2026-11-30",
+            )
+            self.assertEqual(code, 0, out)
+            rows = list(csv.DictReader(manifest.open()))
+            self.assertEqual(rows[0]["origin_url"], "")
+            self.assertEqual(rows[-1]["origin_url"], url)
+            self.assertEqual(rows[-1]["source_modified"], "2026-11-30")
+
+    def test_image_links_point_at_raw(self) -> None:
+        moves = {"policy_artifacts/image_000.png": "../raw/sales/policy.assets/image_000.png"}
+        markdown = "Text ![Image](policy_artifacts/image_000.png) more"
+        self.assertEqual(
+            relink_images(markdown, moves),
+            "Text ![Image](../raw/sales/policy.assets/image_000.png) more",
+        )
 
 
 class PiiTest(unittest.TestCase):

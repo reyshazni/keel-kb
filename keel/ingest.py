@@ -3,19 +3,33 @@
 import csv
 import datetime as dt
 import hashlib
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from keel import db
 from keel.errors import KeelError
 from keel.kb import Kb, today
 from keel.text import slugify
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
 PII_SAMPLE_ROWS = 5000
 _CHUNK = 1 << 20
-MANIFEST_HEADER = ("path", "sha256", "origin", "ingested_at", "classification")
+MANIFEST_HEADER = (
+    "path",
+    "sha256",
+    "origin",
+    "ingested_at",
+    "classification",
+    "origin_url",
+    "source_modified",
+)
+IMAGE_MODES = ("link", "describe", "drop")
 
 
 @dataclass(frozen=True)
@@ -24,6 +38,9 @@ class Original:
     domain: str
     classification: str
     mask_warnings: bool = False
+    images: str = "link"
+    origin_url: str = ""
+    source_modified: str = ""
 
 
 def sha256(path: Path) -> str:
@@ -38,14 +55,32 @@ def _now() -> str:
     return dt.datetime.now(dt.UTC).astimezone().isoformat(timespec="seconds")
 
 
-def manifest_add(kb: Kb, path: Path, origin: str, classification: str) -> None:
-    new = not kb.manifest.exists()
+def _upgrade_manifest(kb: Kb) -> None:
+    """Rewrite an older MANIFEST.csv with today's columns; raw/ itself never changes."""
+    with kb.manifest.open(newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        rows, header = list(reader), tuple(reader.fieldnames or ())
+    if header == MANIFEST_HEADER:
+        return
+    with kb.manifest.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=MANIFEST_HEADER, restval="")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def manifest_add(
+    kb: Kb, path: Path, origin: str, classification: str, original: Original | None = None
+) -> None:
     kb.raw.mkdir(exist_ok=True)
+    if kb.manifest.exists():
+        _upgrade_manifest(kb)
+    new = not kb.manifest.exists()
+    url, modified = (original.origin_url, original.source_modified) if original else ("", "")
     with kb.manifest.open("a", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         if new:
             writer.writerow(MANIFEST_HEADER)
-        writer.writerow([kb.rel(path), sha256(path), origin, _now(), classification])
+        writer.writerow([kb.rel(path), sha256(path), origin, _now(), classification, url, modified])
 
 
 def _store_raw(kb: Kb, original: Original) -> tuple[Path, str]:
@@ -62,7 +97,7 @@ def _store_raw(kb: Kb, original: Original) -> tuple[Path, str]:
             msg = f"a different version already exists at {kb.rel(dest)}"
             raise KeelError(msg)
     shutil.copy2(src, dest)
-    manifest_add(kb, dest, f"file:{src.name}", original.classification)
+    manifest_add(kb, dest, f"file:{src.name}", original.classification, original)
     return dest, f"stored original: {kb.rel(dest)}"
 
 
@@ -73,25 +108,74 @@ def _run(cmd: list[str]) -> subprocess.CompletedProcess[str] | None:
     return subprocess.run([tool, *cmd[1:]], capture_output=True, text=True, check=False)
 
 
-def _to_markdown(kb: Kb, path: Path) -> tuple[str, str] | None:
-    """(markdown, converter) from the first converter that works, or None."""
-    if path.suffix.lower() in {".md", ".txt"}:
-        return path.read_text(encoding="utf-8", errors="replace"), "copy"
+Converted = tuple[str, str, list[Path], Path]
+
+
+def _markitdown(path: Path) -> Converted | None:
     out = _run(["markitdown", str(path)])
     if out and out.returncode == 0 and out.stdout.strip():
-        return out.stdout, "markitdown"
-    if shutil.which("docling"):
-        tmp = kb.inbox / ".docling"
-        tmp.mkdir(parents=True, exist_ok=True)
-        out = _run(["docling", "--to", "md", "--output", str(tmp), str(path)])
-        converted = tmp / f"{path.stem}.md"
-        if out and out.returncode == 0 and converted.exists():
-            return converted.read_text(encoding="utf-8"), "docling"
+        return out.stdout, "markitdown", [], path.parent
+    return None
+
+
+def _docling(kb: Kb, path: Path, images: str) -> Converted | None:
+    """Convert with docling; images become PNG files beside the markdown, never base64."""
+    if not shutil.which("docling"):
+        return None
+    tmp = kb.inbox / ".docling" / path.stem
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    mode = "placeholder" if images == "drop" else "referenced"
+    cmd = ["docling", "--to", "md", "--image-export-mode", mode, "--output", str(tmp), str(path)]
+    if images == "describe":
+        cmd.append("--enrich-picture-description")
+    out = _run(cmd)
+    converted = tmp / f"{path.stem}.md"
+    if out and out.returncode == 0 and converted.exists():
+        return converted.read_text(encoding="utf-8"), "docling", sorted(tmp.rglob("*.png")), tmp
+    return None
+
+
+def _to_markdown(kb: Kb, path: Path, images: str) -> Converted | None:
+    """Convert with the first tool that works; docling goes first when images are wanted."""
+    if path.suffix.lower() in {".md", ".txt"}:
+        return path.read_text(encoding="utf-8", errors="replace"), "copy", [], path.parent
+    tools: list[Callable[[], Converted | None]] = [
+        lambda: _markitdown(path),
+        lambda: _docling(kb, path, images),
+    ]
+    for convert in tools if images == "drop" else reversed(tools):
+        converted = convert()
+        if converted:
+            return converted
     if path.suffix.lower() == ".pdf":
         out = _run(["pdftotext", "-layout", str(path), "-"])
         if out and out.returncode == 0:
-            return out.stdout, "pdftotext"
+            return out.stdout, "pdftotext", [], path.parent
     return None
+
+
+def relink_images(markdown: str, moves: dict[str, str]) -> str:
+    """Point image links at their new paths; moves maps old link text to new link text."""
+    for old, new in sorted(moves.items(), key=lambda m: -len(m[0])):
+        markdown = markdown.replace(f"]({old})", f"]({new})")
+    return markdown
+
+
+def _store_images(
+    kb: Kb, raw: Path, images: list[Path], base: Path, original: Original
+) -> dict[str, str]:
+    """Copy images next to the raw original and return the link rewrites for the inbox draft."""
+    assets = raw.parent / f"{raw.stem}.assets"
+    moves = {}
+    for image in images:
+        dest = assets / image.name
+        if not dest.exists():
+            assets.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(image, dest)
+            manifest_add(kb, dest, f"image:{raw.name}", original.classification, original)
+        moves[os.path.relpath(image, base)] = os.path.relpath(dest, kb.inbox)
+    return moves
 
 
 def _pii_gate(kb: Kb, text: str, what: str) -> list[str]:
@@ -180,17 +264,28 @@ def _sql_example(table: str) -> str:
 
 def _ingest_document(kb: Kb, original: Original) -> list[str]:
     src, domain = original.path, original.domain
-    converted = _to_markdown(kb, src)
+    converted = _to_markdown(kb, src, original.images)
     if converted is None:
-        msg = "no converter found. Run: bin/setup"
+        msg = 'no converter found. Install one: uv tool install "keel-kb[ingest]"'
         raise KeelError(msg)
-    markdown, tool = converted
+    markdown, tool, images, base = converted
     output = _pii_gate(kb, markdown, src.name)
     if original.mask_warnings:
         markdown = kb.pii.mask_warnings(markdown)
         output.append("masked warning-level matches in the draft; raw/ keeps the original")
     raw, stored = _store_raw(kb, original)
     output.append(stored)
+    if images and original.images != "drop":
+        markdown = relink_images(markdown, _store_images(kb, raw, images, base, original))
+        output.append(
+            f"stored {len(images)} images in {kb.rel(raw.parent / (raw.stem + '.assets'))}"
+        )
+    if original.images == "describe" and tool == "docling":
+        markdown = (
+            "<!-- Image descriptions below were written by a model. Check them. -->\n\n" + markdown
+        )
+    if original.images != "drop" and tool == "markitdown" and src.suffix.lower() != ".txt":
+        output.append("images: markitdown does not extract them. Install docling for --images")
     draft = kb.inbox / f"{slugify(src.stem)}.md"
     header = (
         f"<!-- DRAFT from {kb.rel(raw)} via {tool} on {today().isoformat()}. Rewrite into "

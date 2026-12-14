@@ -15,7 +15,7 @@ from keel.errors import KeelError
 from keel.evals import run_eval
 from keel.importer import Importer
 from keel.index import build_index
-from keel.ingest import Original, capture, ingest
+from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import EXTERNAL_SOURCE, Doc, Kb
 from keel.lint import CLASSES, lint, stale
 from keel.metrics import bind_period, check_date, find_metrics, metric_query
@@ -299,7 +299,15 @@ def _stale(kb: Kb, args: argparse.Namespace) -> int:
 
 def _ingest(kb: Kb, args: argparse.Namespace) -> int:
     path = Path(args.file).expanduser().resolve()
-    original = Original(path, args.domain, args.classification, mask_warnings=args.mask_warnings)
+    original = Original(
+        path,
+        args.domain,
+        args.classification,
+        mask_warnings=args.mask_warnings,
+        images=args.images,
+        origin_url=args.origin or "",
+        source_modified=args.source_modified or "",
+    )
     lines = ingest(kb, original, args.sheet, args.table)
     print("\n".join(lines))
     return 0
@@ -508,6 +516,11 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub.add_argument("--classification", default="internal", choices=sorted(CLASSES))
     sub.add_argument("--sheet")
     sub.add_argument("--table")
+    sub.add_argument(
+        "--images", choices=IMAGE_MODES, default="link", help="link, describe, or drop"
+    )
+    sub.add_argument("--origin", help="where the file came from, for example its URL")
+    sub.add_argument("--source-modified", help="when the origin last changed, ISO date or time")
     sub.add_argument(
         "--mask-warnings",
         action="store_true",

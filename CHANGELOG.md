@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Ingest provenance: `keel ingest --origin <url> --source-modified <time>` records where a file came from in two new `raw/MANIFEST.csv` columns. Older manifests upgrade in place. `--images link` (default) keeps images from PDF, Word, and PowerPoint as files in `raw/` next to the original, instead of base64 in the draft. `describe` adds model-written descriptions marked unverified. `drop` leaves them out.
 - File names equal ids: `keel new` and `keel import` write `<id>.md`, so `[[id]]` links open in Obsidian. Lint warns when a file name differs from its id. The demo files are renamed to match.
 - `keel get --toc` lists headings with line numbers and word counts. `get` shows a token estimate. Search snippets name their section, so the agent reads only that section.
 - `keel import <wiki>` moves a Karpathy-style LLM wiki into a KB. Dry run by default, with a report of every link, source, and page it cannot move. It keeps `raw/` with hashes, `index.md` and `log.md` as history, rewrites `[[wikilinks]]` to ids, pins git-clone sources to a commit, turns `(conf, src, date)` tags into footnotes, keeps unknown frontmatter as `x_*`, blocks pages with secrets, and never overwrites an edited doc.
