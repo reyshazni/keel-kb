@@ -10,8 +10,18 @@ from keel.project import managed_files
 
 PROTECTED_DIRS = ("raw", "data", ".index")
 GENERATED = ("kb/index.md", "kb/docs/*/INDEX*.md", "registry.yaml")
-FILE_TOOLS = {"Edit": "file_path", "Write": "file_path", "MultiEdit": "file_path"}
-NOTEBOOK_TOOLS = {"NotebookEdit": "notebook_path"}
+# Tool name to the input field with the path: Claude Code, Gemini CLI, Antigravity.
+FILE_TOOLS = {
+    "Edit": "file_path",
+    "Write": "file_path",
+    "MultiEdit": "file_path",
+    "NotebookEdit": "notebook_path",
+    "write_file": "file_path",
+    "replace": "file_path",
+    "edit_file": "Path",
+}
+# Shell tool name to the input field with the command: Claude Code and Codex, Gemini, Antigravity.
+SHELL_TOOLS = {"Bash": "command", "run_shell_command": "command", "run_command": "CommandLine"}
 WRITERS = frozenset(
     "cp mv rm rmdir tee touch mkdir ln truncate dd install chmod chown rsync unzip tar "
     "patch".split()
@@ -20,10 +30,15 @@ INTERPRETERS = frozenset({"python", "python3", "perl", "ruby", "node", "sh", "ba
 _SEGMENT = re.compile(r"&&|\|\||[;|\n]")
 _REDIRECT = re.compile(r"(?<![0-9&<])>>?\s*([^\s&|;<>]+)")
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# Codex apply_patch headers, and unified diff headers.
+_PATCH_PATH = re.compile(
+    r"^(?:\*\*\* (?:Add|Update|Delete) File: |\*\*\* Move to: |(?:---|\+\+\+) [ab]/)(.+?)\s*$",
+    re.MULTILINE,
+)
 
 
 def _managed(kb: Kb) -> set[str]:
-    return set(managed_files(kb.config.mode))
+    return set(managed_files(kb.config.mode, kb.config.agents))
 
 
 def protected_reason(kb: Kb, path: Path) -> str | None:
@@ -33,7 +48,7 @@ def protected_reason(kb: Kb, path: Path) -> str | None:
         return f"{path} is outside the KB at {kb.home}"
     rel_home = path.relative_to(kb.home).as_posix()
     if rel_home in _managed(kb):
-        return f"{rel_home} is managed by keel. Use AGENTS.local.md or settings.local.json"
+        return f"{rel_home} is managed by keel. Put your changes in AGENTS.local.md"
     return _kb_reason(kb, path) if path.is_relative_to(kb.root) else None
 
 
@@ -83,11 +98,24 @@ def _bash_reason(kb: Kb, command: str, cwd: Path) -> str | None:
     return None
 
 
+def _patch_reason(kb: Kb, patch: str, cwd: Path) -> str | None:
+    """Check every file a Codex apply_patch adds, updates, deletes, or moves to."""
+    for target in _PATCH_PATH.findall(patch):
+        reason = protected_reason(kb, cwd / target)
+        if reason:
+            return reason
+    return None
+
+
 def check_tool_call(kb: Kb, tool: str, tool_input: dict[str, object], cwd: Path) -> str | None:
     """Return why this tool call must be blocked, or None to let it run."""
-    field = FILE_TOOLS.get(tool) or NOTEBOOK_TOOLS.get(tool)
-    if field:
-        return protected_reason(kb, cwd / str(tool_input.get(field, "")))
-    if tool == "Bash":
-        return _bash_reason(kb, str(tool_input.get("command", "")), cwd)
+    if field := FILE_TOOLS.get(tool):
+        # Gemini CLI and Antigravity share write_file, with file_path and Path.
+        path = tool_input.get(field) or tool_input.get("Path", "")
+        return protected_reason(kb, cwd / str(path))
+    if field := SHELL_TOOLS.get(tool):
+        cwd = cwd / str(tool_input.get("dir_path") or ".")
+        return _bash_reason(kb, str(tool_input.get(field, "")), cwd)
+    if tool == "apply_patch":
+        return _patch_reason(kb, str(tool_input.get("command", "")), cwd)
     return None

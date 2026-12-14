@@ -18,7 +18,7 @@ nav = [
     { "Add knowledge" = "guides/add-knowledge.md" },
     { "Start your own KB" = "guides/start-your-own-kb.md" },
     { "Upgrade" = "guides/upgrade.md" },
-    { "Use other agents" = "guides/use-other-agents.md" },
+    { "Choose your agents" = "guides/agents.md" },
     { "Customize" = "guides/customize.md" },
   ] },
   { "Concepts" = [

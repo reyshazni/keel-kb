@@ -37,6 +37,10 @@ class GuardTest(unittest.TestCase):
             "AGENTS.md",
             ".claude/settings.json",
             ".claude/skills/kb-add/SKILL.md",
+            ".agents/skills/kb-add/SKILL.md",
+            ".gemini/settings.json",
+            ".codex/hooks.json",
+            ".agents/hooks.json",
             "/etc/hosts",
         ):
             self.assertTrue(self.blocked("Write", file_path=path), path)
@@ -62,6 +66,43 @@ class GuardTest(unittest.TestCase):
         ):
             self.assertFalse(self.blocked("Bash", command=command), command)
 
+    def test_gemini_tools(self) -> None:
+        self.assertTrue(self.blocked("write_file", file_path="raw/x.md"))
+        self.assertTrue(self.blocked("replace", file_path=str(self.home / "kb" / "index.md")))
+        self.assertFalse(self.blocked("replace", file_path="kb/docs/sales/refund.md"))
+        self.assertTrue(self.blocked("run_shell_command", command="echo x > a.md", dir_path="raw"))
+        self.assertFalse(self.blocked("run_shell_command", command="cat a.md", dir_path="raw"))
+
+    def test_codex_patches(self) -> None:
+        def patch(path: str) -> str:
+            return f"*** Begin Patch\n*** Update File: {path}\n@@\n-a\n+b\n*** End Patch\n"
+
+        self.assertTrue(self.blocked("apply_patch", command=patch("raw/a.md")))
+        self.assertTrue(self.blocked("apply_patch", command="--- a/AGENTS.md\n+++ b/AGENTS.md\n"))
+        moved = "*** Update File: kb/docs/a.md\n*** Move to: raw/a.md\n"
+        self.assertTrue(self.blocked("apply_patch", command=moved))
+        self.assertFalse(self.blocked("apply_patch", command=patch("kb/docs/sales/refund.md")))
+
+    def test_antigravity_tools(self) -> None:
+        self.assertTrue(self.blocked("write_file", Path="raw/x.md", Content="x"))
+        self.assertTrue(self.blocked("edit_file", Path=str(self.home / "AGENTS.md")))
+        self.assertTrue(self.blocked("run_command", CommandLine="rm -rf .index"))
+        self.assertFalse(self.blocked("edit_file", Path="kb/docs/sales/refund.md"))
+
+    def test_every_hook_matches_its_write_tools(self) -> None:
+        tools = {
+            ".claude/settings.json": ("PreToolUse", ["Edit", "Write", "MultiEdit", "Bash"]),
+            ".gemini/settings.json": ("BeforeTool", ["write_file", "replace", "run_shell_command"]),
+            ".codex/hooks.json": ("PreToolUse", ["Bash", "apply_patch"]),
+            ".agents/hooks.json": ("PreToolUse", ["write_file", "edit_file", "run_command"]),
+        }
+        for rel, (event, names) in tools.items():
+            config = json.loads((self.home / rel).read_text())
+            (entry,) = (config.get("hooks") or config["keel-guard"])[event]
+            self.assertEqual(entry["hooks"][0]["command"], "keel hook pre-tool", rel)
+            for name in names:
+                self.assertRegex(name, f"^(?:{entry['matcher']})$", rel)
+
     def test_hook_exit_codes(self) -> None:
         def hook(event: Mapping[str, object]) -> int:
             stdin, err = io.StringIO(json.dumps(event)), io.StringIO()
@@ -77,6 +118,19 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(hook(blocked), 2)
         self.assertEqual(hook(allowed), 0)
         self.assertEqual(hook({**blocked, "cwd": self.tmp.name}), 0)
+
+    def test_antigravity_hook_answers_in_json(self) -> None:
+        def hook(path: str) -> tuple[int, str]:
+            call = {"name": "write_file", "args": {"Path": path, "Content": "x"}}
+            event = {"cwd": str(self.home), "toolCall": call}
+            stdin, out = io.StringIO(json.dumps(event)), io.StringIO()
+            with contextlib.redirect_stdout(out), unittest.mock.patch("sys.stdin", stdin):
+                return cli.main(["hook", "pre-tool"]), out.getvalue()
+
+        code, out = hook("raw/x.md")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["decision"], "deny")
+        self.assertEqual(hook("kb/docs/a.md"), (0, ""))
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ flowchart LR
   H -->|yes| G[git commit]
 ```
 
-Skills live in `.claude/skills/<name>/SKILL.md`. Claude Code loads them by their `description`. Other agents read the file and follow its steps.
+Skills live in `.agents/skills/<name>/SKILL.md`, where Gemini CLI, Codex, and Antigravity load them. Claude Code loads the same files from `.claude/skills/<name>/SKILL.md`. Each agent picks a skill by its `description`. Other agents read the file and follow its steps.
 
 | Skill | Starts when | Steps | Ends with |
 |---|---|---|---|

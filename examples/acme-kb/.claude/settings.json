@@ -34,7 +34,11 @@
       "Edit(**/AGENTS.md)",
       "Edit(**/CLAUDE.md)",
       "Edit(**/.claude/skills/kb-*/**)",
-      "Edit(**/.claude/settings.json)"
+      "Edit(**/.claude/settings.json)",
+      "Edit(**/.agents/skills/kb-*/**)",
+      "Edit(**/.gemini/settings.json)",
+      "Edit(**/.codex/hooks.json)",
+      "Edit(**/.agents/hooks.json)"
     ]
   },
   "hooks": {

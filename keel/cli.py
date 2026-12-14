@@ -9,14 +9,14 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from keel import __version__, db, graph, guard, project
+from keel import __version__, db, graph, guard, project, ui
 from keel.connectors import is_connector
 from keel.errors import KeelError
 from keel.evals import run_eval
 from keel.importer import Importer
 from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
-from keel.kb import EXTERNAL_SOURCE, Doc, Kb
+from keel.kb import AGENTS, EXTERNAL_SOURCE, MODES, Doc, Kb
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_date, find_metrics, metric_query
 from keel.propose import propose
@@ -149,7 +149,7 @@ def _source(kb: Kb, args: argparse.Namespace) -> int:
         if not hits:
             print(
                 f"No connector card for '{args.tool}'. Before you use this connector, run the "
-                "kb-connect skill (.claude/skills/kb-connect/SKILL.md) to probe it and write "
+                "kb-connect skill (.agents/skills/kb-connect/SKILL.md) to probe it and write "
                 "its card."
             )
             return 1
@@ -369,10 +369,25 @@ def _eval(kb: Kb, args: argparse.Namespace) -> int:
 
 def _init(args: argparse.Namespace) -> int:
     target = Path(args.folder)
-    written = project.init(target, args.mode, args.name, demo=args.demo)
-    print(f"made {target}: " + ", ".join(written))
-    print(f"Next: cd {target}, open your agent there, and ask a question. Check with: keel lint")
+    mode, agents = _init_choices(args)
+    written = project.init(target, mode, args.name, demo=args.demo, agents=agents)
+    ui.ok(f"made {target}", f"{len(written)} files, mode {mode}, agents {', '.join(agents)}")
+    ui.info(f"Next: cd {target}, start your agent there, and ask a question")
+    ui.info("Check with: keel lint")
     return 0
+
+
+def _init_choices(args: argparse.Namespace) -> tuple[str, tuple[str, ...]]:
+    """Use the flags; ask for the missing ones only in a terminal, else take the defaults."""
+    mode, agents = args.mode, args.agents
+    if not args.demo and (mode is None or agents is None) and ui.interactive():
+        ui.header("keel init", str(Path(args.folder).resolve()))
+        if mode is None:
+            mode = ui.choose("Mode? git: shared, reviewed. local: personal", MODES, "git")
+        if agents is None:
+            agents = ",".join(ui.choose_many("Agents?", AGENTS, AGENTS))
+    names = tuple(a.strip() for a in (agents or ",".join(AGENTS)).split(",") if a.strip())
+    return mode or "git", names
 
 
 def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
@@ -392,26 +407,35 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _hook(args: argparse.Namespace) -> int:
-    """Claude Code PreToolUse hook: exit 2 blocks the call, and stderr tells the agent why."""
+    """Pre-tool hook: exit 2 and stderr block a call, or a deny JSON on stdout for Antigravity."""
     try:
         event = json.load(sys.stdin)
     except ValueError:
         print("keel hook: no JSON on stdin", file=sys.stderr)
         return 1
-    reason = _hook_reason(args.folder, event)
+    # Antigravity sends toolCall and ignores exit codes, so it gets a JSON decision.
+    antigravity = isinstance(event.get("toolCall"), dict)
+    call = event["toolCall"] if antigravity else {}
+    tool = call.get("name", "") if antigravity else event.get("tool_name", "")
+    tool_input = (call.get("args") if antigravity else event.get("tool_input")) or {}
+    reason = _hook_reason(args.folder, Path(event.get("cwd") or Path.cwd()), tool, tool_input)
     if reason is None:
+        return 0
+    if antigravity:
+        print(json.dumps({"decision": "deny", "reason": f"keel blocked this: {reason}"}))
         return 0
     print(f"keel blocked this: {reason}", file=sys.stderr)
     return 2
 
 
-def _hook_reason(folder: Path | None, event: dict[str, Any]) -> str | None:
-    cwd = Path(event.get("cwd") or Path.cwd())
+def _hook_reason(
+    folder: Path | None, cwd: Path, tool: str, tool_input: dict[str, Any]
+) -> str | None:
     try:
         kb = Kb.load(folder or cwd)
     except KeelError:
         return None
-    return guard.check_tool_call(kb, event.get("tool_name", ""), event.get("tool_input") or {}, cwd)
+    return guard.check_tool_call(kb, tool, tool_input, cwd)
 
 
 def _hints(args: argparse.Namespace) -> int:
@@ -429,12 +453,18 @@ def _parser() -> argparse.ArgumentParser:
 
     sub = commands.add_parser("init", help="make a new KB folder")
     sub.add_argument("folder", nargs="?", default=".")
-    sub.add_argument("--mode", choices=["git", "local"], default="git")
+    sub.add_argument("--mode", choices=MODES, help="git (default) or local; asks in a terminal")
     sub.add_argument("--name", help="KB name, default the folder name")
     sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
+    sub.add_argument(
+        "--agents",
+        help="comma list of claude, gemini, codex, antigravity (default all); asks in a terminal",
+    )
     sub.set_defaults(standalone=_init)
 
-    sub = commands.add_parser("hook", help="agent hook entry points, for .claude/settings.json")
+    sub = commands.add_parser(
+        "hook", help="write guard hook for Claude Code, Gemini CLI, Codex, and Antigravity"
+    )
     sub.add_argument("event", choices=["pre-tool"])
     sub.set_defaults(standalone=_hook)
 
@@ -574,5 +604,5 @@ def main(argv: list[str] | None = None) -> int:
         run: Command = args.run
         return run(Kb.load(args.folder), args)
     except KeelError as e:
-        print(f"error: {e}", file=sys.stderr)
+        ui.err("error", str(e))
         return e.code

@@ -28,7 +28,7 @@
 
 ---
 
-Your agent (Claude Code, Codex, Cursor, or any agent that runs commands) reads and writes your knowledge through one small CLI. It searches, reads one section, follows links between notes, and queries spreadsheets with SQL. When it wants to change something, you see the change first.
+Your agent (Claude Code, Gemini CLI, Codex, or Antigravity) reads and writes your knowledge through one small CLI. It searches, reads one section, follows links between notes, and queries spreadsheets with SQL. When it wants to change something, you see the change first.
 
 ```console
 $ keel search "who approves a 500 USD refund"

@@ -61,7 +61,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"keel/cli.py" = ["T201"]
+"keel/{cli,ui}.py" = ["T201"]
 "bench/**" = ["T201", "S311"]
 "tests/**" = ["S101", "PLR2004", "PT009", "PT027"]
 

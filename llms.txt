@@ -14,7 +14,7 @@ Each KB is a folder made with keel init. Agents start with the AGENTS.md in that
 - [Ask questions](https://reyshazni.github.io/keel-kb/guides/ask-questions/)
 - [Add knowledge](https://reyshazni.github.io/keel-kb/guides/add-knowledge/)
 - [Start your own KB](https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/)
-- [Use other agents](https://reyshazni.github.io/keel-kb/guides/use-other-agents/)
+- [Choose your agents](https://reyshazni.github.io/keel-kb/guides/agents/)
 - [Customize](https://reyshazni.github.io/keel-kb/guides/customize/)
 
 ## Concepts

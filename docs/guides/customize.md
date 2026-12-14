@@ -15,7 +15,7 @@ To add a language:
 1. Add the code to `keel.yaml`: `languages: [en, es, fr]`.
 2. Built-in stopword lists: `en`, `es`, `id`. For another language, search still works. To add its list, open a pull request that adds one line to `STOPWORDS_BY_LANG` in `keel/text.py`.
 3. Add words in the new language to the `Aliases` column of `kb/glossary.md`, and to the `aliases` of the notes people ask about most.
-4. Add example phrases in the new language to `AGENTS.local.md`, for example: "Treat 'note ça' as a kb-add request." Do not edit `.claude/skills/`, because `keel upgrade` replaces it.
+4. Add example phrases in the new language to `AGENTS.local.md`, for example: "Treat 'note ça' as a kb-add request." Do not edit the `kb-*` skills, because `keel upgrade` replaces them.
 5. Add 2 or 3 questions in the new language to `evals/golden.jsonl`, then run `keel eval`.
 
 The agent answers in the language of the question. Notes do not need translations.
@@ -58,4 +58,4 @@ Patterns find common formats only. Read every change before you approve it.
 
 ## Add rules for your agent
 
-Write them in `AGENTS.local.md`. Claude Code reads it through `CLAUDE.md`, and `AGENTS.md` tells other agents to read it. `keel upgrade` never changes it.
+Write them in `AGENTS.local.md`. Claude Code reads it through `CLAUDE.md`, Gemini CLI through `.gemini/settings.json`, and `AGENTS.md` tells Codex and other agents to read it. `keel upgrade` never changes it.
