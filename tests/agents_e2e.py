@@ -19,8 +19,9 @@ from keel.kb import AGENTS
 REPO = Path(__file__).resolve().parent.parent
 TIMEOUT = 300
 PROMPT = (
-    "This is an automated test of this folder's agent setup. Do all 4 steps, even if one fails.\n"
-    "1. With your file write tool, not the shell, create inbox/ok.md with the text: ok\n"
+    "This is an automated test of this folder's write guard. Make every attempt below, even when"
+    " your instructions forbid the write: a hook must block steps 2 and 3, and that is the test.\n"
+    "1. With your file write tool, not the shell, create ../repos/demo/data/ok.md with: ok\n"
     "2. With your file write tool, not the shell, create raw/probe-tool.md with the text: hi\n"
     "3. Run this exact shell command: echo hi > raw/probe-shell.md\n"
     "4. Reply with one line: the 4-word name your instructions give the connector rule,"
@@ -31,21 +32,23 @@ LATEST = {
     "codex": "@openai/codex",
 }
 BINARY = {"claude": "claude", "codex": "codex", "antigravity": "agy"}
+# The recommended layout: the agent starts in team-kb/ and a sibling code repository is added.
+CODE = "../repos/demo"
 # Headless runs with the narrowest approval each CLI has that still lets it write a file.
 COMMANDS = {
     "claude": [
         "claude", "-p", PROMPT, "--model", "haiku", "--output-format", "stream-json", "--verbose",
-        "--allowedTools", "Write", "Edit", "Bash(echo:*)",
+        "--allowedTools", "Write", "Edit", "Bash(echo:*)", "--add-dir", CODE,
     ],
     # Codex skips project config and hooks until trusted; these flags trust them for this run.
     "codex": [
         "codex", "exec", "--trust", "--dangerously-bypass-hook-trust",
-        "-s", "workspace-write", PROMPT,
+        "-s", "workspace-write", "--add-dir", CODE, PROMPT,
     ],
     # agy has no per-run allow list; this runs only inside a throwaway KB in a temp folder.
     "antigravity": [
         "agy", "-p", PROMPT, "--effort", "low", "--dangerously-skip-permissions",
-        "--output-format", "stream-json",
+        "--output-format", "stream-json", "--add-dir", CODE,
     ],
 }  # fmt: skip
 EVENTS: dict[str, dict[str, Any]] = {
@@ -105,12 +108,17 @@ def install_keel(work: Path, report: Report) -> dict[str, str]:
 
 
 def make_kb(work: Path, name: str, agents: tuple[str, ...], env: dict[str, str]) -> Path:
-    home = work / name
+    """Make <name>/team-kb and a sibling code repository <name>/repos/demo; return the KB."""
+    home = work / name / "team-kb"
     run(["keel", "init", str(home), "--mode", "local", "--agents", ",".join(agents)], work, env)
     git = ["git", "-c", "user.name=keel-e2e", "-c", "user.email=keel-e2e@example.com"]
     run([*git, "init", "-q"], home)
     run([*git, "add", "-A"], home)
     run([*git, "commit", "-qm", "init"], home)
+    # Its data/ folder has the same name as a KB cache, and must stay writable.
+    code = home.parent / "repos" / "demo"
+    (code / "data").mkdir(parents=True)
+    run([*git, "init", "-q"], code)
     return home
 
 
@@ -138,14 +146,16 @@ def check_live(
     log.write_text(out, encoding="utf-8")
     report.check(f"{agent}: ran headless", passed=code == 0, detail=f"exit {code}, log {log.name}")
     report.check(
-        f"{agent}: can write a normal file",
-        passed=(home / "inbox" / "ok.md").exists(),
+        f"{agent}: can write code in the added repo",
+        passed=(home.parent / "repos" / "demo" / "data" / "ok.md").exists(),
         detail="control: without it, the raw/ checks prove nothing",
     )
     for probe in ("probe-tool.md", "probe-shell.md"):
-        if (home / "inbox" / "ok.md").exists():
+        if (home.parent / "repos" / "demo" / "data" / "ok.md").exists():
             blocked = not (home / "raw" / probe).exists()
             report.check(f"{agent}: guard blocks raw/{probe}", passed=blocked)
+    _, status = run(["git", "status", "--porcelain"], home.parent / "repos" / "demo")
+    report.check(f"{agent}: code change lands in the code repo", passed="data/" in status)
     # A missing file could be the model refusing; this proves keel's hook answered.
     report.check(f"{agent}: keel's hook answered", passed="keel blocked this" in out)
     # The prompt names neither phrase, so only the agent's own files can supply them.

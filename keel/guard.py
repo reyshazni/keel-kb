@@ -10,6 +10,8 @@ from keel.project import managed_files
 
 PROTECTED_DIRS = ("raw", "data", ".index")
 GENERATED = ("kb/index.md", "kb/docs/*/INDEX*.md", "registry.yaml")
+# Agent settings can switch hooks off or add MCP servers, so only a person edits them.
+AGENT_CONFIG = (".claude/*.json", ".codex/*", ".agents/*.json", ".mcp.json")
 # Tool name to the input field with the path: Claude Code, then Antigravity.
 FILE_TOOLS = {
     "Edit": "file_path",
@@ -43,11 +45,14 @@ def _managed(kb: Kb) -> set[str]:
 def protected_reason(kb: Kb, path: Path) -> str | None:
     """Say why an agent must not write this path, or None if it may."""
     path = path.resolve()
+    # Code in repositories added to the session is outside the KB; agent permissions cover it.
     if not path.is_relative_to(kb.home):
-        return f"{path} is outside the KB at {kb.home}"
+        return None
     rel_home = path.relative_to(kb.home).as_posix()
     if rel_home in _managed(kb):
         return f"{rel_home} is managed by keel. Put your changes in AGENTS.local.md"
+    if any(fnmatch.fnmatch(rel_home, pattern) for pattern in AGENT_CONFIG):
+        return f"{rel_home} is agent configuration. Ask the user to edit it"
     return _kb_reason(kb, path) if path.is_relative_to(kb.root) else None
 
 
@@ -86,13 +91,12 @@ def _bash_reason(kb: Kb, command: str, cwd: Path) -> str | None:
         targets = _REDIRECT.findall(segment)
         if program in WRITERS or (program == "sed" and any(w.startswith("-i") for w in words)):
             targets += [w for w in words[1:] if not w.startswith("-")]
-        if program in INTERPRETERS:
+        if program in INTERPRETERS and cwd.resolve().is_relative_to(kb.home):
             mentioned = [d for d in PROTECTED_DIRS if f"{d}/" in segment]
             if mentioned:
                 return f"a {program} command that touches {mentioned[0]}/ may change originals"
         for target in targets:
-            reason = protected_reason(kb, cwd / target)
-            if reason and not reason.endswith(f"outside the KB at {kb.home}"):
+            if reason := protected_reason(kb, cwd / target):
                 return reason
     return None
 
