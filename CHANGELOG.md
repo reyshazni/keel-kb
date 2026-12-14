@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `keel propose --branch <name>` (git mode) runs index and lint, then commits only KB files on a new branch, ready for a pull request.
 - Search: `keel index` builds a BM25 index in `.index/search.sqlite` (stdlib SQLite FTS5). Search takes the top 200 candidates from it instead of reading every file, and weights each term by how rare it is (IDF). Without a fresh index, search scans files as before. See ADR 0008.
 - `max_classification` in `keel.yaml` caps the classification of docs in a KB, so a team or client KB cannot hold confidential notes by mistake. The docs add "One KB per audience".
 - Provenance checks in lint: footnotes `[^n]` must be defined and point to a path in `sources`, and an active doc with several sources and no footnotes gets a warning. New `contradicts` relation keeps a conflict visible until the owner resolves it. A raw file that no doc cites gets a warning. A code block in an active `sop` that is not copied from a raw source gets a warning.

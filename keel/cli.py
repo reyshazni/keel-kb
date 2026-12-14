@@ -18,6 +18,7 @@ from keel.ingest import Original, capture, ingest
 from keel.kb import EXTERNAL_SOURCE, Doc, Kb
 from keel.lint import CLASSES, lint, stale
 from keel.metrics import bind_period, check_date, find_metrics, metric_query
+from keel.propose import propose
 from keel.scaffold import new_doc
 from keel.search import search
 
@@ -286,6 +287,12 @@ def _capture(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _propose(kb: Kb, args: argparse.Namespace) -> int:
+    print(propose(kb, args.branch, args.message))
+    print(f"Next: git push -u origin {args.branch}, then open a pull request (gh pr create).")
+    return 0
+
+
 def _new(kb: Kb, args: argparse.Namespace) -> int:
     print(kb.rel(new_doc(kb, args.type, args.domain, args.slug)))
     return 0
@@ -476,6 +483,10 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
         default="agent chat",
         help='where the text came from. "cmd: <command>" stores command output in raw/cmd/',
     )
+
+    sub = command("propose", _propose, "git mode: commit KB changes on a new branch for review")
+    sub.add_argument("--branch", required=True, help="new branch name, for example kb/refund-limit")
+    sub.add_argument("--message", default="docs: update knowledge base")
 
     sub = command("new", _new, "create a doc from a template with a stable id")
     sub.add_argument("type", help=DOC_TYPES)

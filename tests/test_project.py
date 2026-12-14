@@ -2,8 +2,11 @@
 
 import contextlib
 import io
+import shutil
+import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from keel import cli
@@ -99,6 +102,35 @@ class IndexTest(unittest.TestCase):
 
     def test_root_index_sends_agents_to_search(self) -> None:
         self.assertIn("Agents: run `keel search` first", (DEMO / "kb" / "index.md").read_text())
+
+
+@unittest.skipUnless(shutil.which("git"), "needs git")
+class ProposeTest(unittest.TestCase):
+    def test_propose_commits_only_kb_paths_on_a_branch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "kb"
+            keel("init", str(home), "--mode", "git")
+            git = ["git", "-C", str(home), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+            subprocess.run([*git, "add", "-A"], check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "init"], check=True)
+            note = (
+                "id: ops-a\ntitle: A\nsummary: s\ntype: note\ndomain: ops\nowner: me\nstatus: draft"
+            )
+            note += "\nclassification: internal\nsources: []\nlast_reviewed: 2026-12-14"
+            note += "\nreview_by: 2027-06-14"
+            (home / "kb" / "docs" / "ops").mkdir(parents=True)
+            (home / "kb" / "docs" / "ops" / "a.md").write_text(f"---\n{note}\n---\n\nx\n")
+            (home / "scratch.txt").write_text("not knowledge")
+            env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com"}
+            env |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+            with unittest.mock.patch.dict("os.environ", env):
+                code, out = keel("-C", str(home), "propose", "--branch", "kb/a")
+            self.assertEqual(code, 0, out)
+            show = [*git, "show", "--name-only", "--format=", "HEAD"]
+            files = subprocess.run(show, capture_output=True, text=True, check=True).stdout
+            self.assertIn("kb/docs/ops/a.md", files)
+            self.assertNotIn("scratch.txt", files)
 
 
 class VersionTest(unittest.TestCase):

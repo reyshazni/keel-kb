@@ -43,6 +43,7 @@ Install with `uv tool install keel-kb`. Every command except `init` and `hints` 
 | `stale` | `--within DAYS` | 30 | Active docs whose `review_by` is within DAYS |
 | `ingest` | `file`, `--domain D` (required), `--classification`, `--sheet`, `--table`, `--mask-warnings` | `internal` | Copies the original into `raw/`, then makes an `inbox/` draft or a DuckDB table and a data-dictionary card. Errors (secrets, cards) block. `--mask-warnings` replaces warnings (IPs, home paths, emails) in the draft with `[masked ...]`. `raw/` always keeps the original |
 | `capture` | `--title T` (required), `--author A`, `--via V`, text on stdin | `$USER`, `--via "agent chat"` | Saves the user's exact words to `raw/chat/`. With `--via "cmd: <command>"`, saves a command's output to `raw/cmd/` with the command and the time, so a live fact has a dated, hashed source |
+| `propose` | `--branch B` (required), `--message M` | `docs: update knowledge base` | Git mode only. Runs `index` and `lint`, then commits only `kb/`, `raw/`, `evals/`, and `registry.yaml` on a new branch, and prints the commit. Push it and open a pull request for review |
 | `new` | `type`, `--domain D`, `--slug S` | | Makes a doc from `templates/<type>.md` (yours, else keel's) with id `<domain>-<slug>` |
 | `eval` | `-k K`, `--min R` | `-k 5`, `--min 0.8` | recall@k and MRR on `evals/golden.jsonl`. Exit 1 below `--min` |
 

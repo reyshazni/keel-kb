@@ -44,7 +44,7 @@ Goal: turn the user's input into a correct, reviewed KB doc with a traceable sou
 4. Read `mode` in `keel.yaml` (`keel index` also prints it), then finish with step 6a or 6b.
 
 ## 6a. mode: git: show, then commit only after explicit approval
-Show `git diff --stat` and the relevant diff, plus a 2-line summary of what changed. After the user approves: `git add -A && git commit -m "docs: add|update <id> (source: chat|file)"`. Do not push unless asked.
+Show `git diff --stat` and the relevant diff, plus a 2-line summary of what changed. After the user approves: `git add -A && git commit -m "docs: add|update <id> (source: chat|file)"`. Do not push unless asked. If the team reviews changes in pull requests, use `keel propose --branch kb/<id> --message "docs: update <id>"` instead; it commits only KB files on a new branch.
 
 ## 6b. mode: local: save, then tell
 The files are already saved. Tell the user in one line what changed, with the note id, for example "Saved: updated `finance-approval-limits` (refund limit 1,000 USD)". Do not run git, do not show a diff, and do not ask for approval. Conflicts still stop and ask in step 3.
