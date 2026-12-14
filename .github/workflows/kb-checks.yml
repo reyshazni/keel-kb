@@ -46,17 +46,28 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - name: Setup from a fresh clone (index, lint, eval)
+      - name: Setup from a fresh clone (install, demo index, lint, eval)
         run: bin/setup
-      - name: Generated index files are committed
+      - name: Demo generated files are committed
         run: |
-          root=$(sed -n 's/^kb_root: *//p' keel.yaml)
-          git diff --exit-code -- "$root/kb/index.md" "$root/kb/docs/*/INDEX.md" "$root/registry.yaml" || (echo "Run bin/keel index and commit" && exit 1)
-      - name: Unit tests (safety guards, PII, search, docs links, style)
+          d=examples/acme-kb
+          git diff --exit-code -- "$d/kb/index.md" "$d/kb/docs/*/INDEX.md" "$d/registry.yaml" || (echo "Run bin/keel -C $d index and commit" && exit 1)
+      - name: Demo files keel manages are current
+        run: bin/keel -C examples/acme-kb upgrade --check
+      - name: Unit tests (safety, PII, search, init, upgrade, docs links, style)
         run: .venv/bin/python3 -m unittest -v
       - name: Retrieval regression
-        run: bin/keel eval --min 0.8
+        run: bin/keel -C examples/acme-kb eval --min 0.8
       - name: Table query
-        run: bin/keel sql "select count(*) from orders"
+        run: bin/keel -C examples/acme-kb sql "select count(*) from orders"
       - name: Stale docs
-        run: bin/keel stale --within 14
+        run: bin/keel -C examples/acme-kb stale --within 14
+      - name: Package builds and runs from the wheel
+        run: |
+          python -m pip install -q build
+          python -m build -q --wheel --outdir "$RUNNER_TEMP/dist"
+          python -m venv "$RUNNER_TEMP/wheel"
+          "$RUNNER_TEMP/wheel/bin/pip" install -q "$RUNNER_TEMP"/dist/*.whl
+          "$RUNNER_TEMP/wheel/bin/keel" init "$RUNNER_TEMP/acme" --demo
+          "$RUNNER_TEMP/wheel/bin/keel" -C "$RUNNER_TEMP/acme" index
+          "$RUNNER_TEMP/wheel/bin/keel" -C "$RUNNER_TEMP/acme" eval --min 0.8
