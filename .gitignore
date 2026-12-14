@@ -13,3 +13,4 @@ inbox/*.md
 !inbox/.gitkeep
 bench/.work/
 site/
+dist/

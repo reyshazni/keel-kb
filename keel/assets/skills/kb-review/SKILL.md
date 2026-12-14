@@ -5,9 +5,9 @@ description: Maintenance pass on the KB: stale docs, lint problems, retrieval mi
 
 # kb-review
 
-1. `bin/keel lint` and `bin/keel stale --within 30`. Summarize by owner.
-2. `bin/keel eval`. For each MISS: improve the target doc's title, summary or aliases, or add a glossary row. Never change evals to make them pass.
-3. Duplicates: for each domain, read `kb/docs/<domain>/INDEX.md under the kb_root folder` and flag docs with overlapping titles or summaries.
+1. `keel lint` and `keel stale --within 30`. Summarize by owner.
+2. `keel eval`. For each MISS: improve the target doc's title, summary or aliases, or add a glossary row. Never change evals to make them pass.
+3. Duplicates: for each domain, read `kb/docs/<domain>/INDEX.md` and flag docs with overlapping titles or summaries.
 4. Contradictions (only if asked, costs tokens): for one domain at a time, compare docs that share terms and list conflicting numbers or rules with ids. Report; do not fix silently.
 5. Output a short report: errors, stale docs per owner, misses fixed, suspected duplicates/conflicts needing a human decision.
 6. Any edits follow the kb-add rules, including how to save for the `mode` in `keel.yaml`.

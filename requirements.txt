@@ -1,2 +1,0 @@
-# Core package for bin/keel: DuckDB for spreadsheet queries. Installed into .venv by bin/setup.
-duckdb==2.0.1

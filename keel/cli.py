@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 
-from keel import __version__, db, graph
+from keel import __version__, db, graph, project
 from keel.connectors import is_connector
 from keel.errors import KeelError
 from keel.evals import run_eval
@@ -21,6 +21,7 @@ from keel.scaffold import new_doc
 from keel.search import search
 
 Command = Callable[[Kb, argparse.Namespace], int]
+Standalone = Callable[[argparse.Namespace], int]
 SQL_LIMIT = 200
 AMBIGUOUS = 2
 MAX_HEADING_LEVEL = 6
@@ -36,7 +37,7 @@ def _search(kb: Kb, args: argparse.Namespace) -> int:
         return 0
     if not hits:
         print(
-            "No match in the KB. Try other terms or `bin/keel glossary <term>`. "
+            "No match in the KB. Try other terms or `keel glossary <term>`. "
             "If still nothing: answer 'Not in the KB'."
         )
         return 0
@@ -87,7 +88,7 @@ def _is_heading(line: str) -> bool:
 def _get(kb: Kb, args: argparse.Namespace) -> int:
     path = kb.resolve(args.ref)
     if path is None:
-        msg = f"no doc with id or path '{args.ref}'. Use `bin/keel search` first."
+        msg = f"no doc with id or path '{args.ref}'. Use `keel search` first."
         raise KeelError(msg)
     doc = Doc.load(path)
     lines = doc.text.splitlines()
@@ -176,7 +177,7 @@ def _metric(kb: Kb, args: argparse.Namespace) -> int:
     ref = " ".join(args.ref)
     found = find_metrics(kb, ref)
     if not found:
-        msg = f"no metric matches '{ref}'. List them with: bin/keel search metric"
+        msg = f"no metric matches '{ref}'. List them with: keel search metric"
         raise KeelError(msg)
     if len(found) > 1:
         print("More than one metric matches. Ask the user which one they mean:")
@@ -194,7 +195,7 @@ def _metric(kb: Kb, args: argparse.Namespace) -> int:
     if engine != "keel-sql":
         print("# This metric is answered outside the KB. Run the query below there:")
         for card in doc.items("uses"):
-            print(f"#   see pointer card: bin/keel source {card}")
+            print(f"#   see pointer card: keel source {card}")
         print(query)
         return 0
     if not (args.start and args.end):
@@ -216,14 +217,14 @@ def _graph(kb: Kb, args: argparse.Namespace) -> int:
         return 0
     loaded = graph.load_graph(kb)
     if args.action in {"neighbors", "path"} and not args.ref:
-        msg = "usage: bin/keel graph neighbors <id|term> [--depth 2] [--rel depends_on]"
+        msg = "usage: keel graph neighbors <id|term> [--depth 2] [--rel depends_on]"
         raise KeelError(msg)
     if args.action == "neighbors":
         start = graph.find_node(kb, loaded, args.ref)
         print("\n".join(graph.neighbors(loaded, start, args.depth, args.rel, args.limit)))
     elif args.action == "path":
         if not args.to:
-            msg = "usage: bin/keel graph path <from> --to <to>"
+            msg = "usage: keel graph path <from> --to <to>"
             raise KeelError(msg)
         start, goal = graph.find_node(kb, loaded, args.ref), graph.find_node(kb, loaded, args.to)
         steps = graph.shortest_path(loaded, start, goal)
@@ -308,12 +309,53 @@ def _eval(kb: Kb, args: argparse.Namespace) -> int:
     return 1 if report.recall < args.min else 0
 
 
-def _parser(name: str) -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="keel", description=f"keel-kb knowledge base CLI ({name})"
+def _init(args: argparse.Namespace) -> int:
+    target = Path(args.folder)
+    written = project.init(target, args.mode, args.name, demo=args.demo)
+    print(f"made {target}: " + ", ".join(written))
+    print(f"Next: cd {target}, open your agent there, and ask a question. Check with: keel lint")
+    return 0
+
+
+def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
+    changes = project.upgrade(kb, check=args.check)
+    for change in changes:
+        print(change.diff() or f"new file: {change.path}")
+    if not changes:
+        print(f"Files keel manages are current for keel {__version__}.")
+        return 0
+    if args.check:
+        print(f"{len(changes)} managed files differ from keel {__version__}. Run: keel upgrade")
+        return 1
+    print(
+        f"updated {len(changes)} files keel manages. Your notes, raw/, and keel.yaml are unchanged."
     )
+    return 0
+
+
+def _hints(args: argparse.Namespace) -> int:
+    print(project.hints(args.kind))
+    return 0
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="keel", description="keel-kb knowledge base CLI")
     parser.add_argument("--version", action="version", version=f"keel {__version__}")
+    parser.add_argument(
+        "-C", dest="folder", type=Path, help="run as if keel started in this folder"
+    )
     commands = parser.add_subparsers(dest="cmd", required=True)
+
+    sub = commands.add_parser("init", help="make a new KB folder")
+    sub.add_argument("folder", nargs="?", default=".")
+    sub.add_argument("--mode", choices=["git", "local"], default="git")
+    sub.add_argument("--name", help="KB name, default the folder name")
+    sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
+    sub.set_defaults(standalone=_init)
+
+    sub = commands.add_parser("hints", help="probe hints for connector cards")
+    sub.add_argument("kind", nargs="?", help="postgres, bigquery, grafana, kubernetes")
+    sub.set_defaults(standalone=_hints)
 
     def command(name: str, run: Command, help_text: str) -> argparse.ArgumentParser:
         sub = commands.add_parser(name, help=help_text)
@@ -375,6 +417,11 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     command("index", _index, "regenerate INDEX.md files, kb/index.md, registry.yaml")
     command("lint", _lint, "validate frontmatter, links, raw immutability, PII")
 
+    sub = command("upgrade", _upgrade, "refresh AGENTS.md, skills, and CI that keel manages")
+    sub.add_argument(
+        "--check", action="store_true", help="show the diff, change nothing, exit 1 if any"
+    )
+
     sub = command("stale", _stale, "docs due for review")
     sub.add_argument("--within", type=int, default=30)
 
@@ -402,11 +449,13 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
 
 
 def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
     try:
-        kb = Kb.load()
-        args = _parser(kb.config.name).parse_args(argv)
+        standalone: Standalone | None = getattr(args, "standalone", None)
+        if standalone is not None:
+            return standalone(args)
         run: Command = args.run
-        return run(kb, args)
+        return run(Kb.load(args.folder), args)
     except KeelError as e:
         print(f"error: {e}", file=sys.stderr)
         return e.code

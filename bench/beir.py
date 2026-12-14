@@ -5,7 +5,6 @@ import json
 import math
 import random
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -56,7 +55,7 @@ def slug(raw_id: object) -> str:
 
 
 def make_kit(root: Path, docs: Corpus, lang: str = "en") -> Path:
-    """Build a private keel toolkit whose kb_root holds the corpus as markdown docs."""
+    """Write the corpus as a keel KB folder: markdown docs and a keel.yaml."""
     kit = root / "kit"
     if not (kit / "kb" / "docs").exists():
         (kit / "kb" / "docs").mkdir(parents=True)
@@ -68,11 +67,8 @@ def make_kit(root: Path, docs: Corpus, lang: str = "en") -> Path:
             (folder / f"{doc_id}.md").write_text(
                 f"---\n{frontmatter}\n---\n\n# {name}\n\n{body}\n", encoding="utf-8"
             )
-    for part in ("bin", "keel", "pii"):  # copies, so the kit runs its own keel.yaml
-        shutil.rmtree(kit / part, ignore_errors=True)
-        shutil.copytree(REPO / part, kit / part)
     lang = lang if lang in STOPWORDS_BY_LANG else "en"
-    config = f"name: bench\nkb_root: .\nmode: local\nlanguages: [{lang}]\npii_packs: [default]\n"
+    config = f"name: bench\nmode: local\nlanguages: [{lang}]\npii_packs: [default]\n"
     (kit / "keel.yaml").write_text(config)
     return kit
 
@@ -128,9 +124,14 @@ def load_k8s() -> tuple[Path, Corpus, list[Query]]:
     return root, docs, qs
 
 
+def keel_command(kit: Path, *args: str) -> list[str]:
+    """Run this checkout's keel on a KB folder, the same code the package ships."""
+    return [str(REPO / "bin" / "keel"), "-C", str(kit), *args]
+
+
 def keel_system(kit: Path) -> Search:
     def search(q: str) -> list[str]:
-        cmd = [str(kit / "bin" / "keel"), "search", q, "-n", str(K), "--json"]
+        cmd = keel_command(kit, "search", q, "-n", str(K), "--json")
         out = subprocess.run(cmd, capture_output=True, text=True, check=False)
         try:
             return [hit["id"] for hit in json.loads(out.stdout or "[]")]

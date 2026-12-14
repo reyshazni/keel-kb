@@ -20,7 +20,7 @@ REPO = Path(__file__).resolve().parent.parent
 WORK = REPO / "bench" / ".work"
 CORPUS = WORK / "corpus"
 KB = REPO / "examples" / "acme-kb" / "kb"
-KEEL = REPO / "bin" / "keel"
+KEEL = [str(REPO / "bin" / "keel"), "-C", str(REPO / "examples" / "acme-kb")]
 OUT = REPO / "bench" / "results" / "retrieval.json"
 K = 5
 BM_VERSION = "1.1.0"  # Basic Memory, run through uvx
@@ -86,10 +86,10 @@ def timed(fn: Callable[[], object]) -> float:
 
 
 def keel_system() -> System:
-    index_s = timed(lambda: subprocess.run([str(KEEL), "index"], check=True, capture_output=True))
+    index_s = timed(lambda: subprocess.run([*KEEL, "index"], check=True, capture_output=True))
 
     def search(q: str) -> list[str]:
-        cmd = [str(KEEL), "search", q, "-n", str(K), "--json"]
+        cmd = [*KEEL, "search", q, "-n", str(K), "--json"]
         out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
         return [hit["id"] for hit in json.loads(out)]
 

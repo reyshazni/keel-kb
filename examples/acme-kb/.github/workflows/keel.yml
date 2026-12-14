@@ -1,0 +1,28 @@
+# Managed by keel. `keel upgrade` replaces this file.
+name: keel
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 1 * * 1"   # Mondays 01:00 UTC: staleness report
+jobs:
+  kb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: Install keel
+        run: uv tool install "keel-kb>=0.0,<0.1"
+      - name: Generated files are committed
+        run: |
+          keel index
+          git diff --exit-code -- kb/index.md 'kb/docs/*/INDEX.md' registry.yaml || (echo "Run keel index and commit" && exit 1)
+      - name: Lint
+        run: keel lint
+      - name: Retrieval regression
+        run: keel eval
+      - name: Managed files are current
+        run: keel upgrade --check
+      - name: Stale docs
+        run: keel stale --within 14

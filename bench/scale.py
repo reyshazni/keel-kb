@@ -67,7 +67,7 @@ def measure_size(n: int, needed: beir.Corpus, others: beir.Corpus, qs: list[beir
     kit = beir.make_kit(beir.WORK / "scale" / str(len(corpus)), corpus)
     row["write_seconds"] = _elapsed(started)
     started = time.perf_counter()
-    subprocess.run([str(kit / "bin" / "keel"), "index"], capture_output=True, check=False)
+    subprocess.run(beir.keel_command(kit, "index"), capture_output=True, check=False)
     row["keel_index_seconds"] = _elapsed(started)
     row["keel"] = measure(beir.keel_system(kit), qs)
     started = time.perf_counter()

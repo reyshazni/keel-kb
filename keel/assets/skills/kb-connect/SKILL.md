@@ -1,6 +1,6 @@
 ---
 name: kb-connect
-description: Write or refresh the connector card for an external tool (an MCP server or a CLI such as a database, warehouse, dashboard, cluster, ticket system, or file store) by probing it read-only. Use without being asked before the first use of any connector that `bin/keel source --tool <name>` reports has no card, when lint says a connector was not verified for 90+ days, when the user installs or changes a connector, or on /kb-connect, "connect this tool", "set up the postgres connector".
+description: Write or refresh the connector card for an external tool (an MCP server or a CLI such as a database, warehouse, dashboard, cluster, ticket system, or file store) by probing it read-only. Use without being asked before the first use of any connector that `keel source --tool <name>` reports has no card, when lint says a connector was not verified for 90+ days, when the user installs or changes a connector, or on /kb-connect, "connect this tool", "set up the postgres connector".
 ---
 
 # kb-connect
@@ -8,9 +8,9 @@ description: Write or refresh the connector card for an external tool (an MCP se
 Goal: one connector card that tells any agent what the tool reaches, how to query it, and what never to do. Probe the tool yourself. Never invent inventory or results.
 
 ## 1. Find or start the card
-- `bin/keel source --tool <tool name>`. If a card exists, refresh it instead of making a new one.
-- Otherwise: `bin/keel new connector --domain <d> --slug <system-name>`.
-- If `templates/connectors/<kind>.md` matches the tool (postgres, bigquery, grafana, kubernetes), read it for probe hints. Any other tool: use the checklist below as is.
+- `keel source --tool <tool name>`. If a card exists, refresh it instead of making a new one.
+- Otherwise: `keel new connector --domain <d> --slug <system-name>`.
+- Run `keel hints` to list probe hints. If one matches the tool (postgres, bigquery, grafana, kubernetes), read it with `keel hints <kind>`. Any other tool: use the checklist below as is.
 
 ## 2. Probe, read-only
 1. Identity and scope: who am I, which project, database, org, or context, and can I write? Prefer a read-only role. If the tool can write, tell the user before you go on.
@@ -26,4 +26,4 @@ Goal: one connector card that tells any agent what the tool reaches, how to quer
 - Link metrics that use this tool: set `uses: [<card id>]` on the metric.
 
 ## 4. Validate and save
-`bin/keel index && bin/keel lint`, then save the way `mode` in `keel.yaml` says (see kb-add step 6).
+`keel index && keel lint`, then save the way `mode` in `keel.yaml` says (see kb-add step 6).

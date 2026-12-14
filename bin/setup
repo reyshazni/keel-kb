@@ -1,6 +1,7 @@
 #!/bin/sh
-# One-command setup for a fresh clone on macOS or Linux. Safe to run again. Never uses sudo.
-# Usage: bin/setup                 core: .venv with DuckDB, then index, lint, eval
+# Contributor setup for a fresh clone on macOS or Linux. Safe to run again. Never uses sudo.
+# To use keel instead, run: uv tool install keel-kb
+# Usage: bin/setup                 core: keel installed editable into .venv, then demo index, lint, eval
 #        bin/setup --with-ingest   also install markitdown to import PDF, Word, and PowerPoint (about 400 MB)
 #        bin/setup --dev           also install ruff and mypy to change keel's Python code
 set -e
@@ -18,10 +19,10 @@ if [ ! -x .venv/bin/python3 ] && ! python3 -m venv .venv >/dev/null 2>&1; then
   rm -rf .venv
   fail "could not create .venv. Ubuntu: sudo apt-get install -y python3-venv, then run bin/setup again"
 fi
-.venv/bin/python3 -m pip install -q --disable-pip-version-check -r requirements.txt
+.venv/bin/python3 -m pip install -q --disable-pip-version-check -e .
 .venv/bin/python3 -c "import duckdb; print('duckdb', duckdb.__version__)"
 if [ "$1" = "--with-ingest" ]; then
-  .venv/bin/python3 -m pip install -q --disable-pip-version-check -r requirements-ingest.txt
+  .venv/bin/python3 -m pip install -q --disable-pip-version-check -e ".[ingest]"
   .venv/bin/markitdown --help >/dev/null && echo "markitdown ok"
   .venv/bin/python3 -c "import duckdb; duckdb.connect().execute('INSTALL excel; LOAD excel')" 2>/dev/null &&
     echo "DuckDB Excel extension ok" || echo "Excel extension not downloaded (needs internet once). CSV still works."
@@ -37,10 +38,10 @@ say "Optional tools"
 command -v rg >/dev/null && echo "ripgrep ok" ||
   echo "ripgrep not found. Search works without it, only slower. macOS: brew install ripgrep. Ubuntu: sudo apt-get install ripgrep"
 
-say "KB checks"
+say "Demo KB checks"
 chmod +x bin/keel bin/setup
-bin/keel index
-bin/keel lint
-bin/keel eval
+bin/keel -C examples/acme-kb index
+bin/keel -C examples/acme-kb lint
+bin/keel -C examples/acme-kb eval
 
-printf '\nSETUP OK. Open your agent in this folder and ask a question, or try: bin/keel search refund\n'
+printf '\nSETUP OK. Try: bin/keel -C examples/acme-kb search refund\n'

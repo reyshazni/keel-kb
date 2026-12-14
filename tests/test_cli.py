@@ -13,7 +13,7 @@ from typing import ClassVar
 from keel import cli
 from keel.connectors import connector_problems, is_connector
 from keel.db import has_duckdb
-from keel.kb import Doc, Kb
+from keel.kb import PACKAGE, Doc, Kb
 from keel.lint import missing_fields
 from keel.metrics import metric_query
 from keel.pii import load_pii
@@ -21,7 +21,8 @@ from keel.search import search
 from keel.text import term_pattern, tokenize
 
 REPO = Path(__file__).resolve().parent.parent
-KB = Kb.load()
+DEMO = REPO / "examples" / "acme-kb"
+KB = Kb.load(DEMO)
 HAS_DB = has_duckdb() and KB.db_path.exists()
 
 
@@ -30,7 +31,7 @@ def run(*argv: str) -> tuple[int, str]:
     out = io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
         try:
-            code = cli.main(list(argv))
+            code = cli.main(["-C", str(DEMO), *argv])
         except SystemExit as e:
             code = int(e.code or 0)
     return code, out.getvalue()
@@ -109,8 +110,8 @@ class PiiTest(unittest.TestCase):
             self.assertEqual(KB.pii.scan(text), [], text)
 
     def test_every_pack_compiles(self) -> None:
-        packs = tuple(p.stem for p in (KB.tool / "pii").glob("*.json"))
-        self.assertTrue(load_pii(KB.tool / "pii", packs).errors)
+        packs = tuple(p.stem for p in (PACKAGE / "pii").glob("*.json"))
+        self.assertTrue(load_pii((PACKAGE / "pii",), packs).errors)
 
 
 class SearchTest(unittest.TestCase):

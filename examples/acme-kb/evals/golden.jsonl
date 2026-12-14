@@ -1,4 +1,4 @@
-// One JSON per line: {"q": "question as people ask it", "expect_ids": ["doc-id"]}. Add real questions from staff. Run: bin/keel eval
+// One JSON per line: {"q": "question as people ask it", "expect_ids": ["doc-id"]}. Add real questions from staff. Run: keel eval
 {"q": "who approves a refund of 500 dollars", "expect_ids": ["finance-approval-limits", "sales-process-a-refund"]}
 {"q": "¿quién aprueba un reembolso grande?", "expect_ids": ["sales-process-a-refund", "finance-approval-limits"]}
 {"q": "how long is the frame warranty", "expect_ids": ["sales-handle-a-warranty-claim"]}
