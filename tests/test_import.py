@@ -1,0 +1,152 @@
+"""Checks that fail if keel import loses pages, links, sources, or history, or lets secrets in."""
+
+import contextlib
+import io
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from keel import cli
+from keel.importer import Importer
+from keel.kb import Kb
+
+ENTITY = """---
+title: Payments API
+type: entity
+tags: [work, active]
+confidence: 0.9
+sources: [raw/docs/payments.md]
+related: [[ledger]]
+---
+
+The API talks to [[ledger|the ledger]] and [[missing-page]]. See [[ledger#Retries]].
+
+![[diagram.png]]
+"""
+LEDGER = """---
+title: Ledger
+type: concept
+---
+
+Owner is the payments team (conf 0.9, src: raw/docs/payments.md, 2026-11-02)
+Retries run hourly (conf 0.8, src: same, 2026-11-03)
+"""
+KEY_PAGE = (
+    """---
+title: Creds
+type: entity
+---
+
+key AKIA"""
+    "ABCDEFGHIJKLMNOP\n"
+)
+
+
+def keel(*argv: str) -> str:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        cli.main(list(argv))
+    return out.getvalue()
+
+
+class ImportTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.wiki = root / "old-wiki"
+        for rel, text in {
+            "index.md": "# Index\n",
+            "log.md": "## [2026-11-01] ingest | Payments\n",
+            "entities/payments-api.md": ENTITY,
+            "concepts/ledger.md": LEDGER,
+            "raw/docs/payments.md": "Payments owner: payments team. Retries hourly.\n",
+            ".obsidian/app.json": "{}",
+        }.items():
+            (self.wiki / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.wiki / rel).write_text(text)
+        (self.wiki / "raw" / "assets").mkdir()
+        (self.wiki / "raw" / "assets" / "diagram.png").write_bytes(b"\x89PNG")
+        self.home = root / "kb"
+        keel("init", str(self.home), "--mode", "git")
+        self.kb = Kb.load(self.home)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def importer(self) -> Importer:
+        importer = Importer(self.kb, self.wiki, owner="me", classification="internal")
+        importer.build_plan()
+        return importer
+
+    def test_plan_reports_every_loss(self) -> None:
+        plan = self.importer().plan
+        self.assertEqual(sorted(p.doc_id for p in plan.pages), ["ledger", "payments-api"])
+        self.assertEqual(sorted(p.name for p in plan.history), ["index.md", "log.md"])
+        self.assertEqual(plan.unresolved_links, {"payments-api": {"missing-page"}})
+        self.assertEqual(plan.anchors_dropped, 1)
+        report = "\n".join(plan.report())
+        self.assertIn("LINK payments-api: missing-page", report)
+
+    def test_apply_writes_a_lint_clean_kb(self) -> None:
+        importer = self.importer()
+        importer.apply(skip_blocked=False)
+        api = (self.home / "kb" / "docs" / "entities" / "payments-api.md").read_text()
+        self.assertIn("sources: [raw/import/old-wiki/docs/payments.md]", api)
+        self.assertIn("[[ledger]]", api)
+        self.assertIn("the ledger [[ledger]]", api)
+        self.assertIn("x_confidence: 0.9", api)
+        self.assertIn("x_tags: work, active", api)
+        self.assertIn("](../../../raw/import/old-wiki/assets/diagram.png)", api)
+        ledger = (self.home / "kb" / "docs" / "concepts" / "ledger.md").read_text()
+        self.assertIn("payments team [^s1] (2026-11-02)", ledger)
+        self.assertIn("hourly [^s1] (2026-11-03)", ledger)
+        self.assertIn("[^s1]: raw/import/old-wiki/docs/payments.md", ledger)
+        self.assertTrue((self.home / "raw" / "import" / "old-wiki" / "log.md").exists())
+        keel("-C", str(self.home), "index")
+        out = keel("-C", str(self.home), "lint")
+        self.assertIn("0 errors", out, out)
+
+    def test_secrets_block_apply(self) -> None:
+        (self.wiki / "entities" / "creds.md").write_text(KEY_PAGE)
+        importer = self.importer()
+        self.assertIn("refused", importer.apply(skip_blocked=False)[0])
+        importer.apply(skip_blocked=True)
+        self.assertFalse((self.home / "kb" / "docs" / "entities" / "creds.md").exists())
+        self.assertTrue((self.home / "kb" / "docs" / "entities" / "payments-api.md").exists())
+
+    def test_edited_docs_are_never_overwritten(self) -> None:
+        self.importer().apply(skip_blocked=False)
+        doc = self.home / "kb" / "docs" / "concepts" / "ledger.md"
+        doc.write_text(doc.read_text() + "\nA human edit.\n")
+        lines = self.importer().apply(skip_blocked=False)
+        self.assertIn("A human edit.", doc.read_text())
+        self.assertTrue(any("kept 1 existing docs" in line for line in lines))
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_repo_paths_are_pinned_to_a_commit(self) -> None:
+        repo = Path(self.tmp.name) / "repo" / "infra"
+        (repo / "deploy").mkdir(parents=True)
+        (repo / "deploy" / "app.yaml").write_text("replicas: 3\n")
+        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run([*git, "init", "-q"], check=True)
+        subprocess.run(
+            [*git, "remote", "add", "origin", "https://example.com/infra.git"], check=True
+        )
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
+        sources_line = "sources: [repo/infra/deploy/app.yaml, kubectl get pods]"
+        page = f"---\ntitle: App\ntype: entity\n{sources_line}\n---\n\nx\n"
+        (self.wiki / "entities" / "app.md").write_text(page)
+        app = next(p for p in self.importer().plan.pages if p.doc_id == "app")
+        sources = app.meta["sources"]
+        self.assertIsInstance(sources, list)
+        self.assertEqual(app.meta["x_unresolved_sources"], ["kubectl get pods"])
+        self.assertRegex(
+            sources[0], r"^repo:https://example.com/infra.git@[0-9a-f]{40}:deploy/app.yaml$"
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

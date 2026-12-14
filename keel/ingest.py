@@ -38,7 +38,7 @@ def _now() -> str:
     return dt.datetime.now(dt.UTC).astimezone().isoformat(timespec="seconds")
 
 
-def _manifest_add(kb: Kb, path: Path, origin: str, classification: str) -> None:
+def manifest_add(kb: Kb, path: Path, origin: str, classification: str) -> None:
     new = not kb.manifest.exists()
     kb.raw.mkdir(exist_ok=True)
     with kb.manifest.open("a", newline="", encoding="utf-8") as f:
@@ -62,7 +62,7 @@ def _store_raw(kb: Kb, original: Original) -> tuple[Path, str]:
             msg = f"a different version already exists at {kb.rel(dest)}"
             raise KeelError(msg)
     shutil.copy2(src, dest)
-    _manifest_add(kb, dest, f"file:{src.name}", original.classification)
+    manifest_add(kb, dest, f"file:{src.name}", original.classification)
     return dest, f"stored original: {kb.rel(dest)}"
 
 
@@ -219,5 +219,5 @@ def capture(kb: Kb, text: str, title: str, author: str, via: str = "agent chat")
         path, n = folder / f"{stem}-{n}.md", n + 1
     meta = f"captured_at: {_now()}\nauthor: {author}\nvia: {via}\ntitle: {title}"
     path.write_text(f"---\n{meta}\n---\n\n{text}\n", encoding="utf-8")
-    _manifest_add(kb, path, f"{kind}:{author}", "internal")
+    manifest_add(kb, path, f"{kind}:{author}", "internal")
     return path

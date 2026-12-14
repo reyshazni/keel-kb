@@ -13,6 +13,7 @@ from keel import __version__, db, graph, guard, project
 from keel.connectors import is_connector
 from keel.errors import KeelError
 from keel.evals import run_eval
+from keel.importer import Importer
 from keel.index import build_index
 from keel.ingest import Original, capture, ingest
 from keel.kb import EXTERNAL_SOURCE, Doc, Kb
@@ -287,6 +288,20 @@ def _capture(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _import(kb: Kb, args: argparse.Namespace) -> int:
+    wiki = Path(args.wiki).expanduser().resolve()
+    if not wiki.is_dir():
+        msg = f"no folder {wiki}"
+        raise KeelError(msg)
+    importer = Importer(kb, wiki, args.owner, args.classification)
+    print("\n".join(importer.build_plan().report()))
+    if not args.apply:
+        print("Dry run: nothing written. Read the report, then run again with --apply.")
+        return 0
+    print("\n".join(importer.apply(skip_blocked=args.skip_blocked)))
+    return 0
+
+
 def _propose(kb: Kb, args: argparse.Namespace) -> int:
     print(propose(kb, args.branch, args.message))
     print(f"Next: git push -u origin {args.branch}, then open a pull request (gh pr create).")
@@ -483,6 +498,15 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
         default="agent chat",
         help='where the text came from. "cmd: <command>" stores command output in raw/cmd/',
     )
+
+    sub = command("import", _import, "move a Karpathy-style LLM wiki into this KB, dry run first")
+    sub.add_argument("wiki", help="folder of the old wiki")
+    sub.add_argument("--apply", action="store_true", help="write the KB; without it, only report")
+    sub.add_argument(
+        "--skip-blocked", action="store_true", help="leave out pages with secrets or PII"
+    )
+    sub.add_argument("--owner", default=os.environ.get("USER", "unknown"))
+    sub.add_argument("--classification", default="internal", choices=sorted(CLASSES))
 
     sub = command("propose", _propose, "git mode: commit KB changes on a new branch for review")
     sub.add_argument("--branch", required=True, help="new branch name, for example kb/refund-limit")
