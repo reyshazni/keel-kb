@@ -32,11 +32,15 @@ Your agent (Claude Code, Codex, or Antigravity) reads and writes your knowledge 
 
 ```console
 $ keel search "who approves a 500 USD refund"
-[67.8] sales-process-a-refund  kb/docs/sales/sales-process-a-refund.md
-    L28: 4. If the refund is above 200 USD, ask the approver named in [[finance-approval-limits]].
-[32.8] finance-approval-limits  kb/docs/finance/finance-approval-limits.md
+[32.9] sales-process-a-refund  kb/docs/sales/sales-process-a-refund.md
+    Process a refund above the approval limit : How sales staff process a refund, and who approves refunds above 200 USD.
+    L28 [Steps]: 4. If the refund is above 200 USD, ask the approver named in [[finance-approval-limits]].
+[17.6] finance-approval-limits  kb/docs/finance/finance-approval-limits.md
+...
 
 $ keel metric sales-net-sales --from 2026-11-01 --to 2026-12-01
+# metric sales-net-sales (Net sales), unit: USD, engine: keel-sql
+...
 value   orders
 4171.0  14
 

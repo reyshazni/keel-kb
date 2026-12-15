@@ -14,7 +14,7 @@ flowchart LR
 
 | Layer | Path | In git | Who writes it |
 |---|---|---|---|
-| Originals | `raw/` | Yes | `keel ingest` and `capture` only. A sha256 in `raw/MANIFEST.csv` proves nothing changed |
+| Originals | `raw/` | Yes | `keel ingest`, `capture`, and `import` only. A sha256 in `raw/MANIFEST.csv` proves nothing changed |
 | Notes | `kb/` | Yes | Your agent proposes, you approve |
 | Generated | `kb/index.md`, `INDEX.md` per folder, `registry.yaml`, `.index/`, `data/` | Indexes yes, caches no | `keel index`. Never edited by hand |
 

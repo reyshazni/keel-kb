@@ -65,7 +65,7 @@ def _kb_reason(kb: Kb, path: Path) -> str | None:
     rel = path.relative_to(kb.root).as_posix()
     top = rel.split("/", 1)[0]
     if top == "raw":
-        return f"{rel} is in raw/. Originals enter only through keel ingest or keel capture"
+        return f"{rel} is in raw/. Originals enter only through keel ingest, capture, or import"
     if top in PROTECTED_DIRS:
         return f"{rel} is a cache. keel index rebuilds it"
     if any(fnmatch.fnmatch(rel, pattern) for pattern in GENERATED):

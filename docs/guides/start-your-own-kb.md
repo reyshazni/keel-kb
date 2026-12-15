@@ -30,7 +30,14 @@ You can keep the folder anywhere, also in iCloud or Dropbox.
 
 ## Create: team
 
-One person, the KB owner, does this once.
+One person, the KB owner, does this once. If git does not know your name yet, run this first:
+
+```sh
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+```
+
+keel uses this name as the owner and author of what you add. Without it, keel uses your computer login name.
 
 ```sh
 mkdir payments-team
@@ -45,14 +52,7 @@ keel init team-kb --mode git
     repos: [git@github.com:org/payments-service.git, git@github.com:org/platform-infra.git]
     ```
 
-2. Make `team-kb` a private repository. If git does not know your name yet, run this once:
-
-    ```sh
-    git config --global user.name "Your Name"
-    git config --global user.email "you@example.com"
-    ```
-
-    keel uses this name as the author of what you capture. Without it, keel uses your computer login name. On GitHub, create an empty private repository named `payments-team-kb`, then run:
+2. Make `team-kb` a private repository. On GitHub, create an empty private repository named `payments-team-kb`, then run:
 
     ```sh
     cd team-kb
@@ -77,7 +77,7 @@ keel init team-kb --mode git
 
 Your team already has a KB repository. Ask the KB owner for its URL. You need keel, an agent, and git, see [Installation](../getting-started/installation.md).
 
-If git does not know your name yet, run the two `git config` commands from step 2 of [Create: team](#create-team). `keel propose` stops and shows them if they are missing.
+If git does not know your name yet, run the two `git config` commands from [Create: team](#create-team). `keel propose` and `keel sync` stop and show them when git cannot tell who you are.
 
 ```sh
 mkdir payments-team
@@ -143,6 +143,7 @@ See [Organize your KB](organize-your-kb.md) for the layout, the reasons behind i
 | `AGENTS.local.md` | Your own rules for the agent | You |
 | `AGENTS.md`, `.agents/skills/`, and each agent's files | How agents use the KB, and the guard that blocks writes to `raw/` | keel, on `keel upgrade` |
 | `.github/workflows/keel.yml` (git mode) | Checks on every pull request | keel, on `keel upgrade` |
+| `.gitignore`, `.gitattributes` | Keeps caches out of git. Keeps the rows of both people in `raw/MANIFEST.csv` on a merge | keel adds its lines, never removes yours |
 
 In a terminal, `keel init` asks for the mode and the agents. Keep all 3 agents for a team, because teammates use different ones. To skip the questions, pass `--mode` and `--agents`. See [Choose your agents](agents.md).
 
@@ -163,7 +164,7 @@ Then run `keel eval`. It shows how many questions find the right note.
 Git has no per-file read permission. Anyone who can read the repository can read every note in it.
 
 - Make one KB per audience: one for you, one per team, one per client. Never mix personal notes and client work.
-- Set `max_classification` in `keel.yaml` to the highest level that audience may read. Lint fails on any doc above it.
+- Set `max_classification` in `keel.yaml` to the highest level that audience can read. Lint fails on any doc above it.
 - Keep a `git` mode repository private if it holds anything personal or confidential.
 
 ## Next

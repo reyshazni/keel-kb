@@ -20,4 +20,4 @@ uses: []
 
 # TODO reference name
 
-TODO small static table or facts (< 30 rows; bigger tables go to DuckDB via kb ingest).
+TODO small static table or facts, under 30 rows. A bigger table goes to a DuckDB table with `keel ingest`.

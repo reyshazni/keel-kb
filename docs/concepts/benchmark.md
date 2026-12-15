@@ -4,7 +4,7 @@ Retrieval only, no LLM, on public datasets the keel-kb authors did not write. Ru
 
 ## Results in short
 
-- keel-kb ties or beats BM25 on 7 of 8 datasets.
+- keel-kb ties or beats BM25 on 7 of 8 datasets. A tie means no significant difference (p of 0.05 or more).
 - keel-kb beats BM25 on MIRACL en, ja, and zh, with p below 0.05. On Chinese: 0.559 vs 0.368 nDCG@10, p = 0.0002.
 - keel-kb loses to BM25 on SciFact: 0.588 vs 0.652, p = 0.0002. Before the IDF weighting of ADR 0008, it scored 0.481.
 - Embeddings win on English questions that are worded unlike the doc (MIRACL en, SciFact), and on NFCorpus. They lose on Kubernetes, Indonesian, and Japanese.
@@ -60,7 +60,7 @@ p is a paired randomization test of nDCG@10 against keel-kb. Below 0.05 means th
 | | Dense | 0.735 | 0.582 | 0.67 | 0.010 |
 
 - keel-kb seconds per query include starting `keel` as a new process for every question. BM25 and Dense keep their index in memory.
-- `keel index` took 1.4 to 6.6 s per dataset. Building the Dense index took 107 to 1,268 s.
+- `keel index` took 1.4 to 6.6 s per dataset. Building the Dense index took 135 to 1,275 s.
 - Raw data: `bench/results/<dataset>.json`.
 
 ## Scale
@@ -78,7 +78,7 @@ FiQA, 50 fixed questions with their 132 gold docs, plus random FiQA docs as dist
 
 ## Known issues
 
-- qmd 2.9.0 scored 0.000 in `query` mode on every dataset, at about 0.1 s per query. That speed means the call returned no results, not that qmd ranked badly. `search` mode scored 0.164 on Kubernetes but near 0 on the other sets. We think the harness maps qmd result paths to doc ids wrongly. qmd is left out of the tables until this is fixed. Raw numbers are in the JSON files.
+- qmd 2.9.0 scored 0.000 in `query` mode on every dataset, at about 0.1 s per query. That speed means the call returned no results, not that qmd ranked badly. `search` mode scored 0.164 on Kubernetes and 0.203 on NFCorpus, but 0.078 or less on the other sets. We think the harness maps qmd result paths to doc ids wrongly. qmd is left out of the tables until this is fixed. Raw numbers are in the JSON files.
 
 ## Setup
 
@@ -134,7 +134,7 @@ This run checks that keel-kb's own features work. It cannot rank the systems: th
 | Basic Memory 1.1.0, hybrid | 0.91 [0.81, 1.00] | 0.66 | 0.77 [0.65, 0.89] | 75% | 88% | 81% | 12% |
 
 What the demo does show:
-- keel-kb returns no result for 4 of 8 unanswerable questions and marks every result `[weak]` for the other 4. So the tool itself signals all 8. Embedding search always returns 5 notes.
+- keel-kb returns no result for 4 of 8 unanswerable questions, and marks every result `[weak]` for 3 of the other 4. "what was revenue in 2024" matches the net sales metric at full strength, so the agent must see that the data has no 2024. Embedding search always returns 5 notes.
 - Metrics, connector cards, and the glossary work as designed. Their checks live in `tests/test_cli.py`.
 
 The independent results are at the top of this page.

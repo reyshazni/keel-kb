@@ -1,6 +1,6 @@
 # Architecture decision records
 
-Each record states one technical decision, why it was made, and what it costs. A new record replaces an old one.
+Each record states one technical decision, why it was made, and what it costs. A new record can replace or amend an old one, and says which.
 
 | # | Decision |
 |---|---|

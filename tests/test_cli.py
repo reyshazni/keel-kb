@@ -132,9 +132,11 @@ class LiveSourceTest(unittest.TestCase):
         sha = "0123456789abcdef0123456789abcdef01234567"
         pinned = f"repo:https://github.com/acme/infra@{sha}:deploy/app.yaml#L10-L20"
         self.assertTrue(PINNED_REPO.match(pinned))
+        self.assertTrue(PINNED_REPO.match(f"repo:x@{sha * 2}"[:-16] + ":a.md"))  # SHA-256 repo
         for loose in (
             "repo:https://github.com/acme/infra:deploy/app.yaml",
             f"repo:x@{sha[:7]}:a.md",
+            f"repo:x@{sha}0:a.md",
         ):
             self.assertFalse(PINNED_REPO.match(loose), loose)
 

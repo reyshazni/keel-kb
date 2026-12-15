@@ -28,9 +28,7 @@ SQL_LIMIT = 200
 CHARS_PER_TOKEN = 4
 AMBIGUOUS = 2
 MAX_HEADING_LEVEL = 6
-DOC_TYPES = (
-    "note | metric | sop | policy | guide | faq | reference | decision | source | data-dictionary"
-)
+DOC_TYPES = "note | metric | sop | policy | guide | faq | reference | decision | source | connector"
 
 
 def _search(kb: Kb, args: argparse.Namespace) -> int:
@@ -113,7 +111,10 @@ def _get(kb: Kb, args: argparse.Namespace) -> int:
     doc = Doc.load(path)
     lines = doc.text.splitlines()
     if args.toc:
-        print(f"# {kb.show(path)}  ({len(lines)} lines, ~{_tokens(doc.text)} tokens)")
+        words = len(doc.body.split())
+        print(
+            f"# {kb.show(path)}  ({len(lines)} lines, {words} words, ~{_tokens(doc.text)} tokens)"
+        )
         print("\n".join(_toc(lines)))
         return 0
     start, end = _line_range(lines, args.section, args.lines)
@@ -521,7 +522,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.set_defaults(standalone=_hook)
 
     sub = commands.add_parser("hints", help="probe hints for connector cards")
-    sub.add_argument("kind", nargs="?", help="postgres, bigquery, grafana, kubernetes")
+    sub.add_argument("kind", nargs="?", help="postgres, bigquery, grafana, kubernetes, secrets")
     sub.set_defaults(standalone=_hints)
 
     def command(name: str, run: Command, help_text: str) -> argparse.ArgumentParser:

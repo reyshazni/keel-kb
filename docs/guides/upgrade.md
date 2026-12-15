@@ -16,7 +16,7 @@ uv tool upgrade keel-kb      # the newest keel, inside the range you installed
 keel --version
 ```
 
-To stay on bug fixes only, install with a range: `uv tool install "keel-kb>=0.0,<0.1"`. `uv tool upgrade` then stays inside it.
+To stay on one minor version, install with a range, such as `uv tool install "keel-kb>=0.0,<0.1"`. `uv tool upgrade` then stays inside it. While keel is at 0.0.x, a patch can also add features or break things, so read the changelog first.
 
 ## Refresh the files keel manages
 
@@ -34,6 +34,8 @@ keel lint
 | Codex: `.codex/hooks.json` | `AGENTS.local.md`, `README.md` |
 | Antigravity: `.agents/hooks.json` | `.claude/settings.local.json` |
 | `.github/workflows/keel.yml` (git mode) | |
+| `.gitignore` and `.gitattributes`: adds keel's lines that are missing, never removes yours | |
+| The team folder's agent files, if `keel workspace` set it up | |
 
 keel writes agent files only for the agents in `agents` in `keel.yaml`. Put your own agent rules in `AGENTS.local.md`. For your own agent settings, see [Choose your agents](agents.md#your-own-settings). If you edit a file keel manages, the next `keel upgrade` replaces your edit. In `git` mode, commit the upgrade like any other change. CI runs `keel upgrade --check` and fails when the files are out of date.
 
@@ -43,7 +45,7 @@ keel uses [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
 | Version change | What it means for you |
 |---|---|
-| Patch, 0.0.1 to 0.0.2 | Bug fixes. Upgrade any time |
+| Patch, 0.0.1 to 0.0.2 | While at 0.0.x: any change, also a breaking one, marked "Breaking:" in the changelog. From 0.1.0 on: bug fixes only |
 | Minor, 0.1 to 0.2 | New features. Before 1.0, it can also change the note format. The [changelog](https://github.com/reyshazni/keel-kb/blob/main/CHANGELOG.md) lists the upgrade steps first |
 | Major, 1.x to 2.0 | Breaking changes, after 1.0 |
 

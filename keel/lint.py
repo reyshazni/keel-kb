@@ -198,7 +198,7 @@ def _check_references(kb: Kb, doc: Doc, ids: set[str]) -> Iterator[Issue]:
         if source.startswith("repo:") and not PINNED_REPO.match(source):
             yield (
                 "error",
-                f"source '{source}' must pin a commit: repo:<remote>@<40-char sha>:<path>",
+                f"source '{source}' must pin a commit: repo:<remote>@<full commit sha>:<path>",
             )
             continue
         if EXTERNAL_SOURCE.match(source):
@@ -313,7 +313,7 @@ def _check_index_size(kb: Kb) -> Iterator[Issue]:
     for path in (p for p in indexes if p.is_file()):
         size = path.stat().st_size
         if size > MAX_INDEX_BYTES:
-            yield "warn", f"{kb.rel(path)} is {size // 1024} KB. Agents should use keel search"
+            yield "warn", f"{kb.rel(path)} is {size // 1024} KB. Agents use keel search first"
 
 
 def stale(kb: Kb, within_days: int) -> list[tuple[int, str, str, str]]:

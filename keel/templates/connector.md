@@ -14,9 +14,9 @@ aliases: []
 system: TODO for example PostgreSQL 16, Grafana Cloud, Kubernetes
 location: TODO URL, host, or project (no credentials)
 access: TODO who can get access and how
-tool: TODO how the agent reaches it, for example mcp:postgres-analytics or cli:kubectl
-scope: TODO what the agent may touch, for example database shop, schema analytics, read-only
-credentials: TODO where the secret lives, for example 1Password item analytics-ro (never the value)
+tool: TODO how the agent reaches it, mcp:<server name> or cli:<command>
+scope: TODO what the agent can touch, for example database shop, schema analytics, read-only
+credentials: TODO keychain service keel.<kb>.<system> and account <login> (never the value)
 writes: false
 last_verified: {{today}}
 system_of_record: true

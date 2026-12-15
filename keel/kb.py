@@ -29,8 +29,8 @@ SKIP_NAMES = frozenset({"index.md", "README.md"})
 GENERATED_INDEX = re.compile(r"^INDEX(-\d+)?\.md$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:|repo:)")
-# A file in a git repository at one commit: repo:<remote>@<40-hex sha>:<path>[#L10-L20].
-PINNED_REPO = re.compile(r"^repo:\S+@[0-9a-f]{40}:[^\s#]+(#L\d+(-L\d+)?)?$")
+# A file in a git repository at one commit: repo:<remote>@<sha, 40 or 64 hex>:<path>[#L10-L20].
+PINNED_REPO = re.compile(r"^repo:\S+@(?:[0-9a-f]{40}|[0-9a-f]{64}):[^\s#]+(#L\d+(-L\d+)?)?$")
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
 _GLOSSARY_RULE = re.compile(r"^\|\s*-")
 _GLOSSARY_CELLS = 3

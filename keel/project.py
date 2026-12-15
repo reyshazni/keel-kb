@@ -107,7 +107,8 @@ def upgrade(kb: Kb, *, check: bool) -> list[Change]:
     if not check:
         for change in changes:
             _write(kb.home, change.path, change.new)
-        _merge_lines(kb.home, ".gitattributes")
+        for name in (".gitignore", ".gitattributes"):
+            _merge_lines(kb.home, name)
     return changes
 
 

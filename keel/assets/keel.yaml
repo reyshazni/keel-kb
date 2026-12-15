@@ -1,6 +1,6 @@
 # keel configuration for this KB. keel finds it by walking up from the current folder.
 name: {{name}}
-# KB format version. keel upgrade and keel migrate use it. Do not edit.
+# KB format version. keel refuses a KB with a newer format than itself. Do not edit.
 format: 1
 # git: changes are diffs you approve and commit (teams). local: the agent saves directly, no git (personal).
 mode: {{mode}}
@@ -14,12 +14,12 @@ domains: []
 # Packs from keel, or your own in pii/<name>.json next to this file. default: cards, IBAN, secrets.
 # Add contact (email, phone), id (Indonesian NIK, NPWP), or infra (private IPs, home paths).
 pii_packs: [default]
-# What a match does: block, mask, warn, or off. Errors are secrets and cards; warnings are IPs, emails, paths.
+# What a match does: block, mask, warn, or off. Each pack sets which of its rules are errors and which are warnings.
 pii_errors: block
 pii_warnings: warn
 # How mask looks: label, stars, keep-ends (keeps pii_mask_keep characters at each end), or redact.
 pii_mask: label
 pii_mask_keep: 3
 review_months: 6
-# Highest classification a doc may carry here: public, internal, or confidential. One KB per audience.
+# Highest classification a doc can carry here: public, internal, or confidential. One KB per audience.
 max_classification: confidential

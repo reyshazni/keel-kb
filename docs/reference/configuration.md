@@ -10,7 +10,7 @@ flowchart LR
   C --> N[review_by for new docs]
 ```
 
-`keel.yaml` marks a KB folder. keel finds it by walking up from the current folder, the way git finds `.git`, or you pass `keel -C <folder>`. keel reads it once, at start. The file uses the same YAML subset as frontmatter.
+`keel.yaml` marks a KB folder. keel finds it by walking up from the current folder, the way git finds `.git`, or as the one KB a folder below, as in a team folder. You can also pass `keel -C <folder>`. keel reads it once, at start. The file uses the same YAML subset as frontmatter.
 
 | Key | Type | Default | Effect |
 |---|---|---|---|
@@ -28,7 +28,7 @@ flowchart LR
 | `pii_warnings` | `block`, `mask`, `warn`, `off` | `warn` | What a warning rule (IPs, emails, home paths) does on a match |
 | `pii_mask` | `label`, `stars`, `keep-ends`, `redact` | `label` | How a masked value looks |
 | `pii_mask_keep` | int | 3 | Characters `keep-ends` leaves at each end |
-| `max_classification` | `public`, `internal`, or `confidential` | `confidential` | Highest `classification` a doc may carry. Lint fails on a doc above it. Set `internal` for a KB that people outside the core team can read |
+| `max_classification` | `public`, `internal`, or `confidential` | `confidential` | Highest `classification` a doc can carry. Lint fails on a doc above it. Set `internal` for a KB that people outside the core team can read |
 | `review_months` | int | 6 | Months from today for `review_by` in new docs and ingest cards |
 
 ## Example
@@ -54,7 +54,7 @@ Each rule does one of 4 things on a match:
 | Action | On capture | On ingest of a file | In lint |
 |---|---|---|---|
 | `block` | Refuses the text | Refuses the file | Error |
-| `mask` | Saves the text masked | Masks the draft. An error rule blocks instead, because the original in `raw/` would keep the secret | Error until `keel lint --fix-pii` masks the doc |
+| `mask` | Saves the text masked | Masks the draft. An error rule blocks instead, because the original in `raw/` keeps the secret | Error until `keel lint --fix-pii` masks the doc |
 | `warn` | Saves, with a warning | Imports, with a warning | Warning |
 | `off` | Nothing | Nothing | Nothing |
 
