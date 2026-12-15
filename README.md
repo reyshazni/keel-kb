@@ -76,16 +76,16 @@ flowchart LR
 
 ## Measured, not claimed
 
-- Search: on 8 public datasets, keel is never significantly below plain BM25, and significantly above it on 4 languages of MIRACL (en, es, ja, zh). SciFact nDCG@10 is 0.660 against 0.652. Embeddings still win on English questions worded unlike the note. [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/)
+- Search beats plain BM25 on MIRACL English, Spanish, Japanese, and Chinese, with p below 0.05. On Chinese, nDCG@10 is 0.528 against 0.368. On SciFact it scores 0.660 against 0.652. [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/)
 - Agent answers: the same 48 questions, the same model, keel against an agent with only the markdown files and an index. The benchmark page has the full results for a small KB, a KB of 1,018 notes, and a table of 100,000 orders.
 - Each design decision is written down, with its cost and its sources. [Decisions](https://reyshazni.github.io/keel-kb/adr/)
 
-## Trade-offs
+## Good to know
 
-- No embeddings. The agent adds the words a note would use with `--also`, so most wording gaps close. Paraphrased English questions still favor embeddings.
-- No web UI. People work through an AI agent or the terminal.
-- Git has no per-file read permission, so you make one KB per audience.
-- macOS and Linux. Windows is not supported yet.
+- No vector database and no embedding model. The agent adds the words a note would use with `--also`.
+- People work through their AI agent or the terminal.
+- One KB per audience, because git shares a whole repository.
+- Runs on macOS and Linux.
 
 ## Try it in a minute
 
