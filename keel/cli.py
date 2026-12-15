@@ -262,7 +262,9 @@ def _metric(kb: Kb, args: argparse.Namespace) -> int:
         msg = f"no metric matches '{ref}'. List them with: keel search metric"
         raise KeelError(msg)
     if len(found) > 1:
-        print("More than one metric matches. Ask the user which one they mean:")
+        print(
+            "More than one metric matches. Answer with the best fit, name it, and label the others:"
+        )
         for doc in found:
             print(f"  {doc.id}  : {doc.field('summary')}")
         return AMBIGUOUS

@@ -37,7 +37,7 @@ keel metric sales
 ```
 
 ```text
-More than one metric matches. Ask the user which one they mean:
+More than one metric matches. Answer with the best fit, name it, and label the others:
   sales-gross-sales  : Total value of all orders in a period, by order date, refunds not subtracted.
   sales-net-sales  : Total value of orders in a period, by order date, minus refunded orders. The figure the owner reports.
 ```
