@@ -218,7 +218,7 @@ class GuardTest(unittest.TestCase):
 
     def test_hook_blocks_when_keel_yaml_does_not_load(self) -> None:
         config = self.home / "keel.yaml"
-        config.write_text(config.read_text() + "format: 9\n")
+        config.write_text(config.read_text().replace("keel/v1", "keel/v9"))
         event = {"cwd": str(self.home), "tool_name": "Write", "tool_input": {"file_path": "a"}}
         code, err = self.hook(event)
         self.assertEqual(code, 2)

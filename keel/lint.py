@@ -4,6 +4,7 @@ import contextlib
 import csv
 import datetime as dt
 import re
+from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -111,7 +112,14 @@ def lint(kb: Kb) -> Findings:
     cited = {s for d in docs for s in d.items("sources")}
     findings.add("raw", _check_raw(kb, cited))
     findings.add("index", _check_index_size(kb))
+    findings.add("keel.yaml", _check_config(kb))
     return findings
+
+
+def _check_config(kb: Kb) -> Iterator[Issue]:
+    if kb.config.legacy:
+        old = ", ".join(kb.config.legacy)
+        yield "warn", f"uses keys of keel 0.0.x ({old}). keel still reads them. Run: keel migrate"
 
 
 def _lint_docs(kb: Kb, docs: list[Doc], findings: Findings) -> None:
@@ -357,9 +365,9 @@ def _check_pii(kb: Kb, text: str, rel: str, *, fixable: bool = True) -> Iterator
         if finding.action == "block" and finding.secret:
             yield "error", f"possible {finding.label}{where}. {KEYCHAIN_HINT}"
         elif finding.action == "block":
-            yield "error", f"possible {finding.label}{where}. If it is not, see pii_allow"
+            yield "error", f"possible {finding.label}{where}. If it is not, see masking.allow"
         elif finding.action == "mask" and fixable:
-            yield "error", f"unmasked {finding.label}{where}: run keel lint --fix-pii"
+            yield "error", f"unmasked {finding.label}{where}: run keel lint --mask"
         else:
             yield "warn", f"possible {finding.label}{where}"
 
@@ -415,6 +423,8 @@ def _check_raw(kb: Kb, cited: set[str]) -> Iterator[Issue]:
     if rows and "path" not in rows[0]:
         yield "error", "raw/MANIFEST.csv has no path column"
         return
+    yield from _check_duplicate_rows(rows)
+    rows = [row for row in rows if row["path"] != "path"]
     intact = []
     for row in rows:
         if error := _manifest_error(kb, row):
@@ -423,6 +433,16 @@ def _check_raw(kb: Kb, cited: set[str]) -> Iterator[Issue]:
             intact.append(row)
     yield from _check_uncited(kb, intact, cited)
     yield from _check_unlisted(kb, {row["path"] for row in rows})
+
+
+def _check_duplicate_rows(rows: list[dict[str, str]]) -> Iterator[Issue]:
+    """Warn per path listed twice, which a union merge of two captures of one file leaves."""
+    counts = Counter(row["path"] for row in rows)
+    if counts.pop("path", 0):
+        yield "warn", "raw/MANIFEST.csv repeats its header row: delete the extra one"
+    for path, count in sorted(counts.items()):
+        if count > 1:
+            yield "warn", f"{path} is listed {count} times in raw/MANIFEST.csv: keep one row"
 
 
 def _manifest_error(kb: Kb, row: dict[str, str]) -> str | None:

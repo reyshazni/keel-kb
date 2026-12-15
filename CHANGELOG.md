@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.1.0 (2026-12-15)
+
+The first stable release. From here on, a patch holds bug fixes only and a breaking change needs a major version. The agent now searches with several queries in its own words, and every ranking setting lives in `keel.yaml`. Run `keel upgrade` in each KB to get the new protocol and skills.
+
+- `keel.yaml` names its layout with `apiVersion: keel/v1`, in place of `format: 1`. keel refuses a KB with a newer `apiVersion` and tells you to upgrade. keel still reads `format`, and `keel migrate` rewrites it.
+- `keel metric` and `keel sql` print a "cite all of these" line with links to the metric and to the data card the number is read from. The answer contract has the agent cite every link on it, so a number always names its source data.
+- Secret and personal data checks are now called masking. `keel.yaml` has a `masking:` block (packs, errors, warnings, style, keep, allow) in place of the `pii_*` keys. The packs are by kind of data: `secrets`, `payment`, `contact`, `infra`, and `indonesia`, and a team's own packs go in `masking/`. keel still reads the old keys and pack names, and `keel lint` warns. Run `keel migrate` once per KB to rewrite them. `keel lint --mask` replaces `--fix-pii`, which still works.
+- Search ranks with BM25F, the field-weighted BM25 of Robertson and Zaragoza: each field is normalized by its own average length, with k1 1.2 and b 0.75. On SciFact, nDCG@10 went from 0.587 to 0.660, level with plain BM25. keel is now significantly above plain BM25 on MIRACL en, es, ja, and zh, and below it on no dataset. See ADR 0013. Run `keel index` after the upgrade.
+- Search has no language rules: no stopword lists and no `languages` key. Words that end a sentence, such as `epilepsy.`, now match. A query word matches the start of a word.
+- Breaking: the `search.body_hit_cap` and `search.coverage_weight` keys are gone, and keel ignores them. New keys: `search.k1`, `search.title_b`, `search.alias_b`, `search.summary_b`, `search.id_b`, `search.body_b`. `search.candidates` now defaults to 1000, and `search.weak_score` to 3.
+- `keel search` takes more queries with `--also "<other words>"` and merges the lists by reciprocal rank fusion. The answer protocol has the agent search once with the question and 2 or 3 keyword sets in other words, so a note that uses other words than the question is still found. Run `keel upgrade` to get the new protocol.
+- `keel.yaml` has a `search:` block with every ranking setting and its default: result count, weak score, fusion constant, candidates, field weights, body hit cap, coverage bonus, and the factor for inactive docs. A KB without the block uses the defaults. See the configuration reference.
+- The `kb-add` skill writes aliases with the words of the situation, such as "get my money back" for an expense claim note, not only the name of the process.
+- A metric note can list `dimensions`, such as `[channel, category]`. `keel metric` then prints the total and one row per channel and category, so "sales in one channel" has its own figure. With a period, a word that matches several metrics, such as gross and net sales, runs all of them. `keel metric` also prints its query, for a filter that no dimension covers.
+- Ambiguous questions: a word in `keel metric` that names a dimension value, such as `store` in `keel metric store sales`, becomes a filter. keel lists each reading of the question with its number and says whether they differ. The agent answers the reading that matches the question first, lists the others, and asks one short question only when the numbers differ. This follows AmbigQA (EMNLP 2020) and the interpretation checks of AIR (arXiv 2610.24248).
+- The answer protocol in `AGENTS.md` answers with the metric that fits best and labels the others, in place of asking back. For a question over several periods or groups, the agent gives the combined figure first. Run `keel upgrade` to get it.
+- When all search matches are weak, `keel search` tells the agent to read `kb/index.md` before it answers "Not in the KB", because a note can use other words than the question.
+- keel no longer uses ripgrep. Without a current index, search reads every note, which was faster than the ripgrep prefilter in the benchmark. ripgrep is no longer an optional install.
+- Search is faster on large KBs: keel checks the index once per call, not once per query, and builds snippets only for the hits it shows. At 10,000 notes, a search with 3 queries went from 3.4 s to 0.8 s.
+- `keel lint` warns when `raw/MANIFEST.csv` lists one file twice, or repeats its header. A union merge of two captures of the same file can leave these rows.
+- Fix: when `keel sync` leaves a merged proposal branch and then stops on a conflict, it still says that it switched to `main`.
+- Fix: `keel upgrade` and `keel workspace` delete the workspace files that keel wrote for an agent no longer in `agents:`, such as the parent folder's `CLAUDE.md` and `.claude/`.
+- Fix: when `keel ingest` reloads a table from a new version of its file, the data-dictionary card's `sources` and text point at the new file in `raw/`.
+
 ## 0.0.5 (2026-12-15)
 
 - `keel mode git` and `keel mode local` switch the mode safely. To git: it makes the repository and a first commit if needed, lists what local mode left uncommitted, and reports notes that miss the fields git mode needs. To local: it stops while commits or a proposal branch are not pushed (`--force` to switch anyway), then goes back to `main`. `keel mode` alone prints the mode. See "Switch between local and git" in the docs.

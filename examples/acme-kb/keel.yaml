@@ -1,11 +1,21 @@
 # keel configuration for this KB. keel finds it by walking up from the current folder.
+# Layout of this KB. keel refuses a newer one and tells you to upgrade. Do not edit.
+apiVersion: keel/v1
 name: Acme Bikes KB
-# KB format version. keel upgrade and keel migrate use it. Do not edit.
-format: 1
 # git: changes are diffs you approve and commit (teams). local: the agent saves directly, no git (personal).
 mode: git
-languages: [en, es]
 domains: [company, sales, operations, finance, hr, it]
-# Packs from keel, or your own in pii/<name>.json next to this file. Add id for Indonesia.
-pii_packs: [default]
 review_months: 6
+# Data masking: secrets, payment data, contact details, infra details, and national IDs.
+masking:
+  # Packs: secrets, payment (cards, IBAN), contact (email, phone), infra (IPs, paths),
+  # indonesia (NIK, NPWP). Your own packs go in masking/<name>.json.
+  packs: [secrets, payment]
+  # What a match does: block, mask, warn, or off. Packs set their errors and warnings.
+  errors: block
+  warnings: warn
+  # How a masked value looks: label, stars, keep-ends (keeps `keep` characters), redact.
+  style: label
+  keep: 3
+  # A false positive to accept: path, or path#rule, relative to keel.yaml.
+  allow: []

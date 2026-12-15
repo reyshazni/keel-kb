@@ -30,7 +30,6 @@ jobs:
           node-version: "24"
       - name: Tools
         run: |
-          sudo apt-get install -y -qq ripgrep
           python -m venv bench/.work/venv
           bench/.work/venv/bin/pip install -q -r bench/requirements.txt
           npm install -q --prefix bench/.work/qmd @tobilu/qmd@2.9.0

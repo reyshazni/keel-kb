@@ -1,25 +1,51 @@
 # keel configuration for this KB. keel finds it by walking up from the current folder.
+# Layout of this KB. keel refuses a newer one and tells you to upgrade. Do not edit.
+apiVersion: keel/v1
 name: {{name}}
-# KB format version. keel refuses a KB with a newer format than itself. Do not edit.
-format: 1
 # git: changes are diffs you approve and commit (teams). local: the agent saves directly, no git (personal).
 mode: {{mode}}
 # Agents keel writes files for: claude, codex, antigravity. keel upgrade writes only these.
 agents: [{{agents}}]
 # The team's code repositories. keel workspace clones each one next to this KB.
 repos: []
-languages: [en]
 # Leave empty to allow any domain, or list them to make lint check every doc.
 domains: []
-# Packs from keel, or your own in pii/<name>.json next to this file. default: cards, IBAN, secrets.
-# Add contact (email, phone), id (Indonesian NIK, NPWP), or infra (private IPs, home paths).
-pii_packs: [default]
-# What a match does: block, mask, warn, or off. Each pack sets which of its rules are errors and which are warnings.
-pii_errors: block
-pii_warnings: warn
-# How mask looks: label, stars, keep-ends (keeps pii_mask_keep characters at each end), or redact.
-pii_mask: label
-pii_mask_keep: 3
 review_months: 6
 # Highest classification a doc can carry here: public, internal, or confidential. One KB per audience.
 max_classification: confidential
+# Data masking: secrets, payment data, contact details, infra details, and national IDs.
+masking:
+  # Packs: secrets, payment (cards, IBAN), contact (email, phone), infra (IPs, paths),
+  # indonesia (NIK, NPWP). Your own packs go in masking/<name>.json.
+  packs: [secrets, payment]
+  # What a match does: block, mask, warn, or off. Packs set their errors and warnings.
+  errors: block
+  warnings: warn
+  # How a masked value looks: label, stars, keep-ends (keeps `keep` characters), redact.
+  style: label
+  keep: 3
+  # A false positive to accept: path, or path#rule, relative to keel.yaml.
+  allow: []
+# How keel search ranks. These are the defaults: change one only after keel eval shows it helps.
+search:
+  # Hits shown when the agent does not pass -n, and the score below which a hit is marked weak.
+  results: 5
+  weak_score: 3
+  # Merging --also queries: a hit at rank r in one list adds 1 / (rrf_k + r).
+  rrf_k: 60
+  # BM25F field weights: a match in the field counts as this many matches in the body.
+  title_weight: 5
+  alias_weight: 4
+  summary_weight: 3
+  id_weight: 3
+  # Length normalization per field, 0 (none) to 1 (full), and term saturation (BM25F).
+  title_b: 0.75
+  alias_b: 0.75
+  summary_b: 0.75
+  id_b: 0.75
+  body_b: 0.75
+  k1: 1.2
+  # Docs that plain BM25 hands to BM25F per search.
+  candidates: 1000
+  # Score multiplier for deprecated and superseded docs.
+  inactive_factor: 0.3

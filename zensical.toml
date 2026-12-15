@@ -13,21 +13,20 @@ nav = [
     { "Installation" = "getting-started/installation.md" },
     { "First steps" = "getting-started/first-steps.md" },
   ] },
-  { "Guides" = [
+  { "Use your KB" = [
     { "Ask questions" = "guides/ask-questions.md" },
     { "Add knowledge" = "guides/add-knowledge.md" },
+  ] },
+  { "Run a team KB" = [
     { "Create or join a KB" = "guides/start-your-own-kb.md" },
     { "Organize your KB" = "guides/organize-your-kb.md" },
-    { "Switch between local and git" = "guides/switch-mode.md" },
-    { "Upgrade" = "guides/upgrade.md" },
     { "Choose your agents" = "guides/agents.md" },
     { "Customize" = "guides/customize.md" },
+    { "Upgrade" = "guides/upgrade.md" },
   ] },
-  { "Concepts" = [
-    { "Why keel-kb" = "concepts/why-keel-kb.md" },
+  { "How it works" = [
     { "How it works" = "concepts/how-it-works.md" },
     { "Benchmark" = "concepts/benchmark.md" },
-    { "Alternatives" = "concepts/alternatives.md" },
   ] },
   { "Reference" = [
     { "CLI" = "reference/cli.md" },

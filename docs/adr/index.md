@@ -15,3 +15,6 @@ Each record states one technical decision, why it was made, and what it costs. A
 | 9 | [Team sync by merge, generated files rebuilt](0009-team-sync-by-merge.md) |
 | 10 | [An offline, redacted doctor report](0010-offline-redacted-doctor.md) |
 | 11 | [Code built to change, add to, and delete](0011-code-built-to-change.md) |
+| 12 | [Agent-written queries over one lexical index](0012-agent-written-queries-over-one-index.md) |
+| 13 | [BM25F ranking with a length normalization per field](0013-bm25f-ranking-in-fts5.md) |
+| 14 | [Ambiguous questions: resolve with the KB, answer, ask at most once](0014-ambiguous-questions.md) |

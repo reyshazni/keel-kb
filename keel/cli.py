@@ -2,10 +2,12 @@
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
+from typing import NamedTuple, TextIO
 
 from keel import __version__, db, graph, guard, project, ui, workspace
 from keel.agents import AGENTS, agents_named
@@ -18,12 +20,14 @@ from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
-from keel.metrics import bind_period, check_period, find_metrics, metric_query
+from keel.metrics import bind_period, by_dimension, check_period, match_metrics, metric_query
+from keel.migrate import migrate
 from keel.mode import switch_mode
 from keel.propose import propose
 from keel.scaffold import new_doc
-from keel.search import Hit, search
+from keel.search import Hit, search_many
 from keel.sync import sync, sync_abort, sync_continue
+from keel.text import fold
 
 Command = Callable[[Kb, argparse.Namespace], int]
 Standalone = Callable[[argparse.Namespace], int]
@@ -37,8 +41,17 @@ BINARY_PROBE_BYTES = 8192
 DOC_TYPES = "note | metric | sop | policy | guide | faq | reference | decision | source | connector"
 
 
+class Period(NamedTuple):
+    start: str | None
+    end: str | None
+
+
+Reading = tuple[str, str]  # what the question is taken to mean, and the number for it
+
+
 def _search(kb: Kb, args: argparse.Namespace) -> int:
-    hits = search(kb, " ".join(args.query), n=args.n, domain=args.domain, include_inactive=args.all)
+    queries = [" ".join(args.query), *args.also]
+    hits = search_many(kb, queries, n=args.n, domain=args.domain, include_inactive=args.all)
     if args.json:
         print(json.dumps([asdict(h) for h in hits], ensure_ascii=False, indent=1))
         return 0
@@ -51,7 +64,10 @@ def _search(kb: Kb, args: argparse.Namespace) -> int:
     for hit in hits:
         _print_hit(hit)
     if all(hit.weak for hit in hits):
-        print("All matches are weak. If no snippet answers the question, answer 'Not in the KB'.")
+        print(
+            "All matches are weak. Read kb/index.md: a note can use other words. "
+            "If nothing answers the question, answer 'Not in the KB'."
+        )
     return 0
 
 
@@ -241,55 +257,127 @@ def _schema(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
-def _print_select(kb: Kb, query: str, limit: int) -> None:
+def _print_select(kb: Kb, query: str, limit: int) -> list[tuple[object, ...]]:
     columns, rows = db.run_select(kb, query, limit)
     print("\t".join(columns))
     for row in rows:
         print("\t".join("" if v is None else str(v) for v in row))
     print(f"({len(rows)} rows, limit {limit})", file=sys.stderr)
+    return rows
 
 
 def _sql(kb: Kb, args: argparse.Namespace) -> int:
-    _print_select(kb, " ".join(args.query), args.limit)
+    query = " ".join(args.query)
+    _print_select(kb, query, args.limit)
+    words = set(re.findall(r"\w+", query.casefold()))
+    cards = [d for d in kb.docs() if d.field("table").casefold() in words]
+    if cards:
+        _print_cite(kb, cards, sys.stderr)
     return 0
+
+
+def _print_cite(kb: Kb, docs: list[Doc], out: TextIO | None = None) -> None:
+    """Print markdown links to every doc a number comes from, ready to paste."""
+    links = ", ".join(f"[`{d.id}`]({kb.show(d.path)})" for d in docs)
+    print(f"# cite all of these with the number: {links}", file=out)
 
 
 def _metric(kb: Kb, args: argparse.Namespace) -> int:
     check_period(args.start, args.end)
     ref = " ".join(args.ref)
-    found = find_metrics(kb, ref)
+    match = match_metrics(kb, ref)
+    found = match.docs
     if not found:
         msg = f"no metric matches '{ref}'. List them with: keel search metric"
         raise KeelError(msg)
-    if len(found) > 1:
-        print("More than one metric matches. Ask the user which one they mean:")
+    if len(found) > 1 and not (args.start and args.end):
+        print("More than one metric matches. Run each with --from and --to, or name one:")
         for doc in found:
             print(f"  {doc.id}  : {doc.field('summary')}")
         return AMBIGUOUS
-    _print_metric(kb, found[0], args.start, args.end)
+    readings: list[Reading] = []
+    for doc in found:
+        readings += _print_metric(kb, doc, Period(args.start, args.end), match.extra)
+    _print_readings(readings, match.extra)
     return 0
 
 
-def _print_metric(kb: Kb, doc: Doc, start: str | None, end: str | None) -> None:
+def _print_readings(readings: list[Reading], extra: list[str]) -> None:
+    """List each reading of the question with its number, and say whether they disagree."""
+    if len(readings) <= 1:
+        return
+    # A reading that ignores a word of the question is less plausible, so it goes last.
+    named = {_value_of(label) for label, _ in readings} - {""}
+    ranked = sorted(readings, key=lambda r: len(named - {_value_of(r[0])}))
+    print("# Readings of the question, the one that uses the most of its words first:")
+    for label, value in ranked:
+        missed = sorted(named - {_value_of(label)})
+        note = f"  (leaves out: {', '.join(missed)})" if missed else ""
+        print(f"#   {label}: {value}{note}")
+    if len({value for _, value in readings}) > 1:
+        print(
+            "# The readings give different numbers. Lead with the first reading, then the "
+            "others, then ask the user one short question."
+        )
+    else:
+        print("# Every reading gives the same number. Answer it, with no question.")
+    for word in extra:
+        if not any(f"= {word}" in label.casefold() for label, _ in readings):
+            print(f"# '{word}' names no metric and no value of a dimension.")
+
+
+def _value_of(label: str) -> str:
+    """Return the dimension value a reading filters on, such as store, or empty for everything."""
+    return fold(label.split("= ", 1)[1]) if "= " in label else ""
+
+
+def _print_metric(kb: Kb, doc: Doc, period: Period, extra: list[str]) -> list[Reading]:
     """Print the metric's header, then its query, or its rows when the period is complete."""
+    start, end = period
     engine, query = doc.field("engine"), metric_query(doc.body)
     print(f"# metric {doc.id} ({doc.field('title')}), unit: {doc.field('unit')}, engine: {engine}")
     print(f"# {doc.field('summary')}")
     print(f"# doc: {kb.show(doc.path)}")
+    docs = kb.by_id()
+    _print_cite(kb, [doc] + [docs[card] for card in doc.items("uses") if card in docs])
     if engine != "keel-sql":
         print("# This metric is answered outside the KB. Run the query below there:")
         for card in doc.items("uses"):
             print(f"#   see pointer card: keel source {card}")
         print(bind_period(query, start, end) if start and end else query)
-        return
+        return []
     if not (start and end):
         print(query)
         print(
             "# Add --from YYYY-MM-DD --to YYYY-MM-DD to run it. --to is exclusive.", file=sys.stderr
         )
-        return
+        return []
     print(f"# period: {start} to {end} (end exclusive)")
-    _print_select(kb, bind_period(query, start, end), SQL_LIMIT)
+    bound = bind_period(query, start, end)
+    rows = _print_select(kb, bound, SQL_LIMIT)
+    total = [(f"{doc.id}, everything", str(rows[0][0]))] if rows else []
+    return total + _print_breakdowns(kb, doc, bound, extra)
+
+
+def _print_breakdowns(kb: Kb, doc: Doc, query: str, extra: list[str]) -> list[Reading]:
+    """Print the metric per dimension; return the rows whose value the question names."""
+    named: list[Reading] = []
+    for dimension in doc.items("dimensions"):
+        grouped = by_dimension(query, dimension)
+        if grouped:
+            print(f"# by {dimension}:")
+            rows = _print_select(kb, grouped, SQL_LIMIT)
+            named += [
+                (f"{doc.id}, {dimension} = {row[0]}", str(row[1]))
+                for row in rows
+                if fold(str(row[0])) in extra
+            ]
+    print(
+        "# If the question names a channel, product, or team, answer with its row above. "
+        "If no row fits, add a where clause to this query and run it with keel sql:"
+    )
+    print(f"# {' '.join(query.split())}")
+    return named
 
 
 def _graph(kb: Kb, args: argparse.Namespace) -> int:
@@ -413,6 +501,12 @@ def _mode(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _migrate(kb: Kb, _: argparse.Namespace) -> int:
+    changes = migrate(kb)
+    print("\n".join(changes) if changes else "keel.yaml and the KB folder use the current keys.")
+    return 0
+
+
 def _sync(kb: Kb, args: argparse.Namespace) -> int:
     if args.abort:
         print(sync_abort(kb))
@@ -420,9 +514,9 @@ def _sync(kb: Kb, args: argparse.Namespace) -> int:
     if args.resume:
         print(sync_continue(kb))
         return 0
-    lines = sync(kb)
-    print("\n".join(lines))
-    return 1 if lines[0].startswith("conflict") else 0
+    result = sync(kb)
+    print("\n".join(result.lines))
+    return 1 if result.stopped else 0
 
 
 def _propose(kb: Kb, args: argparse.Namespace) -> int:
@@ -512,7 +606,7 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
             for c in workspace.workspace(kb, check=args.check)[1]
         ]
     for change in changes:
-        print(_diff(change) if change.new else f"removed: {change.path}")
+        print(_diff(change))
     if not changes:
         print(f"Files keel manages are current for keel {__version__}.")
         return 0
@@ -526,6 +620,8 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _diff(change: project.Change) -> str:
+    if not change.new:
+        return f"removed: {change.path}"
     return change.diff() or f"new file: {change.path}"
 
 
@@ -548,10 +644,16 @@ def _workspace(kb: Kb, args: argparse.Namespace) -> int:
 def _workspace_check(root: Path, changes: list[project.Change], *, diff: bool) -> int:
     """List the files the workspace would write; exit 1 if there is any."""
     for change in changes:
-        print(_diff(change) if diff else f"{'change' if change.old else 'new'}: {change.path}")
+        print(_diff(change) if diff else f"{_kind(change)}: {change.path}")
     if not changes:
         ui.ok(f"workspace is set up: {root}", "nothing to change")
     return 1 if changes else 0
+
+
+def _kind(change: project.Change) -> str:
+    if not change.new:
+        return "removed"
+    return "change" if change.old else "new"
 
 
 def _hook(args: argparse.Namespace) -> int:
@@ -656,7 +758,16 @@ def _add_setup_commands(standalone: AddStandalone) -> None:
 def _add_read_commands(command: AddCommand) -> None:
     sub = command("search", _search, "find docs (snippets first, cheap)")
     sub.add_argument("query", nargs="+")
-    sub.add_argument("-n", type=_positive, default=5)
+    sub.add_argument(
+        "--also",
+        action="append",
+        default=[],
+        metavar="QUERY",
+        help="another query in other words; results are merged (repeatable)",
+    )
+    sub.add_argument(
+        "-n", type=_positive, help="hits to show (default: search.results in keel.yaml)"
+    )
     sub.add_argument("--domain")
     sub.add_argument("--all", action="store_true", help="include archived")
     sub.add_argument("--json", action="store_true")
@@ -706,9 +817,13 @@ def _add_data_commands(command: AddCommand) -> None:
 
 def _add_upkeep_commands(command: AddCommand) -> None:
     command("index", _index, "regenerate INDEX.md files, kb/index.md, registry.yaml")
-    sub = command("lint", _lint, "validate frontmatter, links, raw immutability, PII")
+    sub = command("lint", _lint, "validate frontmatter, links, raw immutability, masked data")
     sub.add_argument(
-        "--fix-pii", action="store_true", help="mask matches of mask rules in kb/ docs"
+        "--mask",
+        "--fix-pii",
+        dest="fix_pii",
+        action="store_true",
+        help="mask matches of mask rules in kb/ docs",
     )
 
     sub = command(
@@ -774,6 +889,8 @@ def _add_git_commands(command: AddCommand) -> None:
     sub.add_argument(
         "--force", action="store_true", help="switch to local with commits that are not pushed"
     )
+
+    command("migrate", _migrate, "rewrite keel.yaml keys and folders from keel 0.0.x")
 
     sub = command("sync", _sync, "git mode: merge the team's latest KB into this branch")
     stop = sub.add_mutually_exclusive_group()

@@ -147,6 +147,21 @@ class WorkspaceTest(unittest.TestCase):
         keel("-C", str(self.kb_home), "upgrade")
         self.assertNotIn("edited", agents_md.read_text())
 
+    def test_upgrade_removes_the_workspace_files_of_a_removed_agent(self) -> None:
+        keel("-C", str(self.kb_home), "workspace")
+        config = self.kb_home / "keel.yaml"
+        text = config.read_text()
+        config.write_text(text.replace("agents: [claude, codex, antigravity]", "agents: [codex]"))
+        self.assertIn("agents: [codex]", config.read_text())
+        code, out = keel("-C", str(self.kb_home), "upgrade")
+        self.assertEqual(code, 0, out)
+        self.assertIn("removed: ../CLAUDE.md", out)
+        for rel in ("CLAUDE.md", ".claude", ".agents/hooks.json"):
+            self.assertFalse((self.root / rel).exists(), rel)
+        self.assertTrue((self.root / ".codex" / "hooks.json").exists())
+        self.assertTrue((self.root / ".agents" / "skills" / "kb-add" / "SKILL.md").exists())
+        self.assertEqual(keel("-C", str(self.kb_home), "workspace", "--check")[0], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

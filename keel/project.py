@@ -141,13 +141,18 @@ def upgrade(kb: Kb, *, check: bool) -> list[Change]:
     changes = pending_changes(kb.home, kb.config.mode, kb.config.agents)
     refuse_foreign(kb.home, foreign_paths(changes))
     if not check:
-        for change in changes:
-            if change.new:
-                _write(kb.home, change.path, change.new)
-            else:
-                _remove(kb.home, change.path)
+        apply_changes(kb.home, changes)
         _merge_git_files(kb.home)
     return changes
+
+
+def apply_changes(home: Path, changes: list[Change]) -> None:
+    """Write each changed file under home, and delete each one whose new text is empty."""
+    for change in changes:
+        if change.new:
+            _write(home, change.path, change.new)
+        else:
+            _remove(home, change.path)
 
 
 def _remove(home: Path, rel: str) -> None:

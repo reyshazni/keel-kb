@@ -2,12 +2,14 @@
 
 import argparse
 import json
+import os
 import random
 import resource
 import statistics
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import TypedDict
 
 from bench import beir
@@ -17,6 +19,8 @@ N_QUERIES = 50
 P95 = 0.95
 KIB = 1024
 MIB = KIB * KIB
+# A PATH without ripgrep, so keel scans every doc when its search index is gone.
+NO_RG_PATH = "/usr/bin:/bin"
 
 
 class SystemRow(TypedDict):
@@ -33,6 +37,8 @@ class SizeRow(TypedDict, total=False):
     bm25_build_seconds: float
     bm25: SystemRow
     keel_peak_rss_mb: float
+    keel_rg: SystemRow
+    keel_scan: SystemRow
 
 
 def child_peak_mb() -> float:
@@ -59,7 +65,31 @@ def measure(search: beir.Search, qs: list[beir.Query]) -> SystemRow:
     )
 
 
-def measure_size(n: int, needed: beir.Corpus, others: beir.Corpus, qs: list[beir.Query]) -> SizeRow:
+def keel_without_index(kit: Path, path: str) -> beir.Search:
+    """Search a kit whose search index was deleted, with the given PATH."""
+    env = os.environ | {"PATH": path}
+
+    def search(q: str) -> list[str]:
+        cmd = beir.keel_command(kit, "search", q, "-n", str(beir.K), "--json")
+        out = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
+        try:
+            return [hit["id"] for hit in json.loads(out.stdout or "[]")]
+        except ValueError:
+            return []
+
+    return search
+
+
+def measure_fallback(row: SizeRow, kit: Path, qs: list[beir.Query]) -> None:
+    """Measure keel when its search index is missing: ripgrep picks the docs, else a full scan."""
+    (kit / ".index" / "search.sqlite").unlink(missing_ok=True)
+    row["keel_rg"] = measure(keel_without_index(kit, os.environ["PATH"]), qs)
+    row["keel_scan"] = measure(keel_without_index(kit, NO_RG_PATH), qs)
+
+
+def measure_size(
+    n: int, needed: beir.Corpus, others: beir.Corpus, qs: list[beir.Query], *, fallback: bool
+) -> SizeRow:
     """Measure keel and BM25 on the gold docs plus distractors, up to n docs in all."""
     corpus = needed + others[: max(0, n - len(needed))]
     row = SizeRow(docs=len(corpus))
@@ -75,6 +105,8 @@ def measure_size(n: int, needed: beir.Corpus, others: beir.Corpus, qs: list[beir
     row["bm25_build_seconds"] = _elapsed(started)
     row["bm25"] = measure(bm25, qs)
     row["keel_peak_rss_mb"] = child_peak_mb()
+    if fallback:
+        measure_fallback(row, kit, qs)
     return row
 
 
@@ -94,6 +126,11 @@ def _print_table(sizes: list[SizeRow]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sizes", default="1000,10000,57638")
+    parser.add_argument(
+        "--fallback",
+        action="store_true",
+        help="also time keel without its index, with and without rg",
+    )
     args = parser.parse_args()
     _, docs, qs = beir.load_beir("fiqa")
     rnd = random.Random(7)
@@ -105,7 +142,7 @@ def main() -> None:
     needed = [by_id[d] for d in sorted(gold_ids)]
     sizes: list[SizeRow] = []
     for n in (int(x) for x in args.sizes.split(",")):
-        sizes.append(measure_size(n, needed, others, qs))
+        sizes.append(measure_size(n, needed, others, qs, fallback=args.fallback))
         print(json.dumps(sizes[-1]), file=sys.stderr)
     report = {
         "dataset": "beir:fiqa",

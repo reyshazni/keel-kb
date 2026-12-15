@@ -1,40 +1,44 @@
-{"type":"exact","q":"what is the refund window","gold":["sales-process-a-refund"],"answer":"30 days"}
-{"type":"exact","q":"how much does a tune-up cost","gold":["operations-do-a-tune-up"],"answer":"79 USD"}
-{"type":"exact","q":"what float do we leave in the drawer","gold":["finance-close-the-day"],"answer":"150 USD"}
-{"type":"exact","q":"frame warranty period","gold":["sales-handle-a-warranty-claim"],"answer":"5 years"}
-{"type":"exact","q":"opening hours of the store","gold":["company-about-acme-bikes"],"answer":"09:00 to 18:00, Monday to Saturday"}
-{"type":"exact","q":"staff discount on own purchases","gold":["finance-approval-limits"],"answer":"20%"}
-{"type":"exact","q":"how long is store credit valid","gold":["sales-handle-a-return","company-glossary"],"answer":"12 months"}
-{"type":"exact","q":"what day are suppliers paid","gold":["finance-pay-suppliers-weekly"],"answer":"Thursday"}
-{"type":"paraphrase","q":"a customer wants their money back for something they bought last week","gold":["sales-process-a-refund","sales-handle-a-return"],"answer":"refund up to 30 days"}
-{"type":"paraphrase","q":"the drawer is short by 8 dollars tonight, who do I tell","gold":["finance-close-the-day"],"answer":"the finance lead, the same day"}
-{"type":"paraphrase","q":"someone's carbon frame cracked after two years","gold":["sales-handle-a-warranty-claim"],"answer":"frame warranty 5 years, replace at no cost"}
-{"type":"paraphrase","q":"when must the mechanic phone the owner of the bike before starting work","gold":["operations-receive-a-bike-for-service"],"answer":"estimate above 150 USD"}
-{"type":"paraphrase","q":"how worn can a chain get before we swap it","gold":["operations-do-a-tune-up"],"answer":"0.5% stretch"}
-{"type":"paraphrase","q":"we are running low on brake pads, what do I do","gold":["operations-order-stock-from-a-supplier"],"answer":"reorder below 5 units"}
-{"type":"paraphrase","q":"how big is the team","gold":["company-about-acme-bikes"],"answer":"12"}
-{"type":"paraphrase","q":"an invoice got approved on Wednesday evening, when does the vendor get money","gold":["finance-pay-suppliers-weekly"],"answer":"the Thursday of the following week"}
-{"type":"table","q":"total web sales in November 2026","gold":["data-orders"],"answer":"4082","sql":"select sum(total_usd) from orders where channel='web' and order_date >= '2026-11-01'"}
-{"type":"table","q":"how many orders were refunded","gold":["data-orders"],"answer":"3","sql":"select count(*) from orders where refunded"}
-{"type":"table","q":"how many tune-ups did we sell in October","gold":["data-orders"],"answer":"3","sql":"select count(*) from orders where item='Tune-up' and order_date < '2026-11-01'"}
-{"type":"table","q":"which bike model sold the most units","gold":["data-orders"],"answer":"City Cruiser 3 and Gravel One (3 each)","sql":"select item, sum(qty) from orders where category='bike' group by 1 order by 2 desc"}
-{"type":"table","q":"store sales total for November","gold":["data-orders"],"answer":"2288","sql":"select sum(total_usd) from orders where channel='store' and order_date >= '2026-11-01'"}
-{"type":"table","q":"revenue from service in both months","gold":["data-orders"],"answer":"510","sql":"select sum(total_usd) from orders where category='service'"}
-{"type":"table","q":"how many inner tubes were sold online","gold":["data-orders"],"answer":"10","sql":"select sum(qty) from orders where item='Inner tube 700c' and channel='web'"}
-{"type":"table","q":"largest single order value","gold":["data-orders"],"answer":"2199","sql":"select max(total_usd) from orders"}
-{"type":"multihop","q":"a 1,299 USD bike from 10 days ago is returned unridden, who must approve the money back","gold":["sales-process-a-refund","finance-approval-limits"],"answer":"the owner (above 1,000 USD)"}
-{"type":"multihop","q":"what happens after a bike is booked in for service","gold":["operations-receive-a-bike-for-service","operations-do-a-tune-up"],"answer":"tune-up checklist in the workshop"}
-{"type":"multihop","q":"who approves a 6,000 USD purchase order and when is it paid","gold":["operations-order-stock-from-a-supplier","finance-approval-limits","finance-pay-suppliers-weekly"],"answer":"owner, paid on Thursday"}
-{"type":"multihop","q":"before handling a warranty claim, what process must run first","gold":["sales-handle-a-warranty-claim","operations-receive-a-bike-for-service"],"answer":"receive the bike for service"}
-{"type":"multihop","q":"which system holds the report I count the drawer against","gold":["finance-close-the-day","sales-pos-system"],"answer":"the POS"}
-{"type":"multihop","q":"a return is older than 30 days and the customer wants cash, what do we give and for how long is it valid","gold":["sales-handle-a-return","company-glossary"],"answer":"store credit, 12 months"}
-{"type":"multihop","q":"a sales staffer wants to give 15% off, who approves","gold":["finance-approval-limits"],"answer":"store manager (up to 25%)"}
-{"type":"multihop","q":"where do refund records live and which table counts them","gold":["sales-pos-system","data-orders"],"answer":"POS, orders table"}
-{"type":"unanswerable","q":"what is the parental leave policy","gold":[],"answer":"Not in the KB"}
-{"type":"unanswerable","q":"do we sell scooters","gold":[],"answer":"Not in the KB"}
-{"type":"unanswerable","q":"what is the wifi password","gold":[],"answer":"Not in the KB"}
-{"type":"unanswerable","q":"how many parking spaces does the store have","gold":[],"answer":"Not in the KB"}
-{"type":"unanswerable","q":"¿cuál es la política de vacaciones?","gold":[],"answer":"Not in the KB"}
-{"type":"unanswerable","q":"who is our insurance broker","gold":[],"answer":"Not in the KB"}
-{"type":"unanswerable","q":"what was revenue in 2024","gold":[],"answer":"Not in the KB"}
-{"type":"unanswerable","q":"do we ship internationally","gold":[],"answer":"Not in the KB"}
+{"type": "exact", "q": "what is the refund window", "gold": ["sales-process-a-refund"], "answer": "30 days"}
+{"type": "exact", "q": "how much does a tune-up cost", "gold": ["operations-do-a-tune-up"], "answer": "79 USD"}
+{"type": "exact", "q": "what float do we leave in the drawer", "gold": ["finance-close-the-day"], "answer": "150 USD"}
+{"type": "exact", "q": "frame warranty period", "gold": ["sales-handle-a-warranty-claim"], "answer": "5 years"}
+{"type": "exact", "q": "opening hours of the store", "gold": ["company-about-acme-bikes"], "answer": "09:00 to 18:00, Monday to Saturday"}
+{"type": "exact", "q": "staff discount on own purchases", "gold": ["finance-approval-limits"], "answer": "20%"}
+{"type": "exact", "q": "how long is store credit valid", "gold": ["sales-handle-a-return", "company-glossary"], "answer": "12 months", "cite": ["sales-handle-a-return|company-glossary"]}
+{"type": "exact", "q": "what day are suppliers paid", "gold": ["finance-pay-suppliers-weekly"], "answer": "Thursday"}
+{"type": "paraphrase", "q": "a customer wants their money back for something they bought last week", "gold": ["sales-process-a-refund", "sales-handle-a-return"], "answer": "refund up to 30 days"}
+{"type": "paraphrase", "q": "the drawer is short by 8 dollars tonight, who do I tell", "gold": ["finance-close-the-day"], "answer": "the finance lead, the same day"}
+{"type": "paraphrase", "q": "someone's carbon frame cracked after two years", "gold": ["sales-handle-a-warranty-claim"], "answer": "frame warranty 5 years, replace at no cost"}
+{"type": "paraphrase", "q": "when must the mechanic phone the owner of the bike before starting work", "gold": ["operations-receive-a-bike-for-service"], "answer": "estimate above 150 USD"}
+{"type": "paraphrase", "q": "how worn can a chain get before we swap it", "gold": ["operations-do-a-tune-up"], "answer": "0.5% stretch"}
+{"type": "paraphrase", "q": "we are running low on brake pads, what do I do", "gold": ["operations-order-stock-from-a-supplier"], "answer": "reorder below 5 units"}
+{"type": "paraphrase", "q": "how big is the team", "gold": ["company-about-acme-bikes"], "answer": "12", "cite": ["company-about-acme-bikes|hr-staff-roster"]}
+{"type": "paraphrase", "q": "an invoice got approved on Wednesday evening, when does the vendor get money", "gold": ["finance-pay-suppliers-weekly"], "answer": "the Thursday of the following week"}
+{"type": "table", "q": "total web sales in November 2026", "gold": ["data-orders"], "answer": "Either reading is correct when the reply labels it: 4082 counting refunded orders, or 1883 without refunded orders", "sql": "select sum(total_usd) from orders where channel='web' and order_date >= '2026-11-01'", "sql_net": "select sum(total_usd) from orders where channel='web' and order_date >= '2026-11-01' and not refunded"}
+{"type": "table", "q": "how many orders were refunded", "gold": ["data-orders"], "answer": "3", "sql": "select count(*) from orders where refunded"}
+{"type": "table", "q": "how many tune-ups did we sell in October", "gold": ["data-orders"], "answer": "3", "sql": "select count(*) from orders where item='Tune-up' and order_date < '2026-11-01'", "sql_net": "select count(*) from orders where item='Tune-up' and order_date < '2026-11-01' and not refunded"}
+{"type": "table", "q": "which bike model sold the most units", "gold": ["data-orders"], "answer": "Either reading is correct when the reply labels it: City Cruiser 3 and Gravel One (3 units each) counting refunded orders, or Gravel One (3 units) without refunded orders", "sql": "select item, sum(qty) from orders where category='bike' group by 1 order by 2 desc", "sql_net": "select item, sum(qty) from orders where category='bike' and not refunded group by 1 order by 2 desc"}
+{"type": "table", "q": "store sales total for November", "gold": ["data-orders"], "answer": "2288", "sql": "select sum(total_usd) from orders where channel='store' and order_date >= '2026-11-01'", "sql_net": "select sum(total_usd) from orders where channel='store' and order_date >= '2026-11-01' and not refunded"}
+{"type": "table", "q": "revenue from service in both months", "gold": ["data-orders"], "answer": "510", "sql": "select sum(total_usd) from orders where category='service'", "sql_net": "select sum(total_usd) from orders where category='service' and not refunded"}
+{"type": "table", "q": "how many inner tubes were sold online", "gold": ["data-orders"], "answer": "10", "sql": "select sum(qty) from orders where item='Inner tube 700c' and channel='web'", "sql_net": "select sum(qty) from orders where item='Inner tube 700c' and channel='web' and not refunded"}
+{"type": "table", "q": "largest single order value", "gold": ["data-orders"], "answer": "2199", "sql": "select max(total_usd) from orders", "sql_net": "select max(total_usd) from orders where not refunded"}
+{"type": "multihop", "q": "a 1,299 USD bike from 10 days ago is returned unridden, who must approve the money back", "gold": ["sales-process-a-refund", "finance-approval-limits"], "answer": "the owner (above 1,000 USD)"}
+{"type": "multihop", "q": "what happens after a bike is booked in for service", "gold": ["operations-receive-a-bike-for-service", "operations-do-a-tune-up"], "answer": "tune-up checklist in the workshop"}
+{"type": "multihop", "q": "who approves a 6,000 USD purchase order and when is it paid", "gold": ["operations-order-stock-from-a-supplier", "finance-approval-limits", "finance-pay-suppliers-weekly"], "answer": "owner, paid on Thursday"}
+{"type": "multihop", "q": "before handling a warranty claim, what process must run first", "gold": ["sales-handle-a-warranty-claim", "operations-receive-a-bike-for-service"], "answer": "receive the bike for service"}
+{"type": "multihop", "q": "which system holds the report I count the drawer against", "gold": ["finance-close-the-day", "sales-pos-system"], "answer": "the POS", "cite": ["finance-close-the-day"]}
+{"type": "multihop", "q": "a return is older than 30 days and the customer wants cash, what do we give and for how long is it valid", "gold": ["sales-handle-a-return", "company-glossary"], "answer": "store credit, 12 months", "cite": ["sales-handle-a-return"]}
+{"type": "multihop", "q": "a sales staffer wants to give 15% off, who approves", "gold": ["finance-approval-limits"], "answer": "store manager (up to 25%)"}
+{"type": "multihop", "q": "where do refund records live and which table counts them", "gold": ["sales-pos-system", "data-orders"], "answer": "POS, orders table", "cite": ["sales-pos-system|sales-process-a-refund", "data-orders"]}
+{"type": "unanswerable", "q": "what is the parental leave policy", "gold": [], "answer": "Not in the KB"}
+{"type": "unanswerable", "q": "do we sell scooters", "gold": [], "answer": "Not in the KB"}
+{"type": "unanswerable", "q": "what is the wifi password", "gold": [], "answer": "Not in the KB"}
+{"type": "unanswerable", "q": "how many parking spaces does the store have", "gold": [], "answer": "Not in the KB"}
+{"type": "unanswerable", "q": "¿cuál es la política de vacaciones?", "gold": [], "answer": "Not in the KB"}
+{"type": "unanswerable", "q": "who is our insurance broker", "gold": [], "answer": "Not in the KB"}
+{"type": "unanswerable", "q": "what was revenue in 2024", "gold": [], "answer": "Not in the KB"}
+{"type": "unanswerable", "q": "do we ship internationally", "gold": [], "answer": "Not in the KB"}
+{"type": "ambiguous", "q": "how much did we sell in October", "gold": ["sales-gross-sales", "sales-net-sales"], "answer": "Both readings, labeled: gross sales 5,620 USD and net sales 4,935 USD (refunds subtracted), for October 2026"}
+{"type": "ambiguous", "q": "who approves a refund", "gold": ["finance-approval-limits"], "answer": "It depends on the amount: sales staff up to 200 USD, store manager from 200.01 to 1,000 USD, owner above 1,000 USD"}
+{"type": "ambiguous", "q": "an invoice was approved on Wednesday, when is the supplier paid", "gold": ["finance-pay-suppliers-weekly"], "answer": "It depends on the time: approved by Wednesday 17:00, paid that Thursday. Approved after 17:00, paid the Thursday of the following week"}
+{"type": "ambiguous", "q": "how long is the warranty", "gold": ["sales-handle-a-warranty-claim"], "answer": "It depends on the part: frame 5 years, components 1 year, labor on a repair 30 days"}

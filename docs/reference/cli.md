@@ -8,10 +8,12 @@ flowchart LR
     r4[graph]
     r5[source]
     r6[schema] --> r7[sql]
+    r8[metric]
   end
   subgraph Write
     w1[capture] --> w3[new]
     w2[ingest] --> w3
+    w4[import]
   end
   subgraph Check
     c1[index] --> c2[lint] --> c3[eval]
@@ -20,58 +22,78 @@ flowchart LR
   subgraph Folder
     f1[init] --> f2[upgrade]
     f3[workspace]
+    f4[mode]
+    f5[migrate]
   end
   subgraph Team
     t1[sync] --> t2[propose]
   end
 ```
 
-Install with `uv tool install keel-kb`. Every command except `init`, `hints`, `hook`, and `doctor` works on the KB around the current folder: keel walks up to the nearest `keel.yaml`, or finds the one KB a folder below, as in a team folder. `keel -C <folder> <command>` runs it as if you started in that folder. Paths in output are relative to the folder of `keel.yaml`. `keel --version` prints the version.
+Install with `uv tool install keel-kb`. `init`, `hook`, `doctor`, and `hints` run anywhere. Every other command works on the KB around the current folder: keel walks up to the nearest `keel.yaml`, or finds the one KB a folder below, as in a team folder.
+
+| Global flag | Effect |
+|---|---|
+| `-C <folder>` | Runs as if keel started in this folder |
+| `--version` | Prints the version |
+
+Paths in output are relative to the folder of `keel.yaml`.
+
+## Read
 
 | Command | Arguments and flags | Default | What it does |
 |---|---|---|---|
-| `init` | `folder`, `--mode git\|local`, `--name N`, `--agents A,B`, `--demo` | `.`, `--mode git`, `--agents claude,codex,antigravity` | Makes a KB folder. In a terminal, it asks for the mode and agents you did not pass. Without a terminal, it takes the defaults. `--agents` picks the agents keel writes files for. `--demo` copies the Acme Bikes demo. Refuses a folder that has `keel.yaml`, a folder inside another KB, and an empty `--agents` list. Checks the folder before it writes a file, so a failed init leaves nothing behind |
-| `workspace` | `--check`, `--diff` | | Sets up the KB's parent folder as the place to start your agent. Clones the repositories in `repos:` that are missing, then writes `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/`, and `.agents/` there, pointing at the KB. Never changes a file keel did not write. Refuses a parent folder set up for another KB, and a KB folder name with characters other than letters, digits, `.`, `_`, and `-`. Prints a warning for each repository it skips. `--check` lists each file that differs as `new:` or `change:`, and exits 1 if any differ. With no difference, it prints one line. Add `--diff` to see each change. See [Organize your KB](../guides/organize-your-kb.md) |
-| `upgrade` | `--check` | | Rewrites the files keel manages and prints the diff. Deletes the files keel wrote for an agent no longer in `agents:`, and the CI workflow in `local` mode, and prints each as `removed:`. `--check` changes nothing and exits 1 if any differ. If `keel workspace` set up the parent folder, its files are refreshed too. See [Upgrade](../guides/upgrade.md) |
-| `hook` | `pre-tool` | | The write guard for Claude Code, Codex, and Antigravity. It reads the tool call on stdin and exits 2 with a reason when the call writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, `keel.yaml`, or agent settings (`.claude/*.json`, `.codex/`, `.agents/*.json`, `.mcp.json`), or to a folder that holds one. If `keel.yaml` does not load, it blocks every write. It finds `-C <folder>` from the agent's folder or a parent of it. On input it cannot read, it prints `keel hook: unexpected input` and exits 1. Writes outside the KB, such as code in an added repository, are left to the agent's own permissions, except the team folder's own agent files: `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/`, and `.agents/`. `keel init` registers it in `.claude/settings.json`, `.codex/hooks.json`, and `.agents/hooks.json`. Antigravity gets a `{"decision": "deny"}` JSON on stdout instead of exit 2 |
-| `doctor` | `--copy` | | Offline health report: install, KB, `domains:` against the folders in `kb/docs/`, uncommitted changes in git mode, managed files, each agent's write guard run on a test write to `raw/`, the team folder, index, lint, eval, and git. Each check shows a fix. Names, paths, and note content are left out, so you can send the report as it is. `--copy` also copies it to the clipboard. Exit 1 if a check fails |
-| `hints` | `kind` | list | Probe hints for connector cards: `postgres`, `bigquery`, `grafana`, `kubernetes`. `secrets` shows how to keep a secret in the keychain |
-| `search` | `query...`, `-n N`, `--domain D`, `--all`, `--json` | `-n 5` | Ranked docs with title, summary, and 2 snippets. Each snippet names its section, ready for `get --section`. `--all` includes archived docs |
-| `get` | `ref`, `--section HEADING`, `--lines A:B`, `--toc` | whole doc | Prints a doc by id or path, or one section, or a line range. The header shows the token estimate (characters / 4). `--toc` lists headings with line numbers and word counts. Headings in code blocks do not count. If several headings match `--section`, it prints the first and lists the others. A `--lines` range outside the doc is an error |
-| `glossary` | `term...` | all rows | Glossary rows that match the term or an alias |
-| `source` | `ref`, `--tool NAME` | list all | Lists pointer and connector cards, or prints one. `--tool` prints the connector card for a tool, or exits 1 with a pointer to `kb-connect` |
+| `search` | `query...`, `--also Q` (repeatable), `-n N`, `--domain D`, `--all`, `--json` | `-n` from `search.results` (5) | Ranked docs with score, title, summary, and 2 snippets. Each snippet names its section, for `get --section`. Each `--also` is another query. keel merges the lists by reciprocal rank fusion. A hit below `search.weak_score` shows `[weak]`. `--all` includes docs with status `archived`. `--json` prints the hits as JSON. See [How it works](../concepts/how-it-works.md#answer) |
+| `get` | `ref`, `--section HEADING`, `--lines A:B`, `--toc` | whole doc | Prints a doc by id or path, one section, or a line range, then its `sources`. The header shows a token estimate (characters / 4). `--toc` lists headings with line numbers and word counts. Headings in code blocks do not count. If several headings match `--section`, it prints the first and lists the others. A `--lines` range outside the doc is an error |
+| `glossary` | `term...` | all rows | Glossary rows whose term or alias holds the term |
+| `graph` | `neighbors\|path\|orphans\|export\|build`, `ref`, `--to`, `--depth`, `--rel`, `--limit`, `--format mermaid\|dot\|json` | `--depth 1`, `--limit 15`, `--format mermaid` | Graph traversal. `ref` is a doc id or a glossary term. `path` needs `--to`. `--limit` caps the nodes expanded per depth level. See [Graph relations](doc-format.md#graph-relations) |
+| `source` | `ref`, `--tool NAME` | list all | Lists pointer and connector cards, or prints one. `--tool` prints the connector card for a tool, or exits 1 and points to `kb-connect` |
 | `schema` | `table` | all | Data-dictionary cards and DuckDB columns |
-| `metric` | `ref...`, `--from YYYY-MM-DD`, `--to YYYY-MM-DD` (exclusive) | | Shows a defined metric, or runs it for the period. If the word matches several metrics, lists them and exits 2. Give both dates or neither, and `--from` must be before `--to`. For a metric answered outside the KB, the printed query gets the dates |
-| `sql` | `query...`, `--limit N` | `--limit 200` | One read-only `select` or `with` statement over DuckDB tables |
-| `graph` | `neighbors\|path\|orphans\|export\|build`, `ref`, `--to`, `--depth`, `--rel`, `--limit`, `--format mermaid\|dot\|json` | `--depth 1`, `--limit 15`, `--format mermaid` | Graph traversal. See [Doc format](doc-format.md#graph-relations) |
-| `index` | none | | Writes `kb/index.md`, `kb/docs/*/INDEX.md`, `registry.yaml`, `.index/`, and loads DuckDB tables. A domain with more than 200 docs gets `INDEX-1.md`, `INDEX-2.md`, and so on, listed in its `INDEX.md`. Lint warns when an index passes 25 KB, because an agent searches it and does not read it whole |
-| `lint` | `--fix-pii` | | Checks frontmatter, ids, domains, links, relations, raw sha256, PII. Exit 1 on any error. `--fix-pii` first masks matches of `mask` rules in `kb/` docs, never in `raw/` |
-| `stale` | `--within DAYS` | 30 | Active docs whose `review_by` is within DAYS |
-| `ingest` | `file`, `--domain D` (required), `--classification`, `--sheet`, `--table`, `--mask-warnings`, `--images link\|describe\|drop`, `--origin URL`, `--source-modified TIME` | `internal`, `--images link` | Copies the original into `raw/`, then makes an `inbox/` draft or a DuckDB table and a data-dictionary card. Errors (secrets, cards) block. `--mask-warnings` replaces warnings (IPs, home paths, emails) in the draft with `[masked ...]`. `raw/` always keeps the original. `--images link` saves images from PDF, Word, and PowerPoint next to the original in `raw/`, and the draft links to them (needs docling). `describe` also adds model-written descriptions, marked as unverified. `--origin` and `--source-modified` record where the file came from in `raw/MANIFEST.csv` |
-| `capture` | `--title T` (required), `--author A`, `--via V`, text on stdin | `--author`: your git `user.name`, else your login name. `--via "agent chat"` | Saves the user's exact words to `raw/chat/`. With `--via "cmd: <command>"`, saves a command's output to `raw/cmd/` with the command and the time, so a live fact has a dated, hashed source |
-| `import` | `wiki`, `--apply`, `--skip-blocked`, `--domain D`, `--owner`, `--classification` | dry run. `--owner`: your git `user.name`, else your login name | Moves a Karpathy-style LLM wiki into this KB. Pass the folder that holds the pages and `raw/`. `--domain` puts every page in one domain. See [Move an earlier wiki in](../guides/organize-your-kb.md#move-an-earlier-wiki-in) |
-| `mode` | `git\|local`, `--force` | prints the mode | Switches the mode in `keel.yaml` and runs `keel upgrade`. To git: checks that git knows your name, makes the repository and a first commit if needed, lists what local mode left uncommitted, and reports lint errors from fields git mode needs. To local: stops if commits are not pushed or a proposal branch is not pushed, unless `--force`, then switches back to `main`. See [Switch between local and git](../guides/switch-mode.md) |
-| `sync` | `--continue`, `--abort` | | Git mode only. Fetches `origin` and merges the team branch (`origin/HEAD`, else `origin/main` or `origin/master`) into your branch. If your pushed branch is merged, or its remote copy is deleted and you made no commits after the push, it switches to the team branch first. Rebuilds generated files in a conflict, and stops on a conflict in any other file. Exit 1 on a conflict. `--continue` refuses while a file still has conflict markers outside code blocks, or while a binary or deleted file has no side picked. Stops when git cannot tell who you are, when tracked files in the KB folder have changes that are not committed, when a git rebase, cherry-pick, or revert is open, or when no remote is named `origin` |
-| `propose` | `--branch B` (required), `--message M`, `--summary S` (repeatable) | `docs: update knowledge base` | Git mode only. Runs `index` and `lint`, then commits only `kb/`, `raw/`, `evals/`, and `registry.yaml` on a new branch, and prints the commit. Each `--summary` is one plain line in the commit body, such as "refund limit changed from 200 to 300 USD, source: memo X". `gh pr create --fill` uses it as the pull request text. Stops before it makes the branch when git cannot tell who you are (no `user.name` or `user.email`) or when nothing changed. If the commit fails, it goes back to your branch and deletes the new one, and your changes stay |
-| `new` | `type`, `--domain D`, `--slug S` (required) | | Makes `<id>.md` from `templates/<type>.md` (yours, else keel's), with id `<domain>-<slug>`. Without `--domain`, it exits 1 and names the domains: `domains` in `keel.yaml`, else the folders in `kb/docs/` |
-| `eval` | `-k K`, `--min R` | `-k 5`, `--min 0.8` | recall@k and MRR on `evals/golden.jsonl`. Exit 1 below `--min`. A bad line stops the run with its line number. A miss names each id in `expect_ids` that no doc has |
+| `sql` | `query...`, `--limit N` | `--limit 200` | One read-only `select` or `with` statement over DuckDB tables. DuckDB has no access to files or URLs |
+| `metric` | `ref...`, `--from YYYY-MM-DD`, `--to YYYY-MM-DD` | | `ref` is a metric id, or words that every match names in its id, title, or aliases. Other words, such as `store` in `store sales`, are read as values of a dimension. When the words fit more than one reading, keel lists each reading with its number and says whether they differ. Without a period, it prints the query. With a period, it runs it, then prints one row per value of each column in `dimensions`. `--to` is exclusive. Give both dates or neither, and `--from` must be before `--to`. If several metrics match, it needs a period, else it lists them and exits 2. A metric with an engine other than `keel-sql` only prints its query, with the dates filled in, to run in the system that holds the data. See [Metrics](doc-format.md#metrics) |
+
+## Write
+
+| Command | Arguments and flags | Default | What it does |
+|---|---|---|---|
+| `ingest` | `file`, `--domain D` (required), `--classification`, `--sheet`, `--table`, `--mask-warnings`, `--images link\|describe\|drop`, `--origin URL`, `--source-modified TIME` | `--classification internal`, `--images link` | Copies the original into `raw/` and adds a row to `raw/MANIFEST.csv`. A `.csv` or `.xlsx` file becomes a DuckDB table and a draft data-dictionary card. A new version of a table file reloads the table and points its card at the new file. Other files become an `inbox/` draft. `.md` and `.txt` copy as they are. Other formats need a converter: markitdown (`keel-kb[ingest]`), docling, or pdftotext for PDF. Error rules block. `--mask-warnings` masks warning matches (IPs, home paths, emails) in the draft. `--images link` saves images from PDF, Word, and PowerPoint next to the original, and the draft links to them (needs docling). `describe` also adds model-written descriptions, marked as unverified. `--origin` and `--source-modified` go into the manifest |
+| `capture` | `--title T` (required), `--author A`, `--via V`, text on stdin | `--author`: git `user.name`, else the login name. `--via "agent chat"` | Saves the exact words to `raw/chat/`. With `--via "cmd: <command>"`, saves a command's output to `raw/cmd/` with the command and the time |
+| `import` | `wiki`, `--apply`, `--skip-blocked`, `--domain D`, `--owner O`, `--classification` | dry run. `--owner`: git `user.name`, else the login name. `--classification internal` | Moves a Karpathy-style LLM wiki into this KB. Pass the folder that holds the pages and `raw/`. Without `--apply`, it only reports. `--skip-blocked` leaves out pages with secrets or personal data. `--domain` puts every page in one domain. See [Move an earlier wiki in](../guides/organize-your-kb.md#move-an-earlier-wiki-in) |
+| `new` | `type`, `--domain D`, `--slug S` (required) | | Makes `<id>.md` from `templates/<type>.md` (yours, else keel's), with id `<domain>-<slug>`. Types: `note`, `metric`, `sop`, `policy`, `guide`, `faq`, `reference`, `decision`, `source`, `connector`. Without `--domain`, it exits 1 and lists the domains |
+
+## Check
+
+| Command | Arguments and flags | Default | What it does |
+|---|---|---|---|
+| `index` | none | | Writes `kb/index.md`, `kb/docs/*/INDEX.md`, `registry.yaml`, and `.index/` (search index, ids, graph), and loads the DuckDB tables. A domain with more than 200 docs gets `INDEX-1.md`, `INDEX-2.md`, and so on |
+| `lint` | `--mask` (alias `--fix-pii`) | | Runs the checks in [Lint rules](doc-format.md#lint-rules). Exit 1 on any error. `--mask` first masks matches of `mask` rules in `kb/` docs, never in `raw/` |
+| `eval` | `-k K`, `--min R` | `-k 5`, `--min 0.8` | recall@k and MRR on `evals/golden.jsonl`, with zero LLM tokens. Exit 1 below `--min`. A bad line stops the run with its line number. A miss names each id in `expect_ids` that no doc has |
+| `stale` | `--within DAYS` | `30` | Active docs whose `review_by` is within DAYS, or passed |
+
+## Folder and team
+
+| Command | Arguments and flags | Default | What it does |
+|---|---|---|---|
+| `init` | `folder`, `--mode git\|local`, `--name N`, `--agents A,B`, `--demo` | `.`, `git`, all 3 agents | Makes a KB folder. In a terminal, it asks for the mode and agents you did not pass. `--agents` picks from `claude`, `codex`, `antigravity`. `--demo` copies the Acme Bikes demo. Refuses a folder with `keel.yaml`, a folder inside another KB, and an empty `--agents`. A failed init writes nothing |
+| `upgrade` | `--check` | | Rewrites the files keel manages and prints the diff. Deletes files for an agent no longer in `agents:`, and the CI workflow in `local` mode. Also refreshes the team folder that `keel workspace` set up. `--check` changes nothing and exits 1 if any file differs. See [Upgrade](../guides/upgrade.md) |
+| `migrate` | none | | Rewrites a `keel.yaml` from keel 0.0.x: the `pii_*` keys become the `masking:` block, and the `languages` key goes. Moves `pii/` to `masking/`. Prints each change. Changes nothing on a current KB |
+| `mode` | `git\|local`, `--force` | prints the mode | Switches `mode` in `keel.yaml` and runs `keel upgrade`. To git: checks that git knows your name, makes the repository and a first commit if needed, and reports lint errors for the fields git mode needs. To local: stops on commits or a proposal branch that are not pushed, unless `--force`, then switches back to `main`. See [Switch between local and git](../guides/start-your-own-kb.md#switch-mode) |
+| `workspace` | `--check`, `--diff` | | Sets up the KB's parent folder as the place to start your agent. Clones the missing repositories in `repos:`, then writes `AGENTS.md`, `CLAUDE.md`, `.claude/`, `.codex/`, and `.agents/` there. Never changes a file keel did not write. Refuses a parent folder set up for another KB, and a KB folder name with characters other than letters, digits, `.`, `_`, and `-`. `--check` lists each file as `new:` or `change:` and exits 1 if any differ. `--diff` adds each diff. See [Organize your KB](../guides/organize-your-kb.md) |
+| `sync` | `--continue`, `--abort` | | Git mode only. Fetches `origin` and merges the team branch (`origin/HEAD`, else `origin/main` or `origin/master`). If your pushed branch is merged or deleted on the remote, and you made no commits after the push, it switches to the team branch first. Rebuilds generated files in a conflict. Stops with exit 1 on a conflict in any other file. `--continue` refuses while a file has conflict markers outside code blocks, or a binary or deleted file has no side picked. `--abort` undoes a sync that stopped. Refuses when git cannot tell who you are, when KB files have uncommitted changes, when a rebase, cherry-pick, or revert is open, or when no remote is named `origin` |
+| `propose` | `--branch B` (required), `--message M`, `--summary S` (repeatable) | `--message "docs: update knowledge base"` | Git mode only. Runs `index` and `lint`, then commits only `kb/`, `raw/`, `evals/`, and `registry.yaml` on a new branch, and prints the commit. Each `--summary` is one line in the commit body, which `gh pr create --fill` uses as the pull request text. Stops before the branch when lint fails, when git has no `user.name` or `user.email`, or when nothing changed. If the commit fails, it goes back to your branch and deletes the new one |
+
+## Agent support
+
+| Command | Arguments and flags | Default | What it does |
+|---|---|---|---|
+| `hook` | `pre-tool` | | The write guard for Claude Code, Codex, and Antigravity. It reads the tool call on stdin. It blocks writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, `keel.yaml`, agent settings (`.claude/*.json`, `.codex/`, `.agents/*.json`, `.mcp.json`), and the team folder's agent files. If `keel.yaml` does not load, it blocks every write. Blocks with exit 2 and a reason, or for Antigravity with `{"decision": "deny"}` on stdout. Exit 1 on input it cannot read. `keel init` registers it |
+| `doctor` | `--copy` | | Offline health report: install, KB, domains, uncommitted changes in git mode, managed files, each agent's write guard, the team folder, index, lint, eval, and git. Each check shows a fix. Names, paths, and note content are left out. `--copy` also copies it to the clipboard. Exit 1 if a check fails |
+| `hints` | `kind` | list kinds | Probe hints for connector cards: `postgres`, `bigquery`, `grafana`, `kubernetes`. `secrets` shows how to keep a secret in the keychain |
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | Success |
-| 1 | Error, lint errors, eval below `--min`, `upgrade --check` or `workspace --check` found changes, a `sync` conflict, or `source --tool` with no card |
-| 2 | Wrong arguments (argparse), or `metric` matched more than one metric |
-
-## Search scoring
-
-| Field | Points per match |
-|---|---|
-| title | 5 |
-| aliases | 4 |
-| summary | 3 |
-| id | 3 |
-| body | 1, at most 5 |
-
-Each term's points are multiplied by its IDF, scaled so a term in 1 doc counts 1 and a term in every doc counts almost 0. Coverage bonus: `4 * groups * (covered IDF / total IDF)^2`. With a fresh `.index/search.sqlite`, only the top 200 docs by FTS5 BM25 are scored. A group is one query term, or one matched glossary row with its aliases. `deprecated` and `superseded` docs score 0.3 times. Ties break on the doc id, so the order is the same on every run.
+| 1 | Error, lint errors, eval below `--min`, a `--check` that found changes, a `sync` conflict, `source --tool` with no card, a failed `doctor` check |
+| 2 | Wrong arguments, `metric` matched several metrics without a period, or `hook` blocked a write |

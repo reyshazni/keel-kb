@@ -1,73 +1,43 @@
 # Ask questions
 
-Ask your agent in plain words, in any language listed in `keel.yaml`. The agent follows the answer protocol in [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/keel/assets/AGENTS.md). This page shows what it runs, so you can run the same commands yourself.
-
-```mermaid
-flowchart LR
-  Q[Question] --> S[search] --> G[get the note, or a section] --> A[Answer + doc id]
-  S -->|process question| GR[graph]
-  S -->|number question| SQL[sql]
-  S -->|data in another system| SRC[source]
-  S -->|no match| N[Not in the KB]
-```
+Ask your agent in plain words, in any language. It answers from the KB and cites a note id for each fact. If no note holds the answer, it says "Not in the KB". This page shows the commands the agent runs, so you can run them too. The full protocol is in [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/keel/assets/AGENTS.md).
 
 ## Find and read
 
 ```sh
-keel search "refund approval"
-keel get finance-approval-limits --section "Approval"
+keel search "who approves a refund" --also "refund approval limit" --also "sign-off manager"
+keel get finance-approval-limits
 ```
 
-`search` shows the top 5 notes with their path, a summary, and the matching lines. Low scores are marked `[weak]`. `get` prints one note, or one section of it, with the path and the original sources it came from. The agent reads a short note whole, under 800 words as `get --toc` shows, because an exception often sits in another section. It opens at most 3 notes.
+`search` shows the top 5 notes and marks a low score `[weak]`. A note can use other words than your question. So the agent adds 2 or 3 `--also` keyword sets, and keel merges the results. A question in another language matches through the glossary aliases.
 
-## Follow a process
+`get` prints a note with its sources. The agent reads a short note whole and opens at most 3 notes.
 
-```sh
-keel graph neighbors operations-receive-a-bike-for-service
-```
-
-This shows what comes before and after a step, and what it depends on.
+To see the steps before and after a process step, run `keel graph neighbors <id>`.
 
 ## Get a number
 
-A number like "sales" can mean several things. A metric note fixes the meaning, so the answer is the same every time:
+A metric note fixes what a word such as "sales" means.
 
 ```sh
-keel metric sales
+keel metric sales --from 2026-11-01 --to 2026-12-01
 ```
 
-```text
-More than one metric matches. Ask the user which one they mean:
-  sales-gross-sales  : Total value of all orders in a period, by order date, refunds not subtracted.
-  sales-net-sales  : Total value of orders in a period, by order date, minus refunded orders. The figure the owner reports.
-```
+It prints a total, then one row per channel, category, or other dimension. `--to` is exclusive. If several metrics match, such as gross and net sales, keel runs each one. A word that is not a metric name but a value of a dimension, such as `store` in `keel metric store sales`, is read as a filter. keel then lists each reading with its number. If the readings differ, the agent answers the one that matches your words first, lists the others, and asks one short question to confirm.
 
-```sh
-keel metric sales-net-sales --from 2026-11-01 --to 2026-12-01
-```
-
-```text
-value   orders
-4171.0  14
-```
-
-When no metric fits, query the table directly, and say which definition you used:
+If no metric fits, the agent queries the table and says which definition it used:
 
 ```sh
 keel schema
 keel sql "select channel, sum(total_usd) from orders group by 1"
 ```
 
-Only one read-only `select` or `with` statement is allowed. To define a new metric, tell your agent the definition. See [Doc format](../reference/doc-format.md#metrics).
+To define a new metric, tell your agent the definition. See [Doc format](../reference/doc-format.md#metrics).
 
-## Find data that lives elsewhere
+## Data in another system
 
-Some data belongs in another system, such as contacts or live figures. The KB holds a pointer card instead:
-
-```sh
-keel source
-```
+`keel source` lists cards that point to data the KB does not hold, such as contacts or live figures.
 
 ## When nothing matches
 
-`search` prints `No match in the KB`, or marks every result `[weak]`. The agent then reads `kb/index.md` and the index of the closest domain, because a note can use other words. For a count, a total, or a ranking, it also tries `keel schema` and `keel sql`. Only then does it answer "Not in the KB" instead of guessing.
+Before it answers "Not in the KB", the agent reads `kb/index.md` and the closest domain index. For a count or a total, it also tries `keel sql`. Then it asks if you know the answer. If you do, it [adds it](add-knowledge.md).

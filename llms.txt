@@ -1,6 +1,6 @@
 # keel-kb
 
-> A knowledge base your AI agent keeps up to date, and you can still trust. Plain markdown in git. One CLI, keel (uv tool install keel-kb), for search, section reads, a relation graph, SQL over spreadsheets, lint, PII checks, and a retrieval eval with no LLM tokens. Every answer cites its source note.
+> A knowledge base your AI agent keeps up to date, and you can still trust. Plain markdown in git. One CLI, keel (uv tool install keel-kb), for search, section reads, a relation graph, SQL over spreadsheets, lint, masking of secrets and personal data, and a retrieval eval with no LLM tokens. Every answer cites its source note and the original in raw/.
 
 Each KB is a folder made with keel init. Agents start with the AGENTS.md in that folder. The demo KB is examples/acme-kb, or keel init --demo.
 
@@ -9,21 +9,23 @@ Each KB is a folder made with keel init. Agents start with the AGENTS.md in that
 - [Installation](https://reyshazni.github.io/keel-kb/getting-started/installation/)
 - [First steps](https://reyshazni.github.io/keel-kb/getting-started/first-steps/)
 
-## Guides
+## Use your KB
 
 - [Ask questions](https://reyshazni.github.io/keel-kb/guides/ask-questions/)
 - [Add knowledge](https://reyshazni.github.io/keel-kb/guides/add-knowledge/)
+
+## Run a team KB
+
 - [Create or join a KB](https://reyshazni.github.io/keel-kb/guides/start-your-own-kb/)
 - [Organize your KB](https://reyshazni.github.io/keel-kb/guides/organize-your-kb/): where the KB lives, how many, folder layouts
 - [Choose your agents](https://reyshazni.github.io/keel-kb/guides/agents/)
 - [Customize](https://reyshazni.github.io/keel-kb/guides/customize/)
+- [Upgrade](https://reyshazni.github.io/keel-kb/guides/upgrade/): upgrades, keel migrate, moving from an LLM wiki
 
-## Concepts
+## How it works
 
-- [Why keel-kb](https://reyshazni.github.io/keel-kb/concepts/why-keel-kb/): principles and non-goals
-- [How it works](https://reyshazni.github.io/keel-kb/concepts/how-it-works/)
+- [How it works](https://reyshazni.github.io/keel-kb/concepts/how-it-works/): ingest and answer flows, and how keel differs
 - [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/)
-- [Alternatives](https://reyshazni.github.io/keel-kb/concepts/alternatives/)
 
 ## Reference
 

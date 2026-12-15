@@ -84,6 +84,14 @@ class ProvenanceTest(unittest.TestCase):
         self.assertIn(f"{self.raw_b} is captured but no doc cites it", out)
         self.assertNotIn(f"{self.raw_a} is captured", out)
 
+    def test_duplicate_manifest_rows_are_flagged(self) -> None:
+        rows = self.kb.manifest.read_text().splitlines()
+        self.kb.manifest.write_text("\n".join([*rows, rows[1], rows[0]]) + "\n")
+        out = self.lint()
+        self.assertIn(f"{self.raw_a} is listed 2 times in raw/MANIFEST.csv", out)
+        self.assertIn("raw/MANIFEST.csv repeats its header row", out)
+        self.assertNotIn("path listed in MANIFEST but missing", out)
+
     def test_open_conflict_is_flagged(self) -> None:
         self.note("old", "Owner: ops lead.", self.raw_b)
         self.note("new", "Owner: platform lead.", self.raw_b, extra="contradicts: [ops-old]\n")

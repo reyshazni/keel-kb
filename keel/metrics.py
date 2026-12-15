@@ -3,6 +3,7 @@
 import contextlib
 import datetime as dt
 import re
+from dataclasses import dataclass
 
 from keel.errors import KeelError
 from keel.kb import DATE, Doc, Kb
@@ -10,6 +11,9 @@ from keel.search import expand_terms
 from keel.text import fold
 
 ENGINES = frozenset({"keel-sql", "semantic-layer", "sql-view", "external"})
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# A one-statement aggregate: select <measures> from <the rest>, with no group by of its own.
+_AGGREGATE = re.compile(r"^\s*select\s+(.+?)\s+from\s+(.+)$", re.IGNORECASE | re.DOTALL)
 _QUERY = re.compile(r"^## Query\s*$.*?^```[a-z]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 
 
@@ -19,11 +23,24 @@ def metric_query(body: str) -> str:
     return match.group(1).strip() if match else ""
 
 
-def find_metrics(kb: Kb, ref: str) -> list[Doc]:
-    """Return the metric with this id, else each metric whose names cover every term."""
+@dataclass(frozen=True)
+class MetricMatch:
+    """The metrics a reference names, and its other words, which can name a dimension value."""
+
+    docs: list[Doc]
+    extra: list[str]
+
+
+def match_metrics(kb: Kb, ref: str) -> MetricMatch:
+    """Match a metric id, else the metrics whose names cover every word that some metric names."""
     metrics = [d for d in kb.docs() if d.type == "metric"]
     exact = [d for d in metrics if d.id == ref]
-    return exact or _metrics_named_by(metrics, expand_terms(kb, ref))
+    if exact:
+        return MetricMatch(exact, [])
+    groups = expand_terms(kb, ref)
+    named = [g for g in groups if any(_names_every_term(d, [g]) for d in metrics)]
+    extra = [g[0] for g in groups if g not in named]
+    return MetricMatch(_metrics_named_by(metrics, named), extra)
 
 
 def _metrics_named_by(metrics: list[Doc], groups: list[list[str]]) -> list[Doc]:
@@ -61,3 +78,12 @@ def bind_period(query: str, start: str, end: str) -> str:
     check_date(start)
     check_date(end)
     return query.replace("{start}", f"'{start}'").replace("{end}", f"'{end}'")
+
+
+def by_dimension(query: str, dimension: str) -> str | None:
+    """Return the metric query grouped by one column, or None when it cannot be split that way."""
+    match = _AGGREGATE.match(query.rstrip().rstrip(";"))
+    if not _IDENTIFIER.match(dimension) or not match or "group by" in query.lower():
+        return None
+    measures, rest = match.groups()
+    return f"select {dimension}, {measures} from {rest} group by 1 order by 1"  # noqa: S608 - identifier checked, run by the one-SELECT sandbox

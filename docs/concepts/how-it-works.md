@@ -1,78 +1,95 @@
 # How it works
 
+keel-kb is a small CLI over a folder of markdown in git. It holds no LLM, no embeddings, and no API key. Your agent runs `keel`, reads the output, and picks the next step. You decide what is true.
+
 ```mermaid
 flowchart LR
-  IN[Files and chat] -->|ingest, capture| RAW[(raw/<br/>originals, never edited)]
-  RAW -->|agent writes, you approve| KB[(kb/<br/>notes in markdown)]
-  RAW -->|CSV, Excel| DB[(data/kb.duckdb<br/>cache, not in git)]
-  KB -->|keel index| IDX[Indexes and graph]
-  AG[Your agent] -->|search, get, graph| KB
-  AG -->|sql| DB
+  IN[File, chat, old wiki] -->|masking gate| RAW[(raw/<br/>originals + sha256)]
+  RAW -->|PDF, Word, text| DR[inbox/ draft]
+  RAW -->|CSV, Excel| DB[(DuckDB table<br/>+ data card)]
+  DR --> KB[(kb/ notes)]
+  DB --> KB
+  KB -->|lint, review, keel index| IDX[Search index, graph]
+  Q[Question] --> S[keel search --also] --> G[keel get] --> A[Answer with citations]
+  IDX --> S
+  G --> M[keel graph, metric, sql, source] --> A
 ```
 
-## Three layers
-
-| Layer | Path | In git | Who writes it |
+| Layer | Path | In git | Written by |
 |---|---|---|---|
-| Originals | `raw/` | Yes | `keel ingest`, `capture`, and `import` only. A sha256 in `raw/MANIFEST.csv` proves nothing changed |
-| Notes | `kb/` | Yes | Your agent proposes, you approve |
-| Generated | `kb/index.md`, `INDEX.md` per folder, `registry.yaml`, `.index/`, `data/` | Indexes yes, caches no | `keel index`. Never edited by hand |
+| Originals | `raw/` | Yes | `keel ingest`, `capture`, `import` |
+| Notes | `kb/` | Yes | The agent, after your approval |
+| Generated | `kb/index.md`, `INDEX.md`, `registry.yaml`, `.index/`, `data/` | Indexes yes, caches no | `keel index` |
 
-## Two modes
+## Ingest
 
-| | `local` | `git` |
+1. Masking gate. `keel ingest`, `capture`, and `import` scan the input with the masking packs before they store it. Each rule blocks, masks, warns, or does nothing. By default, a secret or card number blocks the file, because `raw/` keeps the original. A blocked secret goes to the keychain.
+2. Originals. keel copies the file into `raw/<domain>/` once and never edits it. `raw/MANIFEST.csv` records its sha256, origin, and time. A new version gets a new dated name. Lint fails when a hash changes.
+3. Tables. A `.csv` or `.xlsx` file loads into DuckDB, an SQL engine inside `keel`, and gets a draft data-dictionary card. `data/kb.duckdb` is a cache outside git. `keel index` rebuilds it from `raw/`.
+4. Documents. A PDF, Word, PowerPoint, or HTML file becomes a markdown draft in `inbox/`, through markitdown (`keel-kb[ingest]`), docling, or pdftotext.
+5. Notes. The agent rewrites the draft as `kb/docs/<domain>/<id>.md`. In `git` mode, a note needs 11 fields, such as `owner`, `review_by`, and `sources`. A note with several sources marks each claim with a footnote to its file in `raw/`.
+6. Lint. `keel lint` checks fields, links, relations, footnotes, raw hashes, and masked data, with zero LLM tokens.
+7. Review. `mode` in `keel.yaml` decides how a change is saved.
+    - `git`: the agent shows the diff and commits after you approve. With a remote, `keel propose` commits on a new branch for a pull request. CI runs `index`, `lint`, `eval`, `upgrade --check`, and `stale`.
+    - `local`: the agent saves directly and says what changed. No history, no CI, and 5 required fields.
+8. Index. `keel index` writes `kb/index.md`, an `INDEX.md` per domain, `registry.yaml`, the search index and graph in `.index/`, and the DuckDB tables.
+
+A write guard hook stops the agent from editing `raw/`, `data/`, `.index/`, generated files, `keel.yaml`, and its own settings.
+
+## Answer
+
+1. Search. The agent runs `keel search "question" --also "other words" --also "more words"`. Each `--also` names the process, system, or rule in other words or another language ([ADR 0012](../adr/0012-agent-written-queries-over-one-index.md)).
+    - SQLite FTS5 selects up to 1,000 candidates (`search.candidates`) in plain `bm25()` order.
+    - keel ranks them by BM25F with a length normalization per field, as in Robertson and Zaragoza 2009, eq. 3.19 to 3.21 ([ADR 0013](../adr/0013-bm25f-ranking-in-fts5.md)). Each field divides its weighted term count by `(1 - b) + b * length / average length`. keel adds the fields, saturates with `k1`, and multiplies by the idf.
+    - Weights: title 5, aliases 4, summary 3, id 3, body 1. Every `b` is 0.75, `k1` is 1.2. A long body does not weaken a title match.
+    - A word matches as a word start, so "refund" finds "refunded". Latin accents do not count. Chinese and Japanese split into 2-character pieces. Glossary aliases join the query. There is no stemmer and no stopword list.
+    - Reciprocal rank fusion merges the lists: rank r adds 1 / (60 + r).
+    - `deprecated` and `superseded` notes score 0.3 times. Ties break on the path, so every run gives the same order.
+    - Without a current `.index/search.sqlite`, search builds the same index in memory.
+2. Weak hits. A hit below `search.weak_score` (3) shows `[weak]`. A merged hit is weak only if it is weak in every list. Before "Not in the KB", the agent reads `kb/index.md` and tries `keel schema`.
+3. Read. `keel get <id>` prints a note under 800 words whole. For a longer note, `--section` prints the section that the snippet names.
+4. Graph. `keel graph neighbors` and `path` follow `part_of`, `depends_on`, `next`, `uses`, `related`, `[[id]]` links, and glossary terms.
+5. Numbers. A metric note fixes the definition and the query. In the demo, November sales are 6,370 USD gross or 4,171 USD net. `keel metric sales --from 2026-11-01 --to 2026-12-01` runs the query in DuckDB, then prints one row per value of each column in `dimensions`. With no fitting metric, the agent runs `keel schema`, then one read-only `keel sql` statement. DuckDB has no access to files or URLs.
+6. Other systems. `keel source` shows pointer cards for data that lives elsewhere, and connector cards for MCP servers and CLIs. No card, no query. See [Connector cards](../reference/doc-format.md#connector-cards).
+7. Cite. Every claim cites a note id linked to its path. A number names its metric and period. The note's `sources` lead to the original in `raw/`.
+
+## How keel steers the agent
+
+keel does not run its own agent. It adds four layers to the agent you already use:
+
+| Layer | What it is | Example |
 |---|---|---|
-| Saving | The agent writes the file and reports the change | The agent shows a diff, you approve, it commits |
-| History and undo | None built in. Use your own backups | Full history, review, and revert |
-| Required note fields | 5 | 11, for ownership and review dates |
-| Checks in CI | No | Yes |
+| Instructions | `AGENTS.md` and the `kb-*` skills that `keel upgrade` writes | The answer protocol: search, read, check the readings, cite |
+| Enforcement | A hook the agent cannot skip, and an allowlist of keel commands | The write guard blocks edits to `raw/`, `keel.yaml`, and the agent's own settings |
+| Tools | The keel commands | `search`, `get`, `graph`, `metric`, `sql`, `source` |
+| Steering output | Hints in the tool output, at the moment the agent decides | A weak search says to read `kb/index.md` first. `keel metric` lists each reading of a question and says whether they differ |
 
-Set it with `mode` in `keel.yaml`. Everything else works the same. To change it later, run `keel mode git` or `keel mode local`, see [Switch between local and git](../guides/switch-mode.md).
+Models often skip a rule that lives only in their instructions, so each important rule appears twice: in `AGENTS.md`, and in the output of the tool where it applies. See [ADR 0014](../adr/0014-ambiguous-questions.md).
 
-## Agent-native
+## Compared with other tools
 
-keel-kb holds no LLM. Your agent runs `keel` in a loop: search, read one section, follow a link, query a table, then answer. Other tools, such as OpenKB, Onyx, or RAGFlow, hold the LLM inside the app and answer in one retrieve-then-generate step.
+| Tool | Storage | How it answers | Who writes | License |
+|---|---|---|---|---|
+| keel-kb | Markdown in git, originals kept | Your agent: BM25F, graph, SQL | Agent proposes, you approve | MIT |
+| [OpenKB](https://github.com/VectifyAI/OpenKB) | Originals, LLM-written wiki | The LLM navigates the wiki | The LLM | Apache-2.0 |
+| [Karpathy LLM wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) | Originals, LLM-written wiki | The LLM reads an index | The LLM | A pattern |
+| [Basic Memory](https://github.com/basicmachines-co/basic-memory) | Markdown, SQLite index | Full text plus vectors | MCP tools | AGPL-3.0 |
+| [qmd](https://github.com/tobi/qmd) | Markdown, SQLite index | BM25, embeddings, reranker | You | MIT |
+| [GraphRAG](https://github.com/microsoft/graphrag) | LLM-built graph | Community summaries | Batch pipeline | MIT |
+| [Obsidian](https://obsidian.md/license), [Logseq](https://github.com/logseq/logseq) | Markdown | App search | You | Proprietary, AGPL-3.0 |
 
-| | Agent-native (keel-kb) | App with its own LLM |
+Rows were checked against each project's page on 2026-12-14. Obsidian and Logseq open a keel-kb folder as it is.
+
+## Trade-offs
+
+| Limit | Effect | Pick instead |
 |---|---|---|
-| API key in the KB | None | One per app |
-| Steps per answer | Several, chosen by the agent | Usually one |
-| Source of an answer | The note itself, cited by id | Retrieved chunks |
-| Cost and speed per question | Higher, slower | Lower, faster |
-| Users | Anyone with an agent | Anyone with a browser |
+| No embeddings | Misses some questions worded unlike the note ([benchmark](benchmark.md)) | qmd |
+| No web UI | You work through an agent or a terminal | Obsidian, Logseq |
+| One KB per audience | Git has no per-file read permission | Onyx, RAGFlow |
+| macOS and Linux only | No Windows support yet | |
+| Slows past about 10,000 notes | See [Scale](benchmark.md#scale) | Onyx, RAGFlow |
+| Regex masking | Finds common formats only. Read every change | |
+| An agent per answer | More steps and tokens than one retrieve-then-generate call | An app with its own LLM |
 
-## Search
-
-`keel search` scores notes on matches in the title, aliases, summary, id, and body. The glossary adds synonyms in every configured language. Each term counts by how rare it is in the KB (BM25 IDF), so "refund" outweighs "the". `keel index` builds a BM25 index in `.index/search.sqlite` (SQLite FTS5), and search reads only the top 200 candidates from it. When a note is newer than the index, or a note was added, removed, or renamed after it, search scans the files instead. Accents on Latin letters do not count, so `garantia` finds `garantía`. Ties break on the note id, so the ranking is the same on every run. Chinese and Japanese text, which has no spaces, is split into overlapping 2-character pieces, the usual approach for these scripts. There are no embeddings. See [the benchmark](benchmark.md) for what this costs on paraphrased questions.
-
-## Tables and git
-
-DuckDB is an SQL engine that runs inside `keel`, with no server. It reads CSV and Excel directly.
-
-- The CSV or Excel file is the source of truth. It lives in `raw/` and in git.
-- A data-dictionary card in `kb/data-dictionary/` names the table and explains its columns. Search finds tables through it.
-- `data/kb.duckdb` is a cache. It stays out of git because it is binary, changes on every rebuild, and repeats the CSV. `keel index` rebuilds it.
-
-## Metrics
-
-The hard part of "how much were sales in November?" is the definition: gross or net, which date, which channels. In the demo the answer is 6,370 USD gross or 4,171 USD net. A metric note states the definition and the query once. `keel metric` runs it, or points to the system that holds the data, such as a dbt semantic layer or a database view.
-
-Research points the same way: when the meaning of a metric is defined up front, LLM answers to business questions get much more accurate. See the [dbt Labs 2026 benchmark](https://docs.getdbt.com/blog/semantic-layer-vs-text-to-sql-2026) (vendor-run, 11 questions) and [Rumiantsau and Fokeev 2026](https://arxiv.org/abs/2604.25149) (+17 to +23 points on 100 questions).
-
-## External tools
-
-keel-kb does not connect to other systems. Your agent does, with its own connectors: MCP servers or CLIs for databases, warehouses, dashboards, or clusters. keel-kb holds a connector card for each one: what it reaches, how to query it, and its rules. The agent reads the card before it uses the tool, and writes the card first if none exists. See [Connector cards](../reference/doc-format.md#connector-cards).
-
-## Graph
-
-Notes link to each other in their frontmatter: `part_of`, `depends_on`, `next`, `uses`, `related`. Inline `[[id]]` links and glossary terms add more edges. `keel graph` answers "what comes next" and "what does this depend on". See [Doc format](../reference/doc-format.md).
-
-## Checks
-
-| Check | Command | Runs in CI |
-|---|---|---|
-| Frontmatter, links, relations, raw hashes, personal data | `keel lint` | Yes |
-| Search finds the right notes for known questions | `keel eval` | Yes |
-| Notes due for review | `keel stale` | Weekly |
-
-All checks use zero LLM tokens.
+The core is a Python package with one dependency, DuckDB. There is no server and no account. If keel-kb goes away, your notes stay plain markdown in git.

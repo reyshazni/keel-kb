@@ -240,6 +240,24 @@ class SyncTest(unittest.TestCase):
         self.assertIn("staying on kb/b", out)
         self.assertEqual(git(self.bob, "branch", "--show-current").strip(), "kb/b")
 
+    def test_a_conflict_report_says_sync_switched_to_main(self) -> None:
+        write_note(self.bob, "b", "from bob")
+        keel("-C", str(self.bob), "propose", "--branch", "kb/b")
+        git(self.bob, "push", "-q", "-u", "origin", "kb/b")
+        git(self.bob, "switch", "-q", "main")
+        write_note(self.bob, "x", "bob's version")
+        commit_all(self.bob, "docs: add ops-x")
+        git(self.bob, "switch", "-q", "kb/b")
+        git(self.alice, "fetch", "-q")
+        git(self.alice, "merge", "-q", "--no-edit", "origin/kb/b")
+        write_note(self.alice, "x", "alice's version")
+        commit_all(self.alice, "docs: add ops-x")
+        git(self.alice, "push", "-q")
+        code, out = self.sync()
+        self.assertEqual(code, 1, out)
+        self.assertIn("kb/b is merged or closed: switched to main", out)
+        self.assertIn("ops-x.md", out)
+
     def test_a_new_branch_that_was_never_pushed_stays(self) -> None:
         git(self.bob, "switch", "-q", "-c", "work")
         code, out = self.sync()

@@ -26,7 +26,7 @@ from keel.db import has_duckdb
 from keel.errors import KeelError
 from keel.evals import run_eval
 from keel.fts import FILE, SearchIndex
-from keel.kb import FORMAT, PACKAGE, Config, Kb, find_home
+from keel.kb import API_VERSION, PACKAGE, Config, Kb, find_home
 from keel.lint import lint, read_manifest
 from keel.pii import load_pii
 from keel.search import search
@@ -117,7 +117,7 @@ def _environment(report: Report) -> None:
     report.fact("terminal", "yes" if sys.stdout.isatty() else "no")
     report.fact("duckdb", _module_version("duckdb"))
     report.fact("docling (ingest extra)", _module_version("docling"))
-    for binary in ("git", "uv", "rg", "gh"):
+    for binary in ("git", "uv", "gh"):
         report.fact(binary, _version(binary))
     for agent, binary in ((a.name, a.binary) for a in REGISTRY.values()):
         report.fact(f"agent {agent}", _version(binary))
@@ -184,14 +184,15 @@ def _kb_checks(report: Report, kb: Kb) -> None:
 
 def _config_facts(report: Report, config: Config) -> None:
     report.fact("kb mode", config.mode)
-    report.fact("kb format", f"{config.format} (keel reads up to {FORMAT})")
+    report.fact(
+        "kb apiVersion", f"keel/v{config.api_version} (keel reads up to keel/v{API_VERSION})"
+    )
     report.fact("kb agents", ", ".join(config.agents) or "none")
-    report.fact("kb languages", ", ".join(config.languages))
     report.fact("kb domains", f"{len(config.domains)} listed")
     report.fact("kb repos", f"{len(config.repos)} listed")
-    report.fact(
-        "kb pii", f"packs {', '.join(config.pii_packs)}, {config.pii_errors}/{config.pii_warnings}"
-    )
+    masking = config.masking
+    packs = ", ".join(masking.packs)
+    report.fact("kb masking", f"packs {packs}, {masking.errors}/{masking.warnings}")
     report.fact("kb review", f"{config.review_months} months, max {config.max_classification}")
 
 
@@ -327,9 +328,10 @@ def _index(report: Report, kb: Kb) -> None:
 def _search_index(report: Report, kb: Kb) -> None:
     if not (kb.index_dir / FILE).is_file():
         report.check("warn", "index", "no search index, so search scans every file", "keel index")
-    elif SearchIndex.open(kb) is None:
+    elif (index := SearchIndex.open(kb)) is None:
         report.check("warn", "index", "search index is older than the notes", "keel index")
     else:
+        index.close()
         report.check("ok", "index", "search index is current")
 
 
@@ -504,7 +506,7 @@ def _redact(text: str, kb: Kb | None) -> str:
     for value, label in sorted(names, key=lambda pair: -len(pair[0])):
         if len(value) >= MIN_NAME:
             text = re.sub(rf"(?<![\w.-]){re.escape(value)}(?![\w-])", label, text)
-    scanner = load_pii((PACKAGE / "pii",), ("default", "contact", "infra", "id"))
+    scanner = load_pii((PACKAGE / "pii",), ("secrets", "payment", "contact", "infra", "indonesia"))
     return scanner.mask(text, {r.label for r in scanner.rules})
 
 

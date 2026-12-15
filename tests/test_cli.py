@@ -17,7 +17,7 @@ from keel.db import has_duckdb
 from keel.ingest import capture, relink_images
 from keel.kb import PACKAGE, PINNED_REPO, Doc, Kb
 from keel.lint import missing_fields
-from keel.metrics import metric_query
+from keel.metrics import by_dimension, metric_query
 from keel.pii import Finding, load_pii
 from keel.search import search
 from keel.text import term_pattern, tokenize
@@ -85,6 +85,13 @@ class SafetyTest(unittest.TestCase):
         code, out = run("sql", "select 'a--b;c' as x")
         self.assertEqual(code, 0)
         self.assertIn("a--b;c", out)
+
+    @unittest.skipUnless(HAS_DB, "needs duckdb and bin/keel index")
+    def test_numbers_name_their_data_card(self) -> None:
+        card = "[`data-orders`](kb/data-dictionary/data-orders.md)"
+        self.assertIn(card, run("sql", "select count(*) from orders")[1])
+        out = run("metric", "net", "sales", "--from", "2026-11-01", "--to", "2026-12-01")[1]
+        self.assertIn(f"[`sales-net-sales`](kb/metrics/sales-net-sales.md), {card}", out)
 
 
 class LauncherTest(unittest.TestCase):
@@ -335,6 +342,35 @@ class MetricTest(unittest.TestCase):
         code, out = run("metric", "sales-net-sales", "--from", "2026-11-01", "--to", "2026-12-01")
         self.assertEqual(code, 0)
         self.assertIn("4171.0", out)
+
+    @unittest.skipUnless(HAS_DB, "needs duckdb and bin/keel index")
+    def test_every_match_runs_with_a_row_per_channel(self) -> None:
+        code, out = run("metric", "sales", "--from", "2026-11-01", "--to", "2026-12-01")
+        self.assertEqual(code, 0, out)
+        self.assertIn("6370.0", out)
+        self.assertIn("4171.0", out)
+        self.assertIn("store\t2288.0", out)
+        self.assertIn("web\t1883.0", out)
+
+    @unittest.skipUnless(HAS_DB, "needs duckdb and bin/keel index")
+    def test_a_word_that_names_a_dimension_value_is_a_reading(self) -> None:
+        code, out = run("metric", "store", "sales", "--from", "2026-11-01", "--to", "2026-12-01")
+        self.assertEqual(code, 0, out)
+        self.assertIn("sales-net-sales, channel = store: 2288.0", out)
+        self.assertIn("sales-net-sales, everything: 4171.0  (leaves out: store)", out)
+        self.assertLess(out.index("channel = store: 2288.0"), out.index("everything: 4171.0"))
+        self.assertIn("The readings give different numbers", out)
+        code, out = run("metric", "net", "sales", "--from", "2026-11-01", "--to", "2026-12-01")
+        self.assertNotIn("Readings of the question", out)
+
+    def test_a_dimension_splits_only_a_plain_aggregate(self) -> None:
+        query = "select sum(x) as value from t where d >= '2026-11-01'"
+        self.assertEqual(
+            by_dimension(query, "channel"),
+            "select channel, sum(x) as value from t where d >= '2026-11-01' group by 1 order by 1",
+        )
+        self.assertIsNone(by_dimension(query + " group by y", "channel"))
+        self.assertIsNone(by_dimension(query, "channel; drop table t"))
 
     def test_metric_query_is_read(self) -> None:
         doc = Doc.load(KB.kb / "metrics" / "sales-net-sales.md")

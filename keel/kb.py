@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from functools import cached_property
 from pathlib import Path
 from typing import Self
@@ -16,11 +16,10 @@ from keel.agents import AGENTS
 from keel.errors import KeelError
 from keel.frontmatter import Meta, as_list, parse_frontmatter
 from keel.pii import ACTIONS, MASK_STYLES, Finding, Level, Masking, PiiScanner, load_pii
-from keel.text import STOPWORDS_BY_LANG
 
 PACKAGE = Path(__file__).resolve().parent
 CONFIG = "keel.yaml"
-FORMAT = 1
+API_VERSION = 1  # keel.yaml apiVersion keel/v1, the layout of the KB this keel reads
 MODES = ("git", "local")
 # Lowest to highest. "restricted" never lives in a KB.
 CLASSIFICATIONS = ("public", "internal", "confidential")
@@ -97,10 +96,128 @@ def _items(raw: Meta, key: str, default: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(as_list(raw[key])) if key in raw else default
 
 
+def _number(raw: Meta, key: str, default: float) -> float:
+    """Read a number of 0 or more, such as 0.3, or name the key that holds something else."""
+    text = _text(raw, key, str(default))
+    try:
+        value = float(text)
+    except ValueError:
+        value = -1.0
+    if value < 0:
+        msg = f"keel.yaml {key}: must be a number of 0 or more"
+        raise KeelError(msg)
+    return value
+
+
+@dataclass(frozen=True)
+class SearchSettings:
+    """How keel search ranks, each read from the search: block of keel.yaml."""
+
+    results: int = 5  # hits shown when -n is not given
+    weak_score: float = 3  # a hit below this BM25F score is marked weak
+    rrf_k: int = 60  # merging --also queries: rank r in one list adds 1 / (rrf_k + r)
+    # BM25F field weights: a match in the field counts this many body matches (docs/adr/0013).
+    title_weight: float = 5
+    alias_weight: float = 4
+    summary_weight: float = 3
+    id_weight: float = 3
+    # Length normalization per field, 0 (none) to 1 (full), and term saturation k1.
+    title_b: float = 0.75
+    alias_b: float = 0.75
+    summary_b: float = 0.75
+    id_b: float = 0.75
+    body_b: float = 0.75
+    k1: float = 1.2
+    candidates: int = 1000  # docs that plain bm25() hands to BM25F per search
+    inactive_factor: float = 0.3  # score multiplier for deprecated and superseded docs
+
+    @classmethod
+    def load(cls, raw: Meta) -> Self:
+        values: dict[str, float] = {}
+        for field in fields(cls):
+            key, default = f"search.{field.name}", getattr(cls, field.name)
+            if isinstance(default, int):
+                values[field.name] = _whole(raw, key, default, 1)
+            else:
+                values[field.name] = _number(raw, key, default)
+        return cls(**values)  # type: ignore[arg-type]
+
+
+# keel 0.0.x keys and pack names, read until keel migrate rewrites keel.yaml.
+LEGACY_KEYS = {
+    "pii_packs": "masking.packs",
+    "pii_errors": "masking.errors",
+    "pii_warnings": "masking.warnings",
+    "pii_mask": "masking.style",
+    "pii_mask_keep": "masking.keep",
+    "pii_allow": "masking.allow",
+}
+LEGACY_PACKS = {"default": ("secrets", "payment"), "id": ("indonesia",)}
+
+
+def legacy_keys(raw: Meta) -> list[str]:
+    """Return the keel.yaml keys of keel 0.0.x that keel migrate rewrites."""
+    return [key for key in (*LEGACY_KEYS, "languages", "format") if key in raw]
+
+
+def current_packs(names: tuple[str, ...]) -> tuple[str, ...]:
+    """Translate the pack names of keel 0.0.x, such as default, to the current ones."""
+    return tuple(dict.fromkeys(n for name in names for n in LEGACY_PACKS.get(name, (name,))))
+
+
+def _with_current_keys(raw: Meta) -> Meta:
+    """Read old pii_* keys as their masking.* keys when the masking block does not set them."""
+    current = dict(raw)
+    for old, new in LEGACY_KEYS.items():
+        if old in raw and new not in raw:
+            current[new] = raw[old]
+    return current
+
+
+@dataclass(frozen=True)
+class MaskingSettings:
+    """What keel does with secrets and personal data, read from the masking: block of keel.yaml."""
+
+    packs: tuple[str, ...] = ("secrets", "payment")
+    errors: str = "block"  # what an error rule (secrets, card numbers) does on a match
+    warnings: str = "warn"  # what a warning rule (emails, IPs) does on a match
+    style: str = "label"  # how a masked value looks
+    keep: int = 3  # characters the keep-ends style leaves at each end
+    allow: tuple[str, ...] = ()  # path or path#rule entries that accept a false positive
+
+    @classmethod
+    def load(cls, raw: Meta) -> Self:
+        raw = _with_current_keys(raw)
+        return cls(
+            packs=current_packs(_items(raw, "masking.packs", cls.packs)),
+            errors=_text(raw, "masking.errors", cls.errors),
+            warnings=_text(raw, "masking.warnings", cls.warnings),
+            style=_text(raw, "masking.style", cls.style),
+            keep=_whole(raw, "masking.keep", cls.keep),
+            allow=tuple(as_list(raw.get("masking.allow"))),
+        )
+
+    def __post_init__(self) -> None:
+        _check_choice("masking.errors", self.errors, ACTIONS)
+        _check_choice("masking.warnings", self.warnings, ACTIONS)
+        _check_choice("masking.style", self.style, MASK_STYLES)
+
+
 def _check_choice(key: str, value: str, choices: tuple[str, ...]) -> None:
     if value not in choices:
         msg = f"keel.yaml {key} must be one of {', '.join(choices)}"
         raise KeelError(msg)
+
+
+def _api_version(raw: Meta) -> int:
+    """Read apiVersion, such as keel/v1. A keel 0.0.x keel.yaml has format: 1 instead."""
+    if "apiVersion" not in raw:
+        return _whole(raw, "format", API_VERSION)
+    found = re.fullmatch(r"keel/v(\d+)", _text(raw, "apiVersion", ""))
+    if not found:
+        msg = "keel.yaml apiVersion must look like keel/v1"
+        raise KeelError(msg)
+    return int(found.group(1))
 
 
 @dataclass(frozen=True)
@@ -108,19 +225,15 @@ class Config:
     name: str
     kb_root: str
     mode: str
-    languages: tuple[str, ...]
     domains: tuple[str, ...]
-    pii_packs: tuple[str, ...]
     review_months: int
-    format: int
+    api_version: int
     max_classification: str
-    pii_errors: str
-    pii_warnings: str
-    pii_mask: str
-    pii_mask_keep: int
     agents: tuple[str, ...] = AGENTS
     repos: tuple[str, ...] = ()
-    pii_allow: tuple[str, ...] = ()
+    search: SearchSettings = SearchSettings()
+    masking: MaskingSettings = MaskingSettings()
+    legacy: tuple[str, ...] = ()  # keys of keel 0.0.x still in keel.yaml
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -131,19 +244,15 @@ class Config:
             name=_text(raw, "name", "Knowledge base"),
             kb_root=_text(raw, "kb_root", "."),
             mode=_text(raw, "mode", "git"),
-            languages=tuple(as_list(raw.get("languages")) or ["en"]),
             domains=tuple(as_list(raw.get("domains"))),
-            pii_packs=_items(raw, "pii_packs", ("default",)),
             review_months=_whole(raw, "review_months", _DEFAULT_REVIEW_MONTHS, 1),
-            format=_whole(raw, "format", FORMAT),
+            api_version=_api_version(raw),
             max_classification=_text(raw, "max_classification", "confidential"),
-            pii_errors=_text(raw, "pii_errors", "block"),
-            pii_warnings=_text(raw, "pii_warnings", "warn"),
-            pii_mask=_text(raw, "pii_mask", "label"),
-            pii_mask_keep=_whole(raw, "pii_mask_keep", 3),
             agents=_items(raw, "agents", AGENTS),
             repos=tuple(as_list(raw.get("repos"))),
-            pii_allow=tuple(as_list(raw.get("pii_allow"))),
+            search=SearchSettings.load(raw),
+            masking=MaskingSettings.load(raw),
+            legacy=tuple(legacy_keys(raw)),
         )
 
     def __post_init__(self) -> None:
@@ -151,14 +260,11 @@ class Config:
         if self.mode not in MODES:
             msg = f"keel.yaml mode must be git or local, got '{self.mode}'"
             raise KeelError(msg)
-        _check_choice("pii_errors", self.pii_errors, ACTIONS)
-        _check_choice("pii_warnings", self.pii_warnings, ACTIONS)
-        _check_choice("pii_mask", self.pii_mask, MASK_STYLES)
         check_agents(self.agents, "keel.yaml agents")
         _check_choice("max_classification", self.max_classification, CLASSIFICATIONS)
-        if self.format > FORMAT:
-            msg = f"this KB uses format {self.format}, keel reads up to {FORMAT}. "
-            msg += "Run: uv tool upgrade keel-kb"
+        if self.api_version > API_VERSION:
+            msg = f"this KB uses apiVersion keel/v{self.api_version}, "
+            msg += f"keel reads up to keel/v{API_VERSION}. Run: uv tool upgrade keel-kb"
             raise KeelError(msg)
 
 
@@ -287,10 +393,10 @@ class Kb:
         return self.data / "kb.duckdb"
 
     def pii_scan(self, text: str, *rels: str) -> list[Finding]:
-        """Scan text for PII, minus what pii_allow in keel.yaml accepts for any of these paths."""
+        """Scan text for sensitive data, minus what masking.allow accepts for any of these paths."""
 
         def allowed(label: str) -> bool:
-            for entry in self.config.pii_allow:
+            for entry in self.config.masking.allow:
                 path, _, accepted = entry.partition("#")
                 if path.strip() in rels and accepted.strip() in {"", label}:
                     return True
@@ -312,20 +418,12 @@ class Kb:
         return sorted({p.stem for d in folders if d.is_dir() for p in d.glob("*.md")})
 
     @cached_property
-    def stopwords(self) -> frozenset[str]:
-        empty: frozenset[str] = frozenset()
-        return empty.union(*(STOPWORDS_BY_LANG.get(lang, empty) for lang in self.config.languages))
-
-    @cached_property
     def pii(self) -> PiiScanner:
-        actions: dict[Level, str] = {
-            "error": self.config.pii_errors,
-            "warn": self.config.pii_warnings,
-        }
-        masking = Masking(self.config.pii_mask, self.config.pii_mask_keep)
-        return load_pii(
-            (self.home / "pii", PACKAGE / "pii"), self.config.pii_packs, actions, masking
-        )
+        settings = self.config.masking
+        actions: dict[Level, str] = {"error": settings.errors, "warn": settings.warnings}
+        # masking/ holds a team's own packs; pii/ is where keel 0.0.x kept them.
+        folders = (self.home / "masking", self.home / "pii", PACKAGE / "pii")
+        return load_pii(folders, settings.packs, actions, Masking(settings.style, settings.keep))
 
     def rel(self, path: Path) -> str:
         """Path relative to kb_root, as stored in indexes and the manifest."""
@@ -364,8 +462,7 @@ class Kb:
 
     def search_paths(self) -> list[Path]:
         """Doc paths that search covers: every doc outside archive/ except the glossary."""
-        glossary = self.glossary_path.resolve()
-        return [p for p in self.doc_paths() if p.resolve() != glossary]
+        return [p for p in self.doc_paths() if p != self.glossary_path]
 
     def docs(self, *, include_archive: bool = False) -> list[Doc]:
         return [Doc.load(p) for p in self.doc_paths(include_archive=include_archive)]
