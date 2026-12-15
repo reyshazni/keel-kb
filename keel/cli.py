@@ -16,7 +16,7 @@ from keel.evals import run_eval
 from keel.importer import Importer
 from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
-from keel.kb import AGENTS, EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
+from keel.kb import AGENTS, CONFIG, EXTERNAL_SOURCE, MODES, Config, Doc, Kb, find_home, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_date, find_metrics, metric_query
 from keel.propose import propose, sync, sync_abort, sync_continue
@@ -413,8 +413,12 @@ def _init_choices(args: argparse.Namespace) -> tuple[str, tuple[str, ...]]:
                     "Shared KB: keep every agent your team uses, so each teammate's agent works"
                 )
             agents = ",".join(ui.choose_many("Agents?", AGENTS, AGENTS))
-    names = tuple(a.strip() for a in (agents or ",".join(AGENTS)).split(",") if a.strip())
-    return mode or "git", names
+    names = (",".join(AGENTS) if agents is None else agents).split(",")
+    unique = tuple(dict.fromkeys(a.strip() for a in names if a.strip()))
+    if not unique:
+        msg = f"--agents: name at least one of {', '.join(AGENTS)}"
+        raise KeelError(msg)
+    return mode or "git", unique
 
 
 def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
@@ -425,7 +429,11 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
             for c in workspace.workspace(kb, check=args.check)[1]
         ]
     for change in changes:
-        print(change.diff() or f"new file: {change.path}")
+        print(
+            (change.diff() or f"new file: {change.path}")
+            if change.new
+            else f"removed: {change.path}"
+        )
     if not changes:
         print(f"Files keel manages are current for keel {__version__}.")
         return 0
@@ -439,8 +447,10 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _workspace(kb: Kb, args: argparse.Namespace) -> int:
-    cloned, changes = workspace.workspace(kb, check=args.check)
+    cloned, changes, skipped = workspace.workspace(kb, check=args.check)
     root = kb.home.parent
+    for line in skipped:
+        ui.warn(f"skipped {line}")
     for name in cloned:
         ui.ok(f"cloned {name}")
     if args.check:
@@ -464,15 +474,11 @@ def _hook(args: argparse.Namespace) -> int:
     except ValueError:
         print("keel hook: no JSON on stdin", file=sys.stderr)
         return 1
-    # Antigravity sends toolCall and ignores exit codes, so it gets a JSON decision.
-    antigravity = isinstance(event.get("toolCall"), dict)
-    call = event["toolCall"] if antigravity else {}
-    tool = call.get("name", "") if antigravity else event.get("tool_name", "")
-    tool_input = (call.get("args") if antigravity else event.get("tool_input")) or {}
-    cwd = Path(event.get("cwd") or Path.cwd())
-    # Antigravity runs hooks in the folder of hooks.json, so -C is relative to the agent's cwd.
-    folder = cwd / args.folder if args.folder else None
-    reason = _hook_reason(folder, cwd, tool, tool_input)
+    try:
+        reason, antigravity = _hook_event(event, args.folder)
+    except (TypeError, ValueError):
+        print("keel hook: unexpected input", file=sys.stderr)
+        return 1
     if reason is None:
         return 0
     if antigravity:
@@ -482,13 +488,45 @@ def _hook(args: argparse.Namespace) -> int:
     return 2
 
 
+def _hook_event(event: object, folder: Path | None) -> tuple[str | None, bool]:
+    """Return why the event's tool call must be blocked, and whether it came from Antigravity."""
+    if not isinstance(event, dict):
+        raise TypeError(event)
+    # Antigravity sends toolCall and ignores exit codes, so it gets a JSON decision.
+    antigravity = "toolCall" in event
+    call = event["toolCall"] if antigravity else event
+    if not isinstance(call, dict):
+        raise TypeError(call)
+    tool = call.get("name" if antigravity else "tool_name") or ""
+    tool_input = call.get("args" if antigravity else "tool_input") or {}
+    cwd = Path(event.get("cwd") or Path.cwd())
+    if not isinstance(tool, str) or not isinstance(tool_input, dict):
+        raise TypeError(tool_input)
+    return _hook_reason(_hook_folder(folder, cwd), cwd, tool, tool_input), antigravity
+
+
+def _hook_folder(folder: Path | None, cwd: Path) -> Path | None:
+    """Find -C from the agent's cwd or a parent of it, then from keel's own cwd."""
+    # Antigravity runs hooks in the folder of hooks.json, and agents cd into code repositories.
+    if folder is None:
+        return None
+    for base in (cwd, *cwd.parents, Path.cwd()):
+        if (base / folder / CONFIG).is_file():
+            return base / folder
+    return cwd / folder
+
+
 def _hook_reason(
     folder: Path | None, cwd: Path, tool: str, tool_input: dict[str, Any]
 ) -> str | None:
     try:
-        kb = Kb.load(folder or cwd)
+        home = find_home(folder or cwd)
     except KeelError:
         return None
+    try:
+        kb = Kb(home, Config.load(home / CONFIG))
+    except (KeelError, ValueError) as e:
+        return f"{CONFIG} does not load: {e}. Fix it, then retry"
     return guard.check_tool_call(kb, tool, tool_input, cwd)
 
 

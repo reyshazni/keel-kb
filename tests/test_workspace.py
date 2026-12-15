@@ -108,6 +108,37 @@ class WorkspaceTest(unittest.TestCase):
         for path in ("payments-service/data/seed.sql", "payments-service/AGENTS.md"):
             self.assertFalse(blocked(path), path)
 
+    def test_one_workspace_per_folder(self) -> None:
+        other = self.root / "client-kb"
+        keel("init", str(other), "--mode", "local")
+        keel("-C", str(self.kb_home), "workspace")
+        code, out = keel("-C", str(other), "workspace")
+        self.assertEqual(code, 1)
+        self.assertIn("workspace of team-kb/", out)
+        keel("-C", str(other), "upgrade")
+        self.assertIn("-C team-kb hook", (self.root / ".claude" / "settings.json").read_text())
+
+    def test_kb_folder_names_that_break_hooks_are_refused(self) -> None:
+        for name in ("my kb", 'q"kb'):
+            home = Path(self.tmp.name) / name / name
+            keel("init", str(home), "--mode", "local")
+            code, out = keel("-C", str(home), "workspace")
+            self.assertEqual(code, 1, name)
+            self.assertIn("rename the folder", out)
+            self.assertFalse((home.parent / ".claude").exists())
+
+    def test_repositories_that_cannot_be_cloned_are_named(self) -> None:
+        (self.root / "notes").mkdir()
+        urls = (
+            "https://example.com/team-kb, https://example.com/notes, https://example.com/notes.git"
+        )
+        config = self.kb_home / "keel.yaml"
+        config.write_text(config.read_text().replace("repos: []", f"repos: [{urls}]"))
+        _, out = keel("-C", str(self.kb_home), "workspace", "--check")
+        self.assertIn("team-kb/ is the KB folder", out)
+        self.assertIn("notes/ exists and is not a git repository", out)
+        self.assertIn("another repository in keel.yaml uses notes/", out)
+
     def test_upgrade_refreshes_the_workspace(self) -> None:
         keel("-C", str(self.kb_home), "workspace")
         agents_md = self.root / "AGENTS.md"
