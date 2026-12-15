@@ -29,6 +29,23 @@ def keel(*argv: str) -> tuple[int, str]:
 
 
 HAS_DUCKDB = has_duckdb()
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.com",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.com",
+}
+
+
+def git_kb(home: Path) -> list[str]:
+    """Make an indexed git-mode KB with a first commit; return the git command for it."""
+    keel("init", str(home), "--mode", "git")
+    git = ["git", "-C", str(home), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+    keel("-C", str(home), "index")
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "init"], check=True)
+    return git
 
 
 class InitTest(unittest.TestCase):
@@ -263,11 +280,7 @@ class ProposeTest(unittest.TestCase):
     def test_propose_commits_only_kb_paths_on_a_branch(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "kb"
-            keel("init", str(home), "--mode", "git")
-            git = ["git", "-C", str(home), "-c", "user.name=t", "-c", "user.email=t@example.com"]
-            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
-            subprocess.run([*git, "add", "-A"], check=True)
-            subprocess.run([*git, "commit", "-q", "-m", "init"], check=True)
+            git = git_kb(home)
             note = (
                 "id: ops-a\ntitle: A\nsummary: s\ntype: note\ndomain: ops\nowner: me\nstatus: draft"
             )
@@ -277,9 +290,7 @@ class ProposeTest(unittest.TestCase):
             (home / "kb" / "docs" / "ops" / "a.md").write_text(f"---\n{note}\n---\n\nx\n")
             (home / "scratch.txt").write_text("not knowledge")
             subprocess.run([*git, "add", "scratch.txt"], check=True)
-            env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com"}
-            env |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
-            with unittest.mock.patch.dict("os.environ", env):
+            with unittest.mock.patch.dict("os.environ", GIT_ENV):
                 code, out = keel(
                     "-C", str(home), "propose", "--branch", "kb/a",
                     "--summary", "added A, source: chat", "--summary", "limit 200 to 300",
@@ -299,18 +310,10 @@ class ProposeTest(unittest.TestCase):
     def test_a_failed_propose_goes_back_and_can_be_retried(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "kb"
-            keel("init", str(home), "--mode", "git")
-            git = ["git", "-C", str(home), "-c", "user.name=t", "-c", "user.email=t@example.com"]
-            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
-            keel("-C", str(home), "index")
-            subprocess.run([*git, "add", "-A"], check=True)
-            subprocess.run([*git, "commit", "-q", "-m", "init"], check=True)
-            env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com"}
-            env |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
-            branches = [*git, "branch", "--format=%(refname:short)"]
+            branches = [*git_kb(home), "branch", "--format=%(refname:short)"]
 
             def run() -> tuple[int, str, str]:
-                with unittest.mock.patch.dict("os.environ", env):
+                with unittest.mock.patch.dict("os.environ", GIT_ENV):
                     code, out = keel("-C", str(home), "propose", "--branch", "kb/a")
                 now = subprocess.run(branches, capture_output=True, text=True, check=True)
                 return code, out, now.stdout.strip()
