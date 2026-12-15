@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 Level = Literal["error", "warn"]
 ACTIONS = ("block", "mask", "warn", "off")
 MASK_STYLES = ("label", "stars", "keep-ends", "redact")
-CHECKS = ("luhn", "iban")
+CHECKS = ("luhn", "iban", "nik")
 _LUHN_DOUBLE_OVER = 9
 _IBAN_MOVED = 4
 _RULE_FIELDS = (2, 4)
@@ -43,10 +43,27 @@ def iban(text: str) -> bool:
     return int("".join(str(int(c, 36)) for c in moved)) % 97 == 1
 
 
+# Indonesian province codes, the first 2 digits of a NIK (Kemendagri).
+_PROVINCES = frozenset(
+    "11 12 13 14 15 16 17 18 19 21 31 32 33 34 35 36 51 52 53 61 62 63 64 65 "
+    "71 72 73 74 75 76 81 82 91 92 93 94 95 96 97".split()
+)
+_WOMAN_DAY = 40  # a NIK adds 40 to the birth day of a woman
+
+
+def nik(digits: str) -> bool:
+    """Tell a real NIK by its layout: province, district, birth day and month, then a serial."""
+    day, month = int(digits[6:8]), int(digits[8:10])
+    day -= _WOMAN_DAY if day > _WOMAN_DAY else 0
+    real_day, real_month = 1 <= day <= 31, 1 <= month <= 12  # noqa: PLR2004
+    return digits[:2] in _PROVINCES and real_day and real_month and digits[12:] != "0000"
+
+
 # The checksum each check name runs on a match, so a random number does not count as a hit.
 _VALID: dict[str, "Callable[[str], bool]"] = {
     "luhn": lambda value: luhn(_NON_DIGIT.sub("", value)),
     "iban": iban,
+    "nik": lambda value: nik(_NON_DIGIT.sub("", value)),
 }
 
 
