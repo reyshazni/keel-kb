@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from keel.errors import KeelError
 from keel.kb import Doc, Kb
@@ -21,7 +21,7 @@ _COLUMNS = (
 )
 
 Columns = list[tuple[str, str]]
-Rows = list[tuple[Any, ...]]
+Rows = list[tuple[object, ...]]
 
 
 def has_duckdb() -> bool:
