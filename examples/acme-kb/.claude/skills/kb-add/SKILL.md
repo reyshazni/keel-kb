@@ -31,7 +31,7 @@ Goal: turn the user's input into a correct, reviewed KB doc with a traceable sou
 - Only what the source says. Copy numbers, amounts, deadlines, approvers, commands, and step order exactly.
 - More than one source: mark each claim with a footnote whose definition is one of `sources`, for example `[^1]: raw/chat/2026-11-02-limit.md`. Unknown fields stay `TODO` and you tell the user.
 - One topic per doc, under about 800 words. Split bigger sources into several docs that link with `[[id]]`.
-- `summary`: one specific line (who, what, when). `aliases`: synonyms that people type, in every language listed in keel.yaml.
+- `summary`: one specific line (who, what, when). `aliases`: synonyms that people type, in every language listed in keel.yaml. Add the words of the situation, not only the name of the process: a reorder note also gets "running low" and "out of stock".
 - `status: active` only if the user confirms the content is current and approved. Otherwise `draft`.
 - Fill graph relations with existing ids (check with `keel search`): `part_of` (parent process), `depends_on` (must happen or be known first), `next` (following step), `uses` (pointer card or data table), `related`. For a multi-step process create one parent doc and link each step with `part_of` and `next`.
 - New recurring term? Add a row to `kb/glossary.md`.

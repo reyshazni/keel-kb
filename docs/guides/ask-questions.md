@@ -14,11 +14,11 @@ flowchart LR
 ## Find and read
 
 ```sh
-keel search "refund approval"
+keel search "who approves a refund" --also "refund approval limit" --also "sign-off manager"
 keel get finance-approval-limits --section "Approval"
 ```
 
-`search` shows the top 5 notes with their path, a summary, and the matching lines. Low scores are marked `[weak]`. `get` prints one note, or one section of it, with the path and the original sources it came from. The agent reads a short note whole, under 800 words as `get --toc` shows, because an exception often sits in another section. It opens at most 3 notes.
+`search` shows the top 5 notes with their path, a summary, and the matching lines. Low scores are marked `[weak]`. The agent adds 2 or 3 `--also` queries in other words, such as the name of the process or the system, because a note can use other words than the question. keel merges the results into one list. `get` prints one note, or one section of it, with the path and the original sources it came from. The agent reads a short note whole, under 800 words as `get --toc` shows, because an exception often sits in another section. It opens at most 3 notes.
 
 ## Follow a process
 

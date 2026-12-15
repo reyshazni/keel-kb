@@ -42,7 +42,7 @@ Follow the steps in order. Stop as soon as you can answer.
 
 ```mermaid
 flowchart TD
-  A[Question] --> B["1. keel search 'terms in every configured language'"]
+  A[Question] --> B["1. keel search 'question' --also 'other words' --also 'other words'"]
   B --> C{Unknown word?}
   C -->|yes| D["2. keel glossary term"]
   C -->|no| E
@@ -59,7 +59,7 @@ flowchart TD
   B -->|nothing relevant after 2 searches, the index, and keel schema| M["7. Answer: Not in the KB. Ask if the user knows. If yes, run kb-add"]
 ```
 
-1. `keel search "<question terms>"`. Add terms in every language in `keel.yaml`. The glossary expands aliases.
+1. Search once with the question and 2 or 3 other keyword sets: `keel search "<question terms>" --also "<words a note would use>" --also "<more words>"`. Each `--also` uses different words, not a paraphrase: the name of the process, the system, or the rule, and terms in every language in `keel.yaml`. For "we are running low on brake pads", add "reorder part stock" and "order from supplier". keel merges the results. The glossary expands aliases.
 2. If a word is unclear: `keel glossary <term>`.
 3. Read the doc: `keel get <id>`. A short doc (under 800 words, as the first line of `keel get <id> --toc` shows) you read whole, because a cutoff or an exception often sits in another section. For a long doc, read the section the search snippet names with `--section "<heading>"`. Open at most 3 docs.
 4. Connected knowledge: `keel graph neighbors <id|term> [--depth 2] [--rel depends_on]` or `keel graph path <a> --to <b>`.
