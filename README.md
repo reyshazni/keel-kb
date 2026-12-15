@@ -53,26 +53,25 @@ flowchart LR
     search --> strong{"Strong hit?"}
     strong -- "no" --> none["Read index.md first<br/>then answer: Not in the KB"]
     strong -- "yes" --> get["keel get<br/>read one section"]
-    get --> graph["keel graph<br/>steps before and after"]
+    get --> walk["keel graph<br/>steps before and after"]
     get --> nums["keel metric · keel sql<br/>DuckDB computes the number"]
-    graph --> cite["Answer with citations<br/>note id + original in raw/"]
+    walk --> cite["Answer with citations<br/>note id + original in raw/"]
     nums --> cite
   end
   index --> search
   guard["Write guard hook: the agent cannot edit raw/,<br/>keel.yaml, or its own settings"] -.-> ingest
 ```
 
-## What makes it different
+## How it differs
 
-| | Typical RAG chatbot | Markdown wiki for an LLM | keel-kb |
+| | Typical RAG system | Plain markdown wiki | keel-kb |
 |---|---|---|---|
-| Where knowledge lives | Vector database | Markdown files | Markdown in git, originals in `raw/` |
-| How the agent finds a note | Embedding similarity | Reads the index, greps files | Ranked search (BM25F) with the agent's own extra keywords |
-| Numbers | The model reads table text | The model sums a CSV | A defined metric runs in DuckDB, split by channel or category |
-| Proof for each answer | A retrieved chunk | The page the model read | The note, its section, and the unchanged original with its sha256 |
-| Secrets and personal data | Up to you | Up to you | Blocked or masked before anything is stored |
-| Changes | Re-index | The agent edits files | Reviewed in a pull request. Lint and a retrieval test run in CI |
-| Runs on | A server and an embedding model | Your laptop | Your laptop. No server, no account, no telemetry |
+| Notes stored as | Chunks in a vector database | Markdown files | Markdown files |
+| Finding a note | Embedding similarity | The agent reads the index and greps | Ranked search (BM25F), with extra keywords the agent adds |
+| Numbers | The model reads retrieved table text | The agent reads or scripts the CSV itself | Metrics defined once and run in DuckDB |
+| Secrets and personal data | Depends on the pipeline | Not checked | Checked on ingest and in lint, then blocked or masked |
+| Agent writes | Usually none, the pipeline re-embeds | Saved directly | git mode: a diff you review. local mode: saved directly |
+| What you run | A vector database and an embedding model | Nothing | A Python CLI, `keel-kb` |
 
 ## Measured, not claimed
 
