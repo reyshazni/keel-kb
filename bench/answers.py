@@ -62,6 +62,7 @@ class Question(TypedDict):
     gold: list[str]
     answer: str
     sql: NotRequired[str]  # the gold query of a table question
+    sql_net: NotRequired[str]  # the same query without refunded orders, the other fair reading
 
 
 class Row(TypedDict):
@@ -240,10 +241,20 @@ def _run(args: argparse.Namespace, questions: list[Question]) -> list[Row]:
             return list(pool.map(lambda job: ask(*job), jobs))
 
 
+EITHER = (
+    "Either reading is correct when the reply labels it: {gross} counting refunded orders, "
+    "or {net} without refunded orders"
+)
+
+
 def _regold(base: Path, question: Question) -> Question:
+    """Recompute a table answer on the grown data, with both readings when they differ."""
     if "sql" not in question:
         return question
-    return {**question, "answer": answer(base, question["sql"])}
+    gross = answer(base, question["sql"])
+    net = answer(base, question["sql_net"]) if "sql_net" in question else gross
+    text = gross if net == gross else EITHER.format(gross=gross, net=net)
+    return {**question, "answer": text}
 
 
 def _save(rows: list[Row], label: str = "") -> None:

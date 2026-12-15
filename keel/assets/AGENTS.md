@@ -71,7 +71,7 @@ For a broad question across many docs, delegate the search to a subagent if your
 
 ## Ambiguous questions
 
-A question is ambiguous only when the KB supports two or more readings that give different answers. Check this with the tools, not from memory:
+A question that asks for a fact is a question, even when one of its words can also be a command, such as "store" or "order". A question is ambiguous only when the KB supports two or more readings that give different answers. Check this with the tools, not from memory:
 
 | The question has | Check with |
 |---|---|
