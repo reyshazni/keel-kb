@@ -54,7 +54,7 @@ def slug(raw_id: object) -> str:
     return "d-" + re.sub(r"[^a-z0-9]+", "-", str(raw_id).lower()).strip("-")
 
 
-def make_kit(root: Path, docs: Corpus, lang: str = "en") -> Path:
+def make_kit(root: Path, docs: Corpus) -> Path:
     """Write the corpus as a keel KB folder: markdown docs and a keel.yaml."""
     kit = root / "kit"
     if not (kit / "kb" / "docs").exists():
@@ -67,7 +67,7 @@ def make_kit(root: Path, docs: Corpus, lang: str = "en") -> Path:
             (folder / f"{doc_id}.md").write_text(
                 f"---\n{frontmatter}\n---\n\n# {name}\n\n{body}\n", encoding="utf-8"
             )
-    config = f"name: bench\nmode: local\nlanguages: [{lang}]\npii_packs: [default]\n"
+    config = "name: bench\nmode: local\nmasking:\n  packs: [secrets, payment]\n"
     (kit / "keel.yaml").write_text(config)
     return kit
 
@@ -229,7 +229,7 @@ def _load(dataset: str) -> tuple[Path, Corpus, list[Query], str]:
 
 def _systems(root: Path, docs: Corpus, lang: str) -> dict[str, Callable[[], Search]]:
     return {
-        "keel": lambda: keel_system(make_kit(root, docs, lang)),
+        "keel": lambda: keel_system(make_kit(root, docs)),
         "bm25": lambda: bm25_system(docs),
         "dense": lambda: dense_system(docs, DENSE_MULTI if lang != "en" else DENSE_EN),
         "qmd-search": lambda: qmd_system(root, docs, "search"),

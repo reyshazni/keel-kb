@@ -186,7 +186,6 @@ def _config_facts(report: Report, config: Config) -> None:
     report.fact("kb mode", config.mode)
     report.fact("kb format", f"{config.format} (keel reads up to {FORMAT})")
     report.fact("kb agents", ", ".join(config.agents) or "none")
-    report.fact("kb languages", ", ".join(config.languages))
     report.fact("kb domains", f"{len(config.domains)} listed")
     report.fact("kb repos", f"{len(config.repos)} listed")
     masking = config.masking

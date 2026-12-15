@@ -59,7 +59,7 @@ flowchart TD
   B -->|nothing relevant after 2 searches, the index, and keel schema| M["7. Answer: Not in the KB. Ask if the user knows. If yes, run kb-add"]
 ```
 
-1. Search once with the question and 2 or 3 other keyword sets: `keel search "<question terms>" --also "<words a note would use>" --also "<more words>"`. Each `--also` uses different words, not a paraphrase: the name of the process, the system, or the rule, and terms in every language in `keel.yaml`. For "the printer is out of toner", add "order office supplies" and "purchase request vendor". keel merges the results. The glossary expands aliases.
+1. Search once with the question and 2 or 3 other keyword sets: `keel search "<question terms>" --also "<words a note would use>" --also "<more words>"`. Each `--also` uses different words, not a paraphrase: the name of the process, the system, or the rule, and the same terms in the other languages the notes use. For "the printer is out of toner", add "order office supplies" and "purchase request vendor". keel merges the results. The glossary expands aliases.
 2. If a word is unclear: `keel glossary <term>`.
 3. Read the doc: `keel get <id>`. A short doc (under 800 words, as the first line of `keel get <id> --toc` shows) you read whole, because a cutoff or an exception often sits in another section. For a long doc, read the section the search snippet names with `--section "<heading>"`. Open at most 3 docs.
 4. Connected knowledge: `keel graph neighbors <id|term> [--depth 2] [--rel depends_on]` or `keel graph path <a> --to <b>`.
@@ -135,7 +135,7 @@ flowchart LR
 - An `id` never changes. Rename the title, not the id.
 - Search before you write. Update the existing doc instead of making a duplicate.
 - If new information conflicts with a doc, stop and ask the user.
-- Add aliases in every configured language to `aliases` and to `kb/glossary.md`.
+- Add aliases in every language the team uses to `aliases` and to `kb/glossary.md`.
 - Fill graph relations with existing ids: `part_of`, `depends_on`, `next`, `uses`, `related`. When two docs disagree and nobody can decide yet, add `contradicts: [<id>]` to the newer one.
 - A doc with several sources marks each claim with a footnote, `[^1]: raw/...`, whose path is in `sources`.
 - After any change, `keel index && keel lint` must pass.

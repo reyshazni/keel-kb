@@ -214,7 +214,6 @@ class Config:
     name: str
     kb_root: str
     mode: str
-    languages: tuple[str, ...]
     domains: tuple[str, ...]
     review_months: int
     format: int
@@ -234,7 +233,6 @@ class Config:
             name=_text(raw, "name", "Knowledge base"),
             kb_root=_text(raw, "kb_root", "."),
             mode=_text(raw, "mode", "git"),
-            languages=tuple(as_list(raw.get("languages")) or ["en"]),
             domains=tuple(as_list(raw.get("domains"))),
             review_months=_whole(raw, "review_months", _DEFAULT_REVIEW_MONTHS, 1),
             format=_whole(raw, "format", FORMAT),

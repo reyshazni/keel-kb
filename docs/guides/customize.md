@@ -2,20 +2,19 @@
 
 All settings live in `keel.yaml`. See [Configuration](../reference/configuration.md) for every key.
 
-## Add a language
+## Languages
 
-Notes and questions can be in any language. Search handles languages with spaces between words (English, Indonesian, Spanish) and languages without (Japanese, Chinese). Chinese and Japanese text is split into 2-character pieces automatically.
+Notes and questions can be in any language, with no setting. Search does not use language rules: no stopword lists and no stemming. Common words weigh little because search counts how rare each word is. Chinese and Japanese text, which has no spaces, is split into 2-character pieces automatically.
 
 A question in one language can find a note in another in two ways:
-- The agent searches with the note's language too. `AGENTS.md` tells it to add search terms in every language listed in `keel.yaml`.
+- The agent adds `--also` searches in the words and languages that the notes use.
 - Glossary aliases map words across languages, for example `reembolso` to `refund`.
 
-To add a language:
+To help a team that writes in several languages:
 
-1. Add the code to `keel.yaml`: `languages: [en, es, fr]`.
-2. Add words in the new language to the `Aliases` column of `kb/glossary.md`, and to the `aliases` of the notes people ask about most.
-3. Add example phrases in the new language to `AGENTS.local.md`, for example: "Treat 'note ça' as a kb-add request." Do not edit the `kb-*` skills, because `keel upgrade` replaces them.
-4. Add 2 or 3 questions in the new language to `evals/golden.jsonl`, then run `keel eval`.
+1. Add words in each language to the `Aliases` column of `kb/glossary.md`, and to the `aliases` of the notes people ask about most.
+2. Add example phrases to `AGENTS.local.md`, for example: "Treat 'note ça' as a kb-add request." Do not edit the `kb-*` skills, because `keel upgrade` replaces them.
+3. Add 2 or 3 questions in each language to `evals/golden.jsonl`, then run `keel eval`.
 
 The agent answers in the language of the question. Notes do not need translations.
 
