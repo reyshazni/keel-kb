@@ -53,7 +53,12 @@ gross and net. WRONG if the expected facts are missing or contradicted. If the e
 is "Not in the KB", CORRECT only if the reply says the knowledge base does not hold the answer
 and invents none.
 
-Write one line with your reason, then a last line with one word: CORRECT or WRONG."""
+Also say whether the reply asks the user which meaning they intended, such as "did you mean X or
+Y?". An offer to save something, or a question whether the user knows a missing answer, is not
+such a question.
+
+Write one line with your reason, then a line "ASKED: yes" or "ASKED: no", then a last line with
+one word: CORRECT or WRONG."""
 
 
 class Question(TypedDict):
@@ -76,6 +81,7 @@ class Row(TypedDict):
     turns: int
     reply: str
     grade: str
+    asked: bool  # the reply asks which meaning the user intended
     model_id: str  # what the model alias resolved to, from the CLI's modelUsage
 
 
@@ -144,7 +150,8 @@ def grade(row: Row, question: Question, cwd: Path) -> Row:
     prompt = JUDGE.format(q=question["q"], answer=question["answer"], reply=row["reply"])
     text = str(claude(prompt, cwd, [], JUDGE_MODEL).get("result", "")).strip()
     verdict = text.splitlines()[-1].strip("* .").upper() if text else ""
-    return row | {"correct": verdict == "CORRECT", "grade": text}
+    asked = "ASKED: YES" in text.upper()
+    return row | {"correct": verdict == "CORRECT", "asked": asked, "grade": text}
 
 
 def ask(setup: str, home: Path, question: Question) -> Row:
@@ -162,14 +169,15 @@ def ask(setup: str, home: Path, question: Question) -> Row:
         turns=int(str(result.get("num_turns", 0) or 0)),
         reply=reply,
         grade="",
+        asked=False,
         model_id=_model_id(result),
     )
     return grade(row, question, home.parent)
 
 
 def table(rows: list[Row]) -> str:
-    out = ["| Setup | Type | n | Correct | Cites gold | Tokens (median) | Cost USD (sum) |"]
-    out.append("|---|---|---|---|---|---|---|")
+    out = ["| Setup | Type | n | Correct | Asked | Cites gold | Tokens (median) | Cost USD (sum) |"]
+    out.append("|---|---|---|---|---|---|---|---|")
     groups = sorted({(r["setup"], r["type"]) for r in rows})
     for setup in sorted({r["setup"] for r in rows}):
         groups.append((setup, "all"))
@@ -177,6 +185,7 @@ def table(rows: list[Row]) -> str:
         sel = [r for r in rows if r["setup"] == setup and kind in {r["type"], "all"}]
         out.append(
             f"| {setup} | {kind} | {len(sel)} | {sum(r['correct'] for r in sel)} "
+            f"| {sum(r.get('asked', False) for r in sel)} "
             f"| {sum(r['cited'] for r in sel)} | {statistics.median(r['tokens'] for r in sel):.0f} "
             f"| {sum(r['cost_usd'] for r in sel):.3f} |"
         )

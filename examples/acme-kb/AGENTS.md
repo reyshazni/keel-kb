@@ -53,9 +53,12 @@ flowchart TD
   G --> H
   H -->|yes| I["5. keel metric word --from --to, else keel schema, then keel sql"]
   H -->|no| J{Data lives in another system?}
-  I --> K[Answer with citations]
+  I --> R{"8. Readings: do the answers the evidence supports conflict?"}
   J -->|yes| L["6. keel source: query with the card's tool, else tell the user where to look"]
-  J -->|no| K
+  J -->|no| R
+  L --> R
+  R -->|no| K[Answer with citations]
+  R -->|yes| Q["Answer the most plausible reading, show the others, ask at most one question"]
   B -->|nothing relevant after 2 searches, the index, and keel schema| M["7. Answer: Not in the KB. Ask if the user knows. If yes, run kb-add"]
 ```
 
@@ -67,27 +70,20 @@ flowchart TD
 6. Data in another system: `keel source`. If the card names a `tool` you have (an MCP server or a CLI), read the card and query with that tool, inside the card's `scope` and `Rules`. Otherwise tell the user where to look and who owns it.
 7. Before you answer "Not in the KB", do two more checks. Read `kb/index.md` and the `INDEX.md` of the closest domain, because a note can use other words than the question. If the question asks for a count, a total, or a ranking, run `keel schema` and try `keel sql`. If nothing answers it after that, answer "Not in the KB". Ask whether the user knows the answer.
 
+8. Before you answer, check the readings. See [Ambiguous questions](#ambiguous-questions).
+
 For a broad question across many docs, delegate the search to a subagent if your harness has one, and work from its summary.
 
 ## Ambiguous questions
 
-A question that asks for a fact is a question, even when one of its words can also be a command, such as "store" or "order". A question is ambiguous only when the KB supports two or more readings that give different answers. Check this with the tools, not from memory:
+Search first, then decide. Most questions that look unclear become clear once you read the KB, so never ask before you search, unless the question names nothing you can search for.
 
-| The question has | Check with |
-|---|---|
-| A word with two meanings in the KB | `keel glossary <word>`, and the readings that `keel metric` prints |
-| Two notes that both fit, such as two policies or two people | The strong hits of `keel search` |
-| A scope the KB defines in more than one way, such as with or without returns | Each matching metric, and the note's Includes and Excludes |
-| A relative date, or a rule that changed | Today's date, and `superseded_by` or the newer note |
-| A missing detail that the rule depends on, such as an amount or a role | The conditions in the note |
-
-Then:
-
-1. If every reading gives the same answer, answer it. Do not ask.
-2. If the readings differ, answer the most plausible reading first and say in a few words what you assumed. A word in the question that names a value in the KB, such as a region or a channel, decides the reading.
-3. Give each other reading in one line, with its citation.
-4. If a missing detail decides the answer, give the answer for each case, for example as a short table.
-5. End with at most one short question that names the difference, for example "Did you mean the north region only, or all regions?" Never ask about a difference that the KB does not make.
+1. List the readings that the evidence you read supports, each with its answer. A reading is one meaning of the question: one meaning of a word, one of two notes that fit, one scope such as with or without refunds, one date. `keel metric` lists the readings of a number for you.
+2. Test for conflict. If the answers are the same, or can all be true at once, the question is not ambiguous. Answer it, with no question.
+3. If the answers conflict, infer the most plausible reading from the question's own words, the KB's definitions, and the conversation so far. A word that names a value in the KB, such as a region or a channel, decides the reading. A question that asks for a fact is a question, even when one of its words can also be a command, such as "store".
+4. Answer that reading first and say what you assumed in a few words. Then give each other reading in one line, with its citation. If a missing detail, such as an amount, decides the answer, give the answer for each case.
+5. Ask at most one short question, and only if no reading is clearly more plausible, or if a wrong guess would cost the user money, time, or a wrong decision. Name the difference, for example "Did you mean the north region only, or all regions?" Never ask about a difference that the KB does not make.
+6. Do not search again and again to escape the choice. After one round of evidence, decide.
 
 ## Answer contract
 

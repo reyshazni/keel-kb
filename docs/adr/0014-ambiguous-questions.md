@@ -1,4 +1,4 @@
-# 14. Ambiguous questions: resolve with the KB, answer, ask at most once
+# 14. Ambiguous questions: search first, test readings for conflict, ask at most once
 
 Date: 2026-12-15. Status: accepted.
 
@@ -13,15 +13,21 @@ Date: 2026-12-15. Status: accepted.
   - MuddleBench, arXiv 2612.05041 (December 2026): unclear wording and missing information are separate problems. Agents tend to act anyway when information is missing.
   - Uncertainty-aware clarification, arXiv 2606.03135 (ICML 2026): ask only when the answer reduces uncertainty about the goal. It gave 3.7% more success for 0.3 more steps.
   - AmbigQA, arXiv 2004.10645 (EMNLP 2020): answer each plausible reading.
+  - DiscoBench, arXiv 2606.27669 (June 2026): searching again and again instead of asking does worse than a direct guess.
+  - ClariEdge, arXiv 2610.28686 (October 2026): many questions look ambiguous but resolve from the retrieved documents. Detection needs the documents.
+  - Tree of Clarifications, arXiv 2310.14696 (EMNLP 2023): retrieve first, then build the readings from the documents.
+  - Diversity is Not Ambiguity, arXiv 2608.03177 (August 2026): "a query is ambiguous when its valid answers cannot all be true under a single interpretation". Answers that differ are not enough.
+  - Knowing but Not Showing, arXiv 2605.25284 (May 2026): models recognize ambiguity when asked, but in question answering they almost always answer directly. Retrieved context makes them ask even less.
 
 ## Decision
-- A question is ambiguous only when the KB supports two or more readings that give different answers. The agent checks this with keel, not from memory: the glossary, the strong hits of `keel search`, each matching metric, the dates and `superseded_by`, and the conditions in a note.
-- If every reading gives the same answer, the agent answers and does not ask.
-- If the readings differ, the agent answers the most plausible reading first and names its assumption. A word that names a value in the KB, such as a channel, decides the reading. It then gives each other reading in one line, with its citation.
-- If a missing detail decides the answer, such as an amount, the agent answers each case.
-- The agent ends with at most one short question about the difference. It never asks about a difference the KB does not make.
-- `keel metric` supports this. A word that names a value of a metric's dimension becomes a filter, and keel prints each reading with its number and says whether they differ.
-- The answer eval gets an `ambiguous` question type: one question per kind of ambiguity, with all readings as the expected answer.
+- The agent searches first, then decides. It asks before it searches only when the question names nothing it can search for.
+- After it reads the evidence, the agent lists the readings that the evidence supports, each with its answer. The protocol makes this an explicit step, because models skip it when it is left to them.
+- A question is ambiguous only when those answers conflict: they cannot all be true under one reading. If they agree, the agent answers and does not ask.
+- If they conflict, the agent infers the most plausible reading from the question's words, the KB's definitions, and the conversation. It answers that reading first, names its assumption, and gives each other reading in one line with its citation. If a missing detail decides the answer, it answers each case.
+- The agent asks at most one short question, and only when no reading is clearly more plausible or a wrong guess is costly. It never asks about a difference the KB does not make, and it does not search again and again to avoid the choice.
+- No list of ambiguity types: the conflict test is the same for words, notes, scopes, dates, and missing details.
+- `keel metric` lists the readings of a number with their values, so the conflict test for numbers needs no arithmetic by the model.
+- The answer eval has an `ambiguous` question type, and the judge records whether each reply asked. The bench reports how often each setup asks on questions that are not ambiguous.
 
 ## Consequences
 - An ambiguous question costs one more line per reading, not one more turn.
