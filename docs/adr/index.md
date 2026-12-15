@@ -18,3 +18,4 @@ Each record states one technical decision, why it was made, and what it costs. A
 | 12 | [Agent-written queries over one lexical index](0012-agent-written-queries-over-one-index.md) |
 | 13 | [BM25F ranking with a length normalization per field](0013-bm25f-ranking-in-fts5.md) |
 | 14 | [Ambiguous questions: resolve with the KB, answer, ask at most once](0014-ambiguous-questions.md) |
+| 15 | [Field length averages over the docs that have the field](0015-field-averages-over-docs-with-the-field.md) |
