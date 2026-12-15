@@ -42,7 +42,7 @@ The code standard lives in `pyproject.toml`. A hook runs it after each edit to a
 - To add or remove an AI agent, change its entry in `keel/agents.py` and its files in `keel/assets/`. Nothing else names an agent.
 - Keep `keel/` stdlib-only, except `duckdb`. Import optional packages inside the function that uses them.
 - A change that users see goes in `CHANGELOG.md` under `## Unreleased`, as one point. Breaking changes start with "Breaking:" and give the upgrade step.
-- A change to the note format or `keel.yaml` keys is breaking. Raise `FORMAT` in `keel/kb.py` only with a `keel migrate` step.
+- A change to the note format or `keel.yaml` keys is breaking. Raise `API_VERSION` in `keel/kb.py` only with a `keel migrate` step and a major version.
 - Never put real organization data, real names, or personal data in the demo or tests.
 - Commit messages: `<prefix>: <5 words at most>`, prefixes `feat`, `fix`, `docs`, `chore`, `ci`. Say what changed, one kind of change per commit. Never use words like tidy, misc, findings, or merge.
 
@@ -55,10 +55,9 @@ The git tag is the version. Nothing else sets it: `pyproject.toml` keeps `0.0.0`
 | Tag format | `v` + SemVer: `v0.0.1`. Release candidate: `v0.0.1rc1` (no hyphen) |
 | Where | A commit on `main` that passed CI. `release.yml` refuses a commit that is not on `main`. Make sure that CI passed before you tag |
 | Notes | `CHANGELOG.md` must have a `## X.Y.Z (YYYY-MM-DD)` section, or the release fails |
-| While at `0.0.x` | Any change, also a breaking one, ships as a patch: the design is still settling. Mark breaking changes with "Breaking:" in `CHANGELOG.md` |
-| Patch `vX.Y.Z+1` | Bug fix only, from `0.1.0` on |
-| Minor `vX.Y+1.0` | New feature. Before 1.0, also a breaking change, with "Breaking:" notes and `keel migrate` |
-| Major | After 1.0, any breaking change |
+| Patch `vX.Y.Z+1` | Bug fix only |
+| Minor `vX.Y+1.0` | New feature that keeps every KB and `keel.yaml` working |
+| Major `vX+1.0.0` | Any breaking change, with "Breaking:" notes in `CHANGELOG.md` and a `keel migrate` step |
 
 Steps:
 

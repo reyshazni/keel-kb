@@ -1,9 +1,11 @@
 # Changelog
 
-## 0.1.0 (2026-12-15)
+## 1.1.0 (2026-12-15)
 
-The first minor release. The agent now searches with several queries in its own words, and every ranking setting lives in `keel.yaml`. Run `keel upgrade` in each KB to get the new protocol and skills.
+The first stable release. From here on, a patch holds bug fixes only and a breaking change needs a major version. The agent now searches with several queries in its own words, and every ranking setting lives in `keel.yaml`. Run `keel upgrade` in each KB to get the new protocol and skills.
 
+- `keel.yaml` names its layout with `apiVersion: keel/v1`, in place of `format: 1`. keel refuses a KB with a newer `apiVersion` and tells you to upgrade. keel still reads `format`, and `keel migrate` rewrites it.
+- `keel metric` and `keel sql` print a "cite all of these" line with links to the metric and to the data card the number is read from. The answer contract has the agent cite every link on it, so a number always names its source data.
 - Secret and personal data checks are now called masking. `keel.yaml` has a `masking:` block (packs, errors, warnings, style, keep, allow) in place of the `pii_*` keys. The packs are by kind of data: `secrets`, `payment`, `contact`, `infra`, and `indonesia`, and a team's own packs go in `masking/`. keel still reads the old keys and pack names, and `keel lint` warns. Run `keel migrate` once per KB to rewrite them. `keel lint --mask` replaces `--fix-pii`, which still works.
 - Search ranks with BM25F, the field-weighted BM25 of Robertson and Zaragoza: each field is normalized by its own average length, with k1 1.2 and b 0.75. On SciFact, nDCG@10 went from 0.587 to 0.660, level with plain BM25. keel is now significantly above plain BM25 on MIRACL en, es, ja, and zh, and below it on no dataset. See ADR 0013. Run `keel index` after the upgrade.
 - Search has no language rules: no stopword lists and no `languages` key. Words that end a sentence, such as `epilepsy.`, now match. A query word matches the start of a word.

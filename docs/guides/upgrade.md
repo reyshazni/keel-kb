@@ -37,9 +37,10 @@ In git mode, commit the upgrade. CI fails when `keel upgrade --check` finds a di
 
 keel uses [SemVer](https://semver.org). Read the [changelog](https://github.com/reyshazni/keel-kb/blob/main/CHANGELOG.md) before you upgrade.
 
-- While at 0.0.x, a patch can hold any change. The changelog marks breaking ones with "Breaking:".
-- From 0.1.0, a patch holds bug fixes only. Before 1.0, a minor version can change the note format.
-- `format: 1` in `keel.yaml` changes only with the note format. keel stops on a KB with a newer format.
+- A patch holds bug fixes only. A minor version adds features and keeps your KB working.
+- A major version can change the KB layout. The changelog marks it with "Breaking:" and gives the `keel migrate` step.
+- `apiVersion: keel/v1` in `keel.yaml` changes only with the KB layout. keel stops on a KB with a newer one and tells you to upgrade.
+- If teammates share a KB, everyone upgrades keel first. Then one person runs `keel migrate` and commits the result.
 
 ## Move from an LLM wiki
 
