@@ -62,17 +62,17 @@ flowchart LR
   guard["Write guard hook: the agent cannot edit raw/,<br/>keel.yaml, or its own settings"] -.-> ingest
 ```
 
-## What makes it different
+## How it differs from a plain markdown wiki
 
-| | Typical RAG chatbot | Markdown wiki for an LLM | keel-kb |
-|---|---|---|---|
-| Where knowledge lives | Vector database | Markdown files | Markdown in git, originals in `raw/` |
-| How the agent finds a note | Embedding similarity | Reads the index, greps files | Ranked search (BM25F) with the agent's own extra keywords |
-| Numbers | The model reads table text | The model sums a CSV | A defined metric runs in DuckDB, split by channel or category |
-| Proof for each answer | A retrieved chunk | The page the model read | The note, its section, and the unchanged original with its sha256 |
-| Secrets and personal data | Up to you | Up to you | Blocked or masked before anything is stored |
-| Changes | Re-index | The agent edits files | Reviewed in a pull request. Lint and a retrieval test run in CI |
-| Runs on | A server and an embedding model | Your laptop | Your laptop. No server, no account, no telemetry |
+Both keep notes as markdown files on your machine. These are the differences:
+
+| | Plain markdown wiki | keel-kb |
+|---|---|---|
+| Finding a note | The agent reads the index and greps | Ranked search (BM25F), with extra keywords the agent adds |
+| Numbers | The agent reads or scripts the CSV itself | Metrics defined once and run in DuckDB |
+| Secrets and personal data | Not checked | Checked on ingest and in lint, then blocked or masked |
+| Agent writes | Saved directly | git mode: a diff you review. local mode: saved directly |
+| What you install | Nothing | A Python CLI, `keel-kb` |
 
 ## Measured, not claimed
 
