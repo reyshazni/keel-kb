@@ -31,7 +31,7 @@ else
 fi
 if [ "$1" = "--dev" ]; then
   .venv/bin/python3 -m pip install -q --disable-pip-version-check -r requirements-dev.txt
-  .venv/bin/ruff --version && .venv/bin/mypy --version
+  .venv/bin/ruff --version && .venv/bin/mypy --version && .venv/bin/lint-imports --help >/dev/null && .venv/bin/vulture --version
 fi
 
 say "Optional tools"
