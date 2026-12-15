@@ -53,6 +53,19 @@ A write guard hook stops the agent from editing `raw/`, `data/`, `.index/`, gene
 6. Other systems. `keel source` shows pointer cards for data that lives elsewhere, and connector cards for MCP servers and CLIs. No card, no query. See [Connector cards](../reference/doc-format.md#connector-cards).
 7. Cite. Every claim cites a note id linked to its path. A number names its metric and period. The note's `sources` lead to the original in `raw/`.
 
+## How keel steers the agent
+
+keel does not run its own agent. It adds four layers to the agent you already use:
+
+| Layer | What it is | Example |
+|---|---|---|
+| Instructions | `AGENTS.md` and the `kb-*` skills that `keel upgrade` writes | The answer protocol: search, read, check the readings, cite |
+| Enforcement | A hook the agent cannot skip, and an allowlist of keel commands | The write guard blocks edits to `raw/`, `keel.yaml`, and the agent's own settings |
+| Tools | The keel commands | `search`, `get`, `graph`, `metric`, `sql`, `source` |
+| Steering output | Hints in the tool output, at the moment the agent decides | A weak search says to read `kb/index.md` first. `keel metric` lists each reading of a question and says whether they differ |
+
+Models often skip a rule that lives only in their instructions, so each important rule appears twice: in `AGENTS.md`, and in the output of the tool where it applies. See [ADR 0014](../adr/0014-ambiguous-questions.md).
+
 ## Compared with other tools
 
 | Tool | Storage | How it answers | Who writes | License |
