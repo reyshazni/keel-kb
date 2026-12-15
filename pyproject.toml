@@ -52,6 +52,10 @@ extend-exclude = ["bench/.work", "site"]
 
 [tool.ruff.lint]
 select = ["ALL"]
+# Preview rules only when named: PLC2701 stops imports of another module's private names.
+preview = true
+explicit-preview-rules = true
+extend-select = ["PLC2701"]
 ignore = [
   "COM812",  # conflicts with ruff format
   "CPY001",  # LICENSE covers every file
@@ -67,6 +71,16 @@ ignore = [
 
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"
+
+# One function, one job: small enough to change, add to, or delete in one place.
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pylint]
+max-branches = 8
+max-statements = 30
+max-returns = 4
+max-args = 5
 
 [tool.mypy]
 strict = true
