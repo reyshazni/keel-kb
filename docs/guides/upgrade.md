@@ -86,7 +86,7 @@ Before keel was a package, a KB lived inside a copy or fork of the keel-kb repos
 
 1. Install keel: `uv tool install keel-kb`.
 2. Make a new folder with `keel init my-kb --mode git` (or `local`).
-3. Copy `kb/`, `raw/`, and `evals/` from your old `kb_root` folder into it. Copy your `languages`, `domains`, `pii_packs`, and `review_months` into the new `keel.yaml`.
+3. Copy `kb/`, `raw/`, and `evals/` from your old `kb_root` folder into it. Copy your `domains`, `masking:` block, and `review_months` into the new `keel.yaml`.
 4. Move your own rules from the old `AGENTS.md` into `AGENTS.local.md`.
 5. Run `keel index && keel lint && keel eval`.
 6. In `git` mode, push the new folder to a new private repository. Archive the old copy.

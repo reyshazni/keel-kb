@@ -138,6 +138,66 @@ class SearchSettings:
         return cls(**values)  # type: ignore[arg-type]
 
 
+# keel 0.0.x keys and pack names, read until keel migrate rewrites keel.yaml.
+LEGACY_KEYS = {
+    "pii_packs": "masking.packs",
+    "pii_errors": "masking.errors",
+    "pii_warnings": "masking.warnings",
+    "pii_mask": "masking.style",
+    "pii_mask_keep": "masking.keep",
+    "pii_allow": "masking.allow",
+}
+LEGACY_PACKS = {"default": ("secrets", "payment"), "id": ("indonesia",)}
+
+
+def legacy_keys(raw: Meta) -> list[str]:
+    """Return the keel.yaml keys of keel 0.0.x that keel migrate rewrites."""
+    return [key for key in (*LEGACY_KEYS, "languages") if key in raw]
+
+
+def current_packs(names: tuple[str, ...]) -> tuple[str, ...]:
+    """Translate the pack names of keel 0.0.x, such as default, to the current ones."""
+    return tuple(dict.fromkeys(n for name in names for n in LEGACY_PACKS.get(name, (name,))))
+
+
+def _with_current_keys(raw: Meta) -> Meta:
+    """Read old pii_* keys as their masking.* keys when the masking block does not set them."""
+    current = dict(raw)
+    for old, new in LEGACY_KEYS.items():
+        if old in raw and new not in raw:
+            current[new] = raw[old]
+    return current
+
+
+@dataclass(frozen=True)
+class MaskingSettings:
+    """What keel does with secrets and personal data, read from the masking: block of keel.yaml."""
+
+    packs: tuple[str, ...] = ("secrets", "payment")
+    errors: str = "block"  # what an error rule (secrets, card numbers) does on a match
+    warnings: str = "warn"  # what a warning rule (emails, IPs) does on a match
+    style: str = "label"  # how a masked value looks
+    keep: int = 3  # characters the keep-ends style leaves at each end
+    allow: tuple[str, ...] = ()  # path or path#rule entries that accept a false positive
+
+    @classmethod
+    def load(cls, raw: Meta) -> Self:
+        raw = _with_current_keys(raw)
+        return cls(
+            packs=current_packs(_items(raw, "masking.packs", cls.packs)),
+            errors=_text(raw, "masking.errors", cls.errors),
+            warnings=_text(raw, "masking.warnings", cls.warnings),
+            style=_text(raw, "masking.style", cls.style),
+            keep=_whole(raw, "masking.keep", cls.keep),
+            allow=tuple(as_list(raw.get("masking.allow"))),
+        )
+
+    def __post_init__(self) -> None:
+        _check_choice("masking.errors", self.errors, ACTIONS)
+        _check_choice("masking.warnings", self.warnings, ACTIONS)
+        _check_choice("masking.style", self.style, MASK_STYLES)
+
+
 def _check_choice(key: str, value: str, choices: tuple[str, ...]) -> None:
     if value not in choices:
         msg = f"keel.yaml {key} must be one of {', '.join(choices)}"
@@ -151,18 +211,14 @@ class Config:
     mode: str
     languages: tuple[str, ...]
     domains: tuple[str, ...]
-    pii_packs: tuple[str, ...]
     review_months: int
     format: int
     max_classification: str
-    pii_errors: str
-    pii_warnings: str
-    pii_mask: str
-    pii_mask_keep: int
     agents: tuple[str, ...] = AGENTS
     repos: tuple[str, ...] = ()
-    pii_allow: tuple[str, ...] = ()
     search: SearchSettings = SearchSettings()
+    masking: MaskingSettings = MaskingSettings()
+    legacy: tuple[str, ...] = ()  # keys of keel 0.0.x still in keel.yaml
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -175,18 +231,14 @@ class Config:
             mode=_text(raw, "mode", "git"),
             languages=tuple(as_list(raw.get("languages")) or ["en"]),
             domains=tuple(as_list(raw.get("domains"))),
-            pii_packs=_items(raw, "pii_packs", ("default",)),
             review_months=_whole(raw, "review_months", _DEFAULT_REVIEW_MONTHS, 1),
             format=_whole(raw, "format", FORMAT),
             max_classification=_text(raw, "max_classification", "confidential"),
-            pii_errors=_text(raw, "pii_errors", "block"),
-            pii_warnings=_text(raw, "pii_warnings", "warn"),
-            pii_mask=_text(raw, "pii_mask", "label"),
-            pii_mask_keep=_whole(raw, "pii_mask_keep", 3),
             agents=_items(raw, "agents", AGENTS),
             repos=tuple(as_list(raw.get("repos"))),
-            pii_allow=tuple(as_list(raw.get("pii_allow"))),
             search=SearchSettings.load(raw),
+            masking=MaskingSettings.load(raw),
+            legacy=tuple(legacy_keys(raw)),
         )
 
     def __post_init__(self) -> None:
@@ -194,9 +246,6 @@ class Config:
         if self.mode not in MODES:
             msg = f"keel.yaml mode must be git or local, got '{self.mode}'"
             raise KeelError(msg)
-        _check_choice("pii_errors", self.pii_errors, ACTIONS)
-        _check_choice("pii_warnings", self.pii_warnings, ACTIONS)
-        _check_choice("pii_mask", self.pii_mask, MASK_STYLES)
         check_agents(self.agents, "keel.yaml agents")
         _check_choice("max_classification", self.max_classification, CLASSIFICATIONS)
         if self.format > FORMAT:
@@ -330,10 +379,10 @@ class Kb:
         return self.data / "kb.duckdb"
 
     def pii_scan(self, text: str, *rels: str) -> list[Finding]:
-        """Scan text for PII, minus what pii_allow in keel.yaml accepts for any of these paths."""
+        """Scan text for sensitive data, minus what masking.allow accepts for any of these paths."""
 
         def allowed(label: str) -> bool:
-            for entry in self.config.pii_allow:
+            for entry in self.config.masking.allow:
                 path, _, accepted = entry.partition("#")
                 if path.strip() in rels and accepted.strip() in {"", label}:
                     return True
@@ -361,14 +410,11 @@ class Kb:
 
     @cached_property
     def pii(self) -> PiiScanner:
-        actions: dict[Level, str] = {
-            "error": self.config.pii_errors,
-            "warn": self.config.pii_warnings,
-        }
-        masking = Masking(self.config.pii_mask, self.config.pii_mask_keep)
-        return load_pii(
-            (self.home / "pii", PACKAGE / "pii"), self.config.pii_packs, actions, masking
-        )
+        settings = self.config.masking
+        actions: dict[Level, str] = {"error": settings.errors, "warn": settings.warnings}
+        # masking/ holds a team's own packs; pii/ is where keel 0.0.x kept them.
+        folders = (self.home / "masking", self.home / "pii", PACKAGE / "pii")
+        return load_pii(folders, settings.packs, actions, Masking(settings.style, settings.keep))
 
     def rel(self, path: Path) -> str:
         """Path relative to kb_root, as stored in indexes and the manifest."""

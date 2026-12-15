@@ -258,7 +258,7 @@ class Gate:
     keeps_original: bool
     can_mask: bool = True
     mask_warnings: bool = False
-    # Where the input lands, for the pii_allow entries in keel.yaml.
+    # Where the input lands, for the masking.allow entries in keel.yaml.
     rels: tuple[str, ...] = ()
 
     def action(self, finding: Finding) -> str:

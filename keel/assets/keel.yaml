@@ -8,21 +8,24 @@ mode: {{mode}}
 agents: [{{agents}}]
 # The team's code repositories. keel workspace clones each one next to this KB.
 repos: []
-languages: [en]
 # Leave empty to allow any domain, or list them to make lint check every doc.
 domains: []
-# Packs from keel, or your own in pii/<name>.json next to this file. default: cards, IBAN, secrets.
-# Add contact (email, phone), id (Indonesian NIK, NPWP), or infra (private IPs, home paths).
-pii_packs: [default]
-# What a match does: block, mask, warn, or off. Each pack sets which of its rules are errors and which are warnings.
-pii_errors: block
-pii_warnings: warn
-# How mask looks: label, stars, keep-ends (keeps pii_mask_keep characters at each end), or redact.
-pii_mask: label
-pii_mask_keep: 3
 review_months: 6
 # Highest classification a doc can carry here: public, internal, or confidential. One KB per audience.
 max_classification: confidential
+# Data masking: secrets, payment data, contact details, infra details, and national IDs.
+masking:
+  # Packs: secrets, payment (cards, IBAN), contact (email, phone), infra (IPs, paths),
+  # indonesia (NIK, NPWP). Your own packs go in masking/<name>.json.
+  packs: [secrets, payment]
+  # What a match does: block, mask, warn, or off. Packs set their errors and warnings.
+  errors: block
+  warnings: warn
+  # How a masked value looks: label, stars, keep-ends (keeps `keep` characters), redact.
+  style: label
+  keep: 3
+  # A false positive to accept: path, or path#rule, relative to keel.yaml.
+  allow: []
 # How keel search ranks. These are the defaults: change one only after keel eval shows it helps.
 search:
   # Hits shown when the agent does not pass -n, and the score below which a hit is marked weak.

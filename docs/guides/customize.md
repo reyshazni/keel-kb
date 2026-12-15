@@ -20,35 +20,36 @@ To add a language:
 
 The agent answers in the language of the question. Notes do not need translations.
 
-## Block more kinds of personal data
+## Mask more kinds of data
 
-PII packs are lists of patterns in `pii/<name>.json`, in a `pii/` folder next to `keel.yaml`. A match in `errors` blocks import and fails lint. A match in `warnings` prints a warning.
+A masking pack is a list of patterns in `masking/<name>.json`, in a `masking/` folder next to `keel.yaml`. It can cover any kind of data: national IDs of another country, employee numbers, internal hostnames. A match in `errors` blocks import and fails lint. A match in `warnings` prints a warning.
 
-1. Make `pii/uk.json`:
+1. Make `masking/uk.json`:
    ```json
    {
      "errors": [["UK National Insurance number", "\\b[A-CEGHJ-PR-TW-Z]{2}\\d{6}[A-D]\\b"]],
      "warnings": []
    }
    ```
-2. Add it to `keel.yaml`: `pii_packs: [default, uk]`.
+2. Add it to the `masking:` block of `keel.yaml`: `packs: [secrets, payment, uk]`.
 3. Run `keel lint`.
 
 To mask one kind of data instead of blocking it, give that rule an action, for example `["employee ID", "EMP-\\d{6}", null, "mask"]`.
 
-## Turn PII checks off, or mask instead of block
+## Turn masking off, or mask instead of block
 
-All of it is in `keel.yaml`:
+All of it is in the `masking:` block of `keel.yaml`:
 
 ```yaml
-pii_packs: [default]     # [] turns PII checks off
-pii_errors: block        # block | mask | warn | off   (secrets, card numbers)
-pii_warnings: warn       # block | mask | warn | off   (IPs, emails, home paths)
-pii_mask: keep-ends      # label | stars | keep-ends | redact
-pii_mask_keep: 3         # keep-ends: 4111 1111 1111 1111 becomes 411*************111
+masking:
+  packs: [secrets, payment]   # [] turns the checks off
+  errors: block               # block | mask | warn | off   (secrets, card numbers)
+  warnings: warn              # block | mask | warn | off   (IPs, emails, home paths)
+  style: keep-ends            # label | stars | keep-ends | redact
+  keep: 3                     # keep-ends: 4111 1111 1111 1111 becomes 411*************111
 ```
 
-To mask docs that already hold such data, run `keel lint --fix-pii`, then review the diff. See [Configuration](../reference/configuration.md#pii-actions-and-masking) for what each action does.
+To mask docs that already hold such data, run `keel lint --mask`, then review the diff. See [Configuration](../reference/configuration.md#masking-actions) for what each action does.
 
 Patterns find common formats only. Read every change before you approve it.
 

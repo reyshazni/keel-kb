@@ -19,6 +19,7 @@ from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, by_dimension, check_period, find_metrics, metric_query
+from keel.migrate import migrate
 from keel.mode import switch_mode
 from keel.propose import propose
 from keel.scaffold import new_doc
@@ -439,6 +440,12 @@ def _mode(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _migrate(kb: Kb, _: argparse.Namespace) -> int:
+    changes = migrate(kb)
+    print("\n".join(changes) if changes else "keel.yaml and the KB folder use the current keys.")
+    return 0
+
+
 def _sync(kb: Kb, args: argparse.Namespace) -> int:
     if args.abort:
         print(sync_abort(kb))
@@ -751,7 +758,11 @@ def _add_upkeep_commands(command: AddCommand) -> None:
     command("index", _index, "regenerate INDEX.md files, kb/index.md, registry.yaml")
     sub = command("lint", _lint, "validate frontmatter, links, raw immutability, PII")
     sub.add_argument(
-        "--fix-pii", action="store_true", help="mask matches of mask rules in kb/ docs"
+        "--mask",
+        "--fix-pii",
+        dest="fix_pii",
+        action="store_true",
+        help="mask matches of mask rules in kb/ docs",
     )
 
     sub = command(
@@ -817,6 +828,8 @@ def _add_git_commands(command: AddCommand) -> None:
     sub.add_argument(
         "--force", action="store_true", help="switch to local with commits that are not pushed"
     )
+
+    command("migrate", _migrate, "rewrite keel.yaml keys and folders from keel 0.0.x")
 
     sub = command("sync", _sync, "git mode: merge the team's latest KB into this branch")
     stop = sub.add_mutually_exclusive_group()

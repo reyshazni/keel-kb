@@ -162,9 +162,11 @@ class ImportTest(unittest.TestCase):
         self.assertTrue(secret)
         self.assertEqual(labels, ["meeting passcode (line 2)"])
         report = "\n".join(importer.plan.report())
-        self.assertIn(f"pii_allow in keel.yaml: {rel}", report)
+        self.assertIn(f"masking.allow in keel.yaml: {rel}", report)
         config = self.home / "keel.yaml"
-        config.write_text(config.read_text() + f"pii_allow: [{rel}#meeting passcode]\n")
+        config.write_text(
+            config.read_text().replace("  allow: []", f"  allow: [{rel}#meeting passcode]")
+        )
         importer = Importer(Kb.load(self.home), self.wiki, owner="me", classification="internal")
         importer.build_plan()
         self.assertEqual(importer.plan.blocked_raw, {})
@@ -196,7 +198,7 @@ class ImportTest(unittest.TestCase):
 
     def test_masking_covers_frontmatter(self) -> None:
         config = self.home / "keel.yaml"
-        config.write_text(config.read_text().replace("pii_errors: block", "pii_errors: mask"))
+        config.write_text(config.read_text().replace("  errors: block", "  errors: mask"))
         card = "4111 1111 1111 1111"
         page = f"---\ntitle: Card {card}\nsummary: pays {card}\nowner_note: {card}\n---\n\nx\n"
         (self.wiki / "concepts" / "refund.md").write_text(page)

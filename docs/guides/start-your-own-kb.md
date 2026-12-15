@@ -138,7 +138,7 @@ See [Organize your KB](organize-your-kb.md) for the layout, the reasons behind i
 
 | File | What it is | Who changes it |
 |---|---|---|
-| `keel.yaml` | Name, mode, agents, repos, languages, domains, PII rules | You |
+| `keel.yaml` | Name, mode, agents, repos, domains, masking, search settings | You |
 | `kb/glossary.md` | Your terms and their aliases | You and your agent |
 | `evals/golden.jsonl` | Questions that check search | You |
 | `README.md` | What this folder is and how to use it | You |

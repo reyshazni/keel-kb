@@ -189,9 +189,9 @@ def _config_facts(report: Report, config: Config) -> None:
     report.fact("kb languages", ", ".join(config.languages))
     report.fact("kb domains", f"{len(config.domains)} listed")
     report.fact("kb repos", f"{len(config.repos)} listed")
-    report.fact(
-        "kb pii", f"packs {', '.join(config.pii_packs)}, {config.pii_errors}/{config.pii_warnings}"
-    )
+    masking = config.masking
+    packs = ", ".join(masking.packs)
+    report.fact("kb masking", f"packs {packs}, {masking.errors}/{masking.warnings}")
     report.fact("kb review", f"{config.review_months} months, max {config.max_classification}")
 
 
@@ -504,7 +504,7 @@ def _redact(text: str, kb: Kb | None) -> str:
     for value, label in sorted(names, key=lambda pair: -len(pair[0])):
         if len(value) >= MIN_NAME:
             text = re.sub(rf"(?<![\w.-]){re.escape(value)}(?![\w-])", label, text)
-    scanner = load_pii((PACKAGE / "pii",), ("default", "contact", "infra", "id"))
+    scanner = load_pii((PACKAGE / "pii",), ("secrets", "payment", "contact", "infra", "indonesia"))
     return scanner.mask(text, {r.label for r in scanner.rules})
 
 

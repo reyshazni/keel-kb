@@ -105,7 +105,7 @@ type = "layers"
 layers = [
   "keel.__main__",
   "keel.cli",
-  "keel.doctor : keel.mode : keel.propose",
+  "keel.doctor : keel.migrate : keel.mode : keel.propose",
   "keel.lint",
   "keel.evals : keel.metrics : keel.importer : keel.sync",
   "keel.search : keel.workspace : keel.guard : keel.ingest : keel.index",

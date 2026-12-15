@@ -128,7 +128,7 @@ class Plan:
             lines.append(f"BLOCKED {name}: {', '.join(labels)}")
             if secret:
                 lines.append(f"  a real secret: remove it from the old wiki. {KEYCHAIN_HINT}")
-            lines.append(f"  not a secret: add to pii_allow in keel.yaml: {rel}")
+            lines.append(f"  not a secret: add to masking.allow in keel.yaml: {rel}")
         return lines
 
     def _unresolved_rows(self) -> list[str]:

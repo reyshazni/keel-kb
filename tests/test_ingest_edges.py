@@ -159,7 +159,9 @@ class IngestEdgeTest(unittest.TestCase):
         note = self.write("note.md", f"# Note\n\nkey {KEY}\n")
         self.assertEqual(self.ingest(note, "--domain", "ops")[0], 1)
         chat = f"raw/chat/{today().isoformat()}-k.md"
-        self.configure(f"pii_allow: [inbox/note.md#cloud access key ID, {chat}]")
+        config = self.home / "keel.yaml"
+        allow = f"  allow: [inbox/note.md#cloud access key ID, {chat}]"
+        config.write_text(config.read_text().replace("  allow: []", allow))
         self.assertEqual(self.ingest(note, "--domain", "ops")[0], 0)
         with mock.patch("sys.stdin", io.TextIOWrapper(io.BytesIO(f"key {KEY}".encode()))):
             code, out = keel("-C", str(self.home), "capture", "--title", "k")
@@ -182,12 +184,13 @@ class IngestEdgeTest(unittest.TestCase):
         config = self.home / "keel.yaml"
         base = config.read_text()
         for key, value in (
-            ("pii_mask_keep", "-1"),
-            ("pii_mask_keep", "two"),
+            ("  keep", "-1"),
+            ("  keep", "two"),
             ("review_months", "0"),
             ("review_months", "1.5"),
         ):
             config.write_text(re.sub(rf"^{key}: .*$", f"{key}: {value}", base, flags=re.MULTILINE))
             with self.assertRaises(KeelError) as caught:
                 Config.load(config)
-            self.assertIn(f"keel.yaml {key}: must be a whole number", str(caught.exception))
+            name = "masking.keep" if key == "  keep" else key
+            self.assertIn(f"keel.yaml {name}: must be a whole number", str(caught.exception))

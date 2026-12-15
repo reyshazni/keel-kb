@@ -179,7 +179,7 @@ def _pack_path(folders: tuple[Path, ...], name: str) -> Path:
     path = next((f / f"{name}.json" for f in folders if (f / f"{name}.json").is_file()), None)
     if path is None:
         names = {p.stem for f in folders if f.is_dir() for p in f.glob("*.json")}
-        msg = f"keel.yaml pii_packs: no pack '{name}' (have: {', '.join(sorted(names))})"
+        msg = f"keel.yaml masking.packs: no pack '{name}' (have: {', '.join(sorted(names))})"
         raise KeelError(msg)
     return path
 

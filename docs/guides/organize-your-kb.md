@@ -105,15 +105,16 @@ Read the dry run report before `--apply`:
 
 | Report line | What to do |
 |---|---|
-| `blocked by PII or secrets` | Each `BLOCKED` line names the file, the rule, and the line numbers. If it is a real secret, remove it from the old wiki first. If it is not, add the path that the report prints to `pii_allow` in `keel.yaml`. `--skip-blocked` leaves blocked files out instead |
+| `blocked by PII or secrets` | Each `BLOCKED` line names the file, the rule, and the line numbers. If it is a real secret, remove it from the old wiki first. If it is not, add the path that the report prints to `masking.allow` in `keel.yaml`. `--skip-blocked` leaves blocked files out instead |
 | `sources keel cannot pin` | Free-text sources, such as "official guide". keel keeps them in `x_unresolved_sources`. No action needed |
 | `domains, from the wiki's top folders` | keel turns each top folder into a domain. If those folders are page types, such as `concepts` or `runbooks`, pass `--domain <name>` to put every page in one domain |
 | `links with no target` | Links to pages that do not exist. Fix them after the import, or leave them as plain text |
 
-`pii_allow` accepts a false positive for one file, and optionally one rule. The value itself never goes in `keel.yaml`:
+`masking.allow` accepts a false positive for one file, and optionally one rule. The value itself never goes in `keel.yaml`:
 
 ```yaml
-pii_allow: [raw/import/old-wiki/meetings/2026-11-03.md#card number]
+masking:
+  allow: [raw/import/old-wiki/meetings/2026-11-03.md#card number]
 ```
 
 After the import, make the old wiki read-only, so nobody writes in two places:

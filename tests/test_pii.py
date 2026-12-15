@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import re
 import tempfile
 import time
 import unittest
@@ -27,7 +28,7 @@ def keel(*argv: str) -> tuple[int, str]:
 
 class DefaultPackTest(unittest.TestCase):
     def test_meeting_ids_are_not_cards_and_passcodes_are_secrets(self) -> None:
-        scanner = load_pii((Path(__file__).parent.parent / "keel" / "pii",), ("default",))
+        scanner = load_pii((Path(__file__).parent.parent / "keel" / "pii",), ("secrets", "payment"))
 
         def labels(text: str) -> list[str]:
             return [f.label for f in scanner.scan(text)]
@@ -48,7 +49,7 @@ class PackRulesTest(unittest.TestCase):
     folder = Path(__file__).parent.parent / "keel" / "pii"
 
     def labels(self, text: str) -> list[str]:
-        return [f.label for f in load_pii((self.folder,), ("default",)).scan(text)]
+        return [f.label for f in load_pii((self.folder,), ("secrets", "payment")).scan(text)]
 
     def test_code_timestamps_and_skus_do_not_block(self) -> None:
         for text in (
@@ -129,30 +130,30 @@ class PolicyTest(unittest.TestCase):
         self.assertIn("secret-tool store", out)
 
     def configure(self, **settings: str) -> Kb:
+        """Set keys of the masking: block in keel.yaml."""
         config = self.home / "keel.yaml"
-        lines = [
-            line for line in config.read_text().splitlines() if not line.startswith("pii_packs")
-        ]
-        lines += [f"{key}: {value}" for key, value in settings.items()]
-        config.write_text("\n".join(lines) + "\n")
+        text = config.read_text()
+        for key, value in settings.items():
+            text = re.sub(rf"^  {key}: .*$", f"  {key}: {value}", text, count=1, flags=re.MULTILINE)
+        config.write_text(text)
         return Kb.load(self.home)
 
     def test_empty_pack_list_turns_checks_off(self) -> None:
-        kb = self.configure(pii_packs="[]")
+        kb = self.configure(packs="[]")
         self.assertEqual(kb.pii.scan(f"{CARD} {KEY}"), [])
 
     def test_off_action_skips_a_level(self) -> None:
-        kb = self.configure(pii_packs="[default]", pii_errors="off")
+        kb = self.configure(packs="[secrets, payment]", errors="off")
         self.assertEqual([f.label for f in kb.pii.scan(f"card {CARD}")], [])
 
     def test_mask_on_capture_keeps_the_ends(self) -> None:
-        kb = self.configure(pii_packs="[default]", pii_errors="mask", pii_mask="keep-ends")
+        kb = self.configure(packs="[secrets, payment]", errors="mask", style="keep-ends")
         path = capture(kb, f"refund to card {CARD}", "refund", "me")
         self.assertIn("411" + "*" * 13 + "111", path.read_text())
         self.assertNotIn(CARD, path.read_text())
 
     def test_mask_never_hides_a_secret_in_a_stored_original(self) -> None:
-        self.configure(pii_packs="[default]", pii_errors="mask")
+        self.configure(packs="[secrets, payment]", errors="mask")
         note = Path(self.tmp.name) / "note.md"
         note.write_text(f"card {CARD}\n")
         code, out = keel("-C", str(self.home), "ingest", str(note), "--domain", "ops")
@@ -163,14 +164,14 @@ class PolicyTest(unittest.TestCase):
         (self.home / "pii").mkdir()
         rule = ["employee ID", "EMP-\\d{6}", None, "mask"]
         (self.home / "pii" / "staff.json").write_text(json.dumps({"errors": [rule]}))
-        kb = self.configure(pii_packs="[default, staff]", pii_mask="redact")
+        kb = self.configure(packs="[secrets, payment, staff]", style="redact")
         path = capture(kb, "owner EMP-123456", "owner", "me")
         self.assertIn("owner [REDACTED]", path.read_text())
         with self.assertRaises(KeelError):
             capture(kb, f"key {KEY}", "key", "me")
 
     def test_lint_fix_pii_masks_docs(self) -> None:
-        self.configure(pii_packs="[default, infra]", pii_warnings="mask", pii_mask="stars")
+        self.configure(packs="[secrets, payment, infra]", warnings="mask", style="stars")
         doc = self.home / "kb" / "docs" / "ops" / "ops-db.md"
         doc.parent.mkdir(parents=True)
         meta = "id: ops-db\ntitle: DB\nsummary: s\ntype: note\nstatus: draft"

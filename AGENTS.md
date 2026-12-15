@@ -8,7 +8,7 @@ This repo builds keel, the CLI and Python package `keel-kb`. It is the toolkit, 
 |---|---|
 | `keel/` | The package. `cli.py` parses, prints, and sets exit codes. Feature modules return data and raise `KeelError`. Core: `kb.py`, `frontmatter.py`, `text.py`, `pii.py` |
 | `keel/assets/` | Files `keel init` writes into a KB. All are managed, so `keel upgrade` replaces them in every KB, except `README.md`, `AGENTS.local.md`, `keel.yaml`, and `glossary.md` (written once), and `gitignore` and `gitattributes` (lines merged in) |
-| `keel/templates/`, `keel/pii/`, `keel/hints/` | Doc templates, PII packs, connector probe hints |
+| `keel/templates/`, `keel/pii/`, `keel/hints/` | Doc templates, masking packs, connector probe hints |
 | `examples/acme-kb/` | The demo KB, a real KB folder. The wheel ships it for `keel init --demo` |
 | `bench/` | Retrieval benchmark. Run as modules: `python -m bench.beir` |
 | `docs/` | The docs site. `docs/adr/` holds the decisions |
