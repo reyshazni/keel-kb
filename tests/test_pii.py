@@ -179,7 +179,7 @@ class PolicyTest(unittest.TestCase):
         code, out = keel("-C", str(self.home), "lint")
         self.assertEqual(code, 1)
         self.assertIn("unmasked private IP address", out)
-        code, out = keel("-C", str(self.home), "lint", "--fix-pii")
+        code, out = keel("-C", str(self.home), "lint", "--mask")
         self.assertEqual(code, 0, out)
         self.assertIn("Primary at *********", doc.read_text())
 

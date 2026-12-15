@@ -367,7 +367,7 @@ def _check_pii(kb: Kb, text: str, rel: str, *, fixable: bool = True) -> Iterator
         elif finding.action == "block":
             yield "error", f"possible {finding.label}{where}. If it is not, see masking.allow"
         elif finding.action == "mask" and fixable:
-            yield "error", f"unmasked {finding.label}{where}: run keel lint --fix-pii"
+            yield "error", f"unmasked {finding.label}{where}: run keel lint --mask"
         else:
             yield "warn", f"possible {finding.label}{where}"
 
