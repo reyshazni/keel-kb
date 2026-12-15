@@ -30,6 +30,10 @@ jobs:
         run: .venv/bin/ruff check --output-format github .
       - name: Types
         run: .venv/bin/mypy
+      - name: Module boundaries
+        run: .venv/bin/lint-imports
+      - name: Dead code
+        run: .venv/bin/vulture
   checks:
     strategy:
       fail-fast: false

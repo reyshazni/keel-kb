@@ -7,7 +7,8 @@ from collections.abc import Iterable, Iterator
 from typing import Any, TypedDict
 
 from keel.errors import KeelError
-from keel.kb import Doc, Kb
+from keel.kb import Doc, GlossaryRow, Kb
+from keel.text import word_pattern
 
 # Typed relations, frontmatter lists of doc ids; edges point from this doc to the listed ids.
 RELATIONS = {
@@ -22,6 +23,7 @@ RELATIONS = {
 }
 WIKILINK = re.compile(r"\[\[([a-z0-9-]+)(?:\|[^\]]*)?\]\]")
 _MIN_TERM_CHARS = 2
+_GLOSSARY = "kb/glossary.md"
 _UNSAFE_ID_CHARS = re.compile(r"[^A-Za-z0-9_]")
 
 Edge = tuple[str, str, str]
@@ -42,53 +44,67 @@ class Graph(TypedDict):
 
 
 def build_graph(kb: Kb, docs: list[Doc]) -> Graph:
-    nodes: dict[str, Node] = {
-        d.id: Node(
-            kind=d.field("type", "doc"),
-            title=d.field("title"),
-            summary=d.field("summary"),
-            status=d.status,
-            domain=d.field("domain"),
-            path=kb.rel(d.path),
-        )
-        for d in docs
-        if d.id
-    }
+    with_id = [d for d in docs if d.id]
+    nodes = {d.id: _doc_node(kb, d) for d in with_id}
+    edges = _link_edges(with_id, nodes)
+    glossary_id = next((i for i, n in nodes.items() if n["path"].endswith(_GLOSSARY)), None)
+    term_nodes, term_edges = _term_mentions(kb, [d for d in with_id if d.id != glossary_id])
+    return Graph(nodes=nodes | term_nodes, edges=edges + term_edges)
+
+
+def _doc_node(kb: Kb, doc: Doc) -> Node:
+    return Node(
+        kind=doc.field("type", "doc"),
+        title=doc.field("title"),
+        summary=doc.field("summary"),
+        status=doc.status,
+        domain=doc.field("domain"),
+        path=kb.rel(doc.path),
+    )
+
+
+def _link_edges(docs: list[Doc], nodes: dict[str, Node]) -> list[Edge]:
+    """Typed relation edges, then [[id]] links that no related edge already covers."""
     edges: list[Edge] = []
-    for doc in (d for d in docs if d.id):
-        edges += [(doc.id, r, dst) for r in RELATIONS for dst in doc.items(r) if dst in nodes]
-        for dst in sorted(set(WIKILINK.findall(doc.body))):
-            if dst in nodes and dst != doc.id and (doc.id, "related", dst) not in edges:
-                edges.append((doc.id, "links_to", dst))
-    _add_terms(kb, docs, nodes, edges)
-    return Graph(nodes=nodes, edges=edges)
+    related: set[tuple[str, str]] = set()
+    for doc in docs:
+        relations = [(doc.id, r, dst) for r in RELATIONS for dst in doc.items(r) if dst in nodes]
+        related.update((src, dst) for src, rel, dst in relations if rel == "related")
+        edges += relations
+        edges += [(doc.id, "links_to", dst) for dst in _wikilinks(doc, nodes, related)]
+    return edges
 
 
-def _add_terms(kb: Kb, docs: list[Doc], nodes: dict[str, Node], edges: list[Edge]) -> None:
-    """Add a node per glossary term that a doc mentions, with an edge from each such doc."""
-    glossary_id = next((i for i, n in nodes.items() if n["path"].endswith("kb/glossary.md")), None)
+def _wikilinks(doc: Doc, nodes: dict[str, Node], related: set[tuple[str, str]]) -> list[str]:
+    """Return the known ids the body links to, minus itself and ids it already relates to."""
+    targets = sorted(set(WIKILINK.findall(doc.body)))
+    return [t for t in targets if t in nodes and t != doc.id and (doc.id, t) not in related]
+
+
+def _term_mentions(kb: Kb, docs: list[Doc]) -> tuple[dict[str, Node], list[Edge]]:
+    """Return a node per glossary term that a doc mentions, with an edge from each such doc."""
+    texts = [(d.id, _term_text(d)) for d in docs]
+    nodes: dict[str, Node] = {}
+    edges: list[Edge] = []
     for row in kb.glossary():
-        patterns = [
-            re.compile(rf"(?<!\w){re.escape(n)}(?!\w)", re.IGNORECASE)
-            for n in row.names
-            if len(n) >= _MIN_TERM_CHARS
-        ]
-        mentioned = [
-            d.id
-            for d in docs
-            if d.id and d.id != glossary_id and any(p.search(_term_text(d)) for p in patterns)
-        ]
-        if mentioned:
+        if mentioned := _mentioning(row, texts):
             term_id = f"term:{row.term}"
-            nodes[term_id] = Node(
-                kind="term",
-                title=row.term,
-                summary=row.meaning,
-                status="",
-                domain="",
-                path="kb/glossary.md",
-            )
-            edges += [(d, "mentions", term_id) for d in mentioned]
+            nodes[term_id] = _term_node(row)
+            edges += [(i, "mentions", term_id) for i in mentioned]
+    return nodes, edges
+
+
+def _mentioning(row: GlossaryRow, texts: list[tuple[str, str]]) -> list[str]:
+    """Return the ids whose (id, text) names the term or an alias as a whole word, any case."""
+    names = [n for n in row.names if len(n) >= _MIN_TERM_CHARS]
+    patterns = [word_pattern(n, re.IGNORECASE) for n in names]
+    return [i for i, text in texts if any(p.search(text) for p in patterns)]
+
+
+def _term_node(row: GlossaryRow) -> Node:
+    return Node(
+        kind="term", title=row.term, summary=row.meaning, status="", domain="", path=_GLOSSARY
+    )
 
 
 def _term_text(doc: Doc) -> str:
@@ -125,16 +141,21 @@ def find_node(kb: Kb, graph: Graph, ref: str) -> str:
         return ref
     term = f"term:{ref}".lower()
     found = next((n for n in graph["nodes"] if n.lower() == term), None)
-    if found:
-        return found
-    for row in kb.glossary():
-        if ref.lower() in (n.lower() for n in row.names):
-            if f"term:{row.term}" in graph["nodes"]:
-                return f"term:{row.term}"
-            msg = f"'{ref}' is in the glossary ({row.term}) but no doc mentions it yet."
-            raise KeelError(msg)
-    msg = f"'{ref}' is not a doc id or glossary term in the graph. Use `keel search` first."
-    raise KeelError(msg)
+    return found or _alias_node(kb, graph, ref)
+
+
+def _alias_node(kb: Kb, graph: Graph, ref: str) -> str:
+    """Return the term node for a glossary alias, or say why ref has no node."""
+    wanted = ref.lower()
+    row = next((r for r in kb.glossary() if wanted in (n.lower() for n in r.names)), None)
+    if row is None:
+        msg = f"'{ref}' is not a doc id or glossary term in the graph. Use `keel search` first."
+        raise KeelError(msg)
+    term_id = f"term:{row.term}"
+    if term_id not in graph["nodes"]:
+        msg = f"'{ref}' is in the glossary ({row.term}) but no doc mentions it yet."
+        raise KeelError(msg)
+    return term_id
 
 
 def describe(graph: Graph, node_id: str) -> str:
@@ -152,23 +173,35 @@ def neighbors(graph: Graph, start: str, depth: int, relation: str | None, limit:
     for level in range(1, depth + 1):
         indent, found = "  " * level, []
         for current in frontier:
-            prefix, mine = current if level > 1 else "", set[str]()
-            for other, arrow in _touching(graph, current, relation):
-                # Show every edge to a node found from here, but never walk back to an earlier one.
-                if other in seen and other not in mine:
-                    continue
-                if other not in mine:
-                    if len(mine) >= limit:
-                        lines.append(f"{'  ' * (level + 1)}... more, narrow with --rel")
-                        break
-                    mine.add(other)
-                    found.append(other)
-                lines.append(f"{indent}{prefix} {arrow} {describe(graph, other)}")
-            seen |= mine
+            prefix = current if level > 1 else ""
+            shown, new, cut = _branch(_touching(graph, current, relation), seen, limit)
+            lines += [f"{indent}{prefix} {arrow} {describe(graph, o)}" for o, arrow in shown]
+            if cut:
+                lines.append(f"{indent}  ... more, narrow with --rel")
+            seen.update(new)
+            found += new
         frontier = found[:limit]
     if len(seen) == 1:
         lines.append("  (no connections)")
     return lines
+
+
+def _branch(
+    edges: Iterable[tuple[str, str]], seen: set[str], limit: int
+) -> tuple[list[tuple[str, str]], list[str], bool]:
+    """Pick the edges to show from one node: (shown edges, new nodes, whether limit cut some)."""
+    shown: list[tuple[str, str]] = []
+    new: list[str] = []
+    for other, arrow in edges:
+        # Show every edge to a node found from here, but never walk back to an earlier one.
+        if other in seen and other not in new:
+            continue
+        if other not in new:
+            if len(new) >= limit:
+                return shown, new, True
+            new.append(other)
+        shown.append((other, arrow))
+    return shown, new, False
 
 
 def _touching(graph: Graph, node: str, relation: str | None) -> Iterator[tuple[str, str]]:

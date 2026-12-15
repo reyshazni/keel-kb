@@ -24,6 +24,20 @@ def is_connector(meta: Meta) -> bool:
 
 def connector_problems(meta: Meta, body: str) -> tuple[list[str], list[str]]:
     """(errors, warnings) for one card; checks its structure, never the tool itself."""
+    errors, warnings = _structure_errors(meta, body), []
+    verified = str(meta.get("last_verified", ""))
+    if verified and not DATE.match(verified):
+        errors.append("last_verified must be YYYY-MM-DD")
+    elif _stale(verified):
+        warnings.append(
+            f"connector not verified for {VERIFY_DAYS}+ days: run the kb-connect skill again"
+        )
+    if str(meta.get("writes", "false")).lower() == "true":
+        warnings.append("connector card allows writes")
+    return errors, warnings
+
+
+def _structure_errors(meta: Meta, body: str) -> list[str]:
     errors = [f"connector card needs '{k}'" for k in FIELDS if not meta.get(k)]
     headings = {h.strip().lower() for h in _HEADING.findall(body)}
     errors += [
@@ -32,15 +46,11 @@ def connector_problems(meta: Meta, body: str) -> tuple[list[str], list[str]]:
     how = _HOW_TO_QUERY.search(body)
     if how and "```" not in how.group(1):
         errors.append("'## How to query' needs at least one verified example in a code block")
-    warnings = []
-    verified = str(meta.get("last_verified", ""))
-    if DATE.match(verified):
-        if (today() - dt.date.fromisoformat(verified)).days > VERIFY_DAYS:
-            warnings.append(
-                f"connector not verified for {VERIFY_DAYS}+ days: run the kb-connect skill again"
-            )
-    elif verified:
-        errors.append("last_verified must be YYYY-MM-DD")
-    if str(meta.get("writes", "false")).lower() == "true":
-        warnings.append("connector card allows writes")
-    return errors, warnings
+    return errors
+
+
+def _stale(verified: str) -> bool:
+    """Tell a valid last_verified date older than VERIFY_DAYS."""
+    if not DATE.match(verified):
+        return False
+    return (today() - dt.date.fromisoformat(verified)).days > VERIFY_DAYS

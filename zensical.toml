@@ -18,6 +18,7 @@ nav = [
     { "Add knowledge" = "guides/add-knowledge.md" },
     { "Create or join a KB" = "guides/start-your-own-kb.md" },
     { "Organize your KB" = "guides/organize-your-kb.md" },
+    { "Switch between local and git" = "guides/switch-mode.md" },
     { "Upgrade" = "guides/upgrade.md" },
     { "Choose your agents" = "guides/agents.md" },
     { "Customize" = "guides/customize.md" },

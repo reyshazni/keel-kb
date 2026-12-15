@@ -11,14 +11,25 @@ flowchart LR
   OK -->|yes| KB
 ```
 
-## Highlights
+## What it does
 
-- **Talk, do not file.** Ask a question or state a fact in chat. Your agent finds the answer or updates the right note.
-- **Answers with sources.** Every answer cites the note it came from. If the KB does not know, it says "Not in the KB".
-- **You stay in control.** On your own device, the agent saves notes and tells you what changed. For a team, it shows each change in git and saves only after your yes. Conflicts always stop and ask.
-- **Your files, forever.** Notes are plain markdown in git. Any editor opens them. No account, no server, no lock-in.
-- **Exact numbers.** Spreadsheets stay as they are. Questions about numbers run a query, so nothing is misread or retyped.
-- **Your agent.** Claude Code, Codex, or Antigravity. Another agent that can run a command works too, without the write guard.
+You ask your agent a question, or tell it a fact. The agent answers from your notes, or updates the right note. Notes are plain markdown, in git for a team.
+
+## What you can rely on
+
+- Every answer cites the note it came from. If the KB does not know, the agent says "Not in the KB".
+- Numbers come from a saved definition, run on the spreadsheet itself.
+- Your original files stay unchanged, and keel detects any change to them.
+- Passwords, keys, and card numbers are blocked before they are stored.
+- For a team, each change is shown in git and saved only after a yes. Conflicts always stop and ask.
+- Notes are plain files. Any editor opens them. No account, no server, no lock-in.
+- It works with Claude Code, Codex, and Antigravity.
+
+## Trade-offs
+
+- Search uses words, not meaning, so a question worded very differently from the note can miss. The glossary and the agent's check of the index help.
+- There is no web page. You work through your AI agent.
+- Anyone who can read the KB can read all of it. Make one KB per audience.
 
 ## What it looks like
 

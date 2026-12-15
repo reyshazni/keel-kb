@@ -52,6 +52,10 @@ extend-exclude = ["bench/.work", "site"]
 
 [tool.ruff.lint]
 select = ["ALL"]
+# Preview rules only when named: PLC2701 stops imports of another module's private names.
+preview = true
+explicit-preview-rules = true
+extend-select = ["PLC2701"]
 ignore = [
   "COM812",  # conflicts with ruff format
   "CPY001",  # LICENSE covers every file
@@ -68,6 +72,16 @@ ignore = [
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"
 
+# One function, one job: small enough to change, add to, or delete in one place.
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pylint]
+max-branches = 8
+max-statements = 30
+max-returns = 4
+max-args = 5
+
 [tool.mypy]
 strict = true
 python_version = "3.11"
@@ -80,3 +94,35 @@ ignore_missing_imports = true
 
 [tool.ruff.lint.flake8-tidy-imports]
 banned-module-level-imports = ["duckdb", "fastembed", "numpy", "rank_bm25"]  # optional, import where used
+
+# Module boundaries, checked in CI with lint-imports. A lower layer never imports a higher one.
+[tool.importlinter]
+root_package = "keel"
+
+[[tool.importlinter.contracts]]
+name = "cli on top, features in the middle, core at the bottom"
+type = "layers"
+layers = [
+  "keel.__main__",
+  "keel.cli",
+  "keel.doctor : keel.mode : keel.propose",
+  "keel.lint",
+  "keel.evals : keel.metrics : keel.importer : keel.sync",
+  "keel.search : keel.workspace : keel.guard : keel.ingest : keel.index",
+  "keel.connectors : keel.db : keel.fts : keel.git : keel.graph : keel.project : keel.scaffold",
+  "keel.kb",
+  "keel.pii",
+  "keel.agents : keel.errors : keel.frontmatter : keel.text : keel.ui",
+]
+
+[[tool.importlinter.contracts]]
+name = "no import cycles between modules"
+type = "acyclic_siblings"
+ancestors = ["keel"]
+
+# Dead code, checked in CI: an unused function or variable fails. The bench scripts are not
+# shipped, and their TypedDict fields are read through JSON, which vulture cannot see.
+[tool.vulture]
+paths = ["keel", "tests"]
+min_confidence = 60
+ignore_names = ["whitespace_split", "whitespace", "commenters"]  # shlex reads these

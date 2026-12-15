@@ -48,22 +48,29 @@ $ keel search "do we ship internationally"
 No match in the KB. ... answer 'Not in the KB'.
 ```
 
-## Why engineers pick it
+## What it does
 
-- **Answers you can check.** Every claim cites a note id, numbers come from a saved SQL definition, and an empty search says "Not in the KB" instead of letting the model guess. [How it works](https://reyshazni.github.io/keel-kb/concepts/how-it-works/)
-- **Your files, your git.** Markdown and the original files, nothing else. No server, no vector database, no API key in the repo. [Why keel-kb](https://reyshazni.github.io/keel-kb/concepts/why-keel-kb/)
-- **Small and auditable.** The core is a Python package of about 4,000 typed lines, with DuckDB as its one dependency. CI checks every change with ruff, mypy strict, and tests. [Decisions](https://reyshazni.github.io/keel-kb/adr/)
-- **Safe by default.** SQL is read-only with no file or network access, paths stay inside the KB, and a PII check blocks card numbers, IBANs, and credentials. [Sandbox ADR](https://reyshazni.github.io/keel-kb/adr/0004-sql-and-path-sandbox/)
-- **Reviewed changes.** In git mode, the agent proposes a diff and you approve it. A local mode exists for personal notes. [Modes](https://reyshazni.github.io/keel-kb/concepts/how-it-works/#two-modes)
-- **Measured in public.** On 8 public datasets, keel-kb ties or beats BM25 on 7 and loses on 1 science set. Embeddings win on English paraphrases. All numbers have 95% intervals. [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/)
+keel-kb keeps team knowledge as markdown in git. Your AI agent answers from it and proposes changes to it. People review those changes the way they review code.
 
-## Not for you if
+## What you can rely on
 
-- You need a web UI for non-technical users today.
-- You need search across millions of documents with per-document permissions.
-- You want an LLM to write the whole knowledge base for you without review.
+- Answers cite the note they come from. If nothing matches, the agent says "Not in the KB" instead of guessing. [How it works](https://reyshazni.github.io/keel-kb/concepts/how-it-works/)
+- Numbers come from a saved definition run on the original spreadsheet, not from the model reading a table.
+- Originals are stored unchanged with a SHA-256 hash, and lint fails if one changes. A write guard keeps the agent away from them and from its own settings.
+- A PII and secret check runs before anything is stored. Secrets point to the OS keychain instead.
+- In git mode, every change goes through review, and CI runs lint and a retrieval test on each pull request.
+- keel has no server, no account, and no telemetry. It uses the network only through git, for `keel sync` and `keel workspace`, and the optional PDF converter downloads its models once. Your agent's model provider sees what the agent reads, as with any coding agent.
+- Each design decision is written down, with its cost. [Decisions](https://reyshazni.github.io/keel-kb/adr/)
 
-[Alternatives](https://reyshazni.github.io/keel-kb/concepts/alternatives/) covers what to use instead.
+## Trade-offs
+
+- Keyword search, not embeddings. It ties or beats BM25 on 7 of 8 public datasets, and embeddings still win on English questions worded unlike the note. [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/)
+- No web UI. People work through an AI agent or the terminal.
+- Git has no per-file read permission, so you make one KB per audience.
+- Built for thousands of notes. Past about 10,000, search gets slow.
+- macOS and Linux. Windows is not supported yet.
+
+[Alternatives](https://reyshazni.github.io/keel-kb/concepts/alternatives/) compares it with other tools.
 
 ## Try it in a minute
 

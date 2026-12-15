@@ -5,31 +5,24 @@ import fnmatch
 import functools
 import re
 import shlex
+from collections.abc import Callable
 from pathlib import Path
 
-from keel.kb import CONFIG, Kb
+from keel.agents import FILE_TOOLS, PATCH_TOOLS, SETTINGS, SHELL_TOOLS
+from keel.errors import KeelError
+from keel.kb import CONFIG, Config, Kb, find_home
 from keel.project import managed_files
 
+BLOCKED = 2  # the exit code a hook uses to block a tool call
 PROTECTED_DIRS = ("raw", "data", ".index")
 GENERATED = ("kb/index.md", "kb/docs/*/INDEX*.md", "registry.yaml")
 # Agent settings can switch hooks off or add MCP servers, so only a person edits them.
-AGENT_CONFIG = (".claude/*.json", ".codex/*", ".agents/*.json", ".mcp.json")
+AGENT_CONFIG = (*SETTINGS, ".mcp.json")
 WORKSPACE_CONFIG = (*AGENT_CONFIG, ".agents/*", ".claude/skills/kb-*", "AGENTS.md", "CLAUDE.md")
 # One example path per protected kind, to tell whether a folder holds something protected.
 HOME_SAMPLES = (CONFIG, ".mcp.json", ".claude/settings.local.json", ".codex/config.toml")
 ROOT_SAMPLES = (*PROTECTED_DIRS, "kb/index.md", "registry.yaml")
 WORKSPACE_SAMPLES = ("AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/hooks.json")
-# Tool name to the input field with the path: Claude Code, then Antigravity.
-FILE_TOOLS = {
-    "Edit": "file_path",
-    "Write": "file_path",
-    "MultiEdit": "file_path",
-    "NotebookEdit": "notebook_path",
-    "write_file": "Path",
-    "edit_file": "Path",
-}
-# Shell tool name to the input field with the command: Claude Code and Codex, then Antigravity.
-SHELL_TOOLS = {"Bash": "command", "run_command": "CommandLine"}
 WRITERS = frozenset(
     "rm rmdir mv tee touch mkdir truncate chmod chown unzip patch unlink shred".split()
 )
@@ -40,9 +33,9 @@ WRAPPERS = frozenset(
     "sudo env command nice nohup time timeout xargs exec { ! if then else do".split()
 )
 WRAPPER_FLAGS = frozenset({"-n", "-u", "-g", "-s", "-k", "-I"})
-# Options that name the file a download or copy writes.
-OUTPUT_OPTIONS = {"curl": ("-o", "--output"), "wget": ("-O", "--output-document"), "dd": ("of=",)}
 GIT_WRITES = frozenset("rm mv clean restore checkout reset stash".split())
+# Options before a git subcommand that take a value, such as git -C path.
+GIT_GLOBAL_OPTIONS = frozenset({"-C", "-c"})
 SHELLS = frozenset({"sh", "bash", "zsh"})
 INTERPRETERS = frozenset({"python", "python3", "perl", "ruby", "node", *SHELLS})
 _PUNCTUATION = "();<>|&\n"
@@ -95,20 +88,30 @@ def protected_reason(kb: Kb, path: Path) -> str | None:
 def _path_reason(kb: Kb, path: Path) -> str | None:
     rel_home = _rel(path, kb.home)
     if rel_home is None:
-        # The workspace's own agent files sit next to the KB; code there is the agent's to change.
-        rel_root = _rel(path, kb.home.parent)
-        if rel_root and _matches(rel_root, WORKSPACE_CONFIG):
-            return f"{rel_root} is the workspace's agent configuration. Run keel workspace"
-        return None
-    managed = _managed(kb.config.mode, kb.config.agents)
-    if rel_home in managed:
-        return f"{rel_home} is managed by keel. Put your changes in AGENTS.local.md"
-    if rel_home == CONFIG:
-        return f"{CONFIG} is your KB's configuration. Edit it yourself"
-    if _matches(rel_home, AGENT_CONFIG):
-        return f"{rel_home} is agent configuration. Ask the user to edit it"
+        return _workspace_reason(kb, path)
+    if reason := _home_reason(kb, rel_home):
+        return reason
     rel = _rel(path, kb.root)
     return None if rel is None else _kb_reason(rel)
+
+
+def _workspace_reason(kb: Kb, path: Path) -> str | None:
+    # The workspace's own agent files sit next to the KB; code there is the agent's to change.
+    rel = _rel(path, kb.home.parent)
+    if rel and _matches(rel, WORKSPACE_CONFIG):
+        return f"{rel} is the workspace's agent configuration. Run keel workspace"
+    return None
+
+
+def _home_reason(kb: Kb, rel: str) -> str | None:
+    """Say why a path next to keel.yaml is keel's, the user's, or agent configuration."""
+    if rel in _managed(kb.config.mode, kb.config.agents):
+        return f"{rel} is managed by keel. Put your changes in AGENTS.local.md"
+    if rel == CONFIG:
+        return f"{CONFIG} is your KB's configuration. Edit it yourself"
+    if _matches(rel, AGENT_CONFIG):
+        return f"{rel} is agent configuration. Ask the user to edit it"
+    return None
 
 
 def _kb_reason(rel: str) -> str | None:
@@ -182,83 +185,123 @@ def _option(words: list[str], *names: str) -> list[str]:
         for name in names:
             if word == name and i + 1 < len(words):
                 values.append(words[i + 1])
-            elif name.startswith("--") and word.startswith(name + "="):
-                values.append(word.split("=", 1)[1])
-            elif not name.startswith("--") and word.startswith(name) and len(word) > len(name):
-                values.append(word[len(name) :])
+            elif (value := _attached(word, name)) is not None:
+                values.append(value)
     return values
 
 
-def _write_targets(words: list[str]) -> list[str]:
-    """Return the paths a known writing command changes."""
-    program, args = Path(words[0]).name, words[1:]
-    plain = [w for w in args if not w.startswith("-")]
-    if program in WRITERS or (program == "sed" and any(w.startswith("-i") for w in args)):
-        return plain
-    if program in COPIERS:
-        folder = [] if program == "rsync" else _option(args, "-t", "--target-directory")
-        return folder or plain[-1:]
-    if program in OUTPUT_OPTIONS:
-        return _option(args, *OUTPUT_OPTIONS[program])
-    return _other_targets(program, args)
+def _attached(word: str, name: str) -> str | None:
+    """Return the value glued to an option, as in --output=PATH or -oPATH."""
+    prefix = f"{name}=" if name.startswith("--") else name
+    return word[len(prefix) :] if word.startswith(prefix) and len(word) > len(name) else None
 
 
-def _other_targets(program: str, args: list[str]) -> list[str]:
-    """Return what find deletes, tar extracts into, or git changes."""
-    if program == "find" and ("-delete" in args or {"-exec", "-execdir"} & set(args)):
-        end = next((i for i, w in enumerate(args) if w.startswith(("-", "(", "!"))), len(args))
-        return args[:end] or ["."]
+def _plain(args: list[str]) -> list[str]:
+    return [w for w in args if not w.startswith("-")]
+
+
+def _last_plain(args: list[str]) -> list[str]:
+    return _plain(args)[-1:]
+
+
+def _sed_targets(args: list[str]) -> list[str]:
+    return _plain(args) if any(w.startswith("-i") for w in args) else []
+
+
+def _copy_targets(args: list[str]) -> list[str]:
+    """Return the destination: the folder after -t, else the last argument."""
+    return _option(args, "-t", "--target-directory") or _last_plain(args)
+
+
+def _find_targets(args: list[str]) -> list[str]:
+    """Return the start paths of a find that deletes or runs a command."""
+    if "-delete" not in args and not {"-exec", "-execdir"} & set(args):
+        return []
+    end = next((i for i, w in enumerate(args) if w.startswith(("-", "(", "!"))), len(args))
+    return args[:end] or ["."]
+
+
+def _tar_targets(args: list[str]) -> list[str]:
+    """Return the folder a tar extracts into."""
+    return (_option(args, "-C", "--directory") or ["."]) if _tar_extracts(args) else []
+
+
+def _tar_extracts(args: list[str]) -> bool:
+    # The first word may hold short flags without a dash, as in tar xf.
     short = [
         w.lstrip("-") for i, w in enumerate(args) if (i == 0 or w[:1] == "-") and w[:2] != "--"
     ]
-    if program == "tar" and (any("x" in f for f in short) or "--extract" in args):
-        return _option(args, "-C", "--directory") or ["."]
-    if program == "git":
-        while args and args[0] in {"-C", "-c"}:
-            args = args[2:]
-        if args and args[0] in GIT_WRITES:
-            return [w for w in args[1:] if not w.startswith("-")]
-    return []
+    return "--extract" in args or any("x" in flags for flags in short)
+
+
+def _git_targets(args: list[str]) -> list[str]:
+    """Return the paths of a git subcommand that changes the work tree."""
+    while args and args[0] in GIT_GLOBAL_OPTIONS:
+        args = args[2:]
+    return _plain(args[1:]) if args and args[0] in GIT_WRITES else []
+
+
+# Program name to a function that returns the paths its arguments write.
+TARGET_FINDERS: dict[str, Callable[[list[str]], list[str]]] = {
+    **dict.fromkeys(WRITERS, _plain),
+    **dict.fromkeys(COPIERS, _copy_targets),
+    "rsync": _last_plain,
+    "sed": _sed_targets,
+    "curl": lambda args: _option(args, "-o", "--output"),
+    "wget": lambda args: _option(args, "-O", "--output-document"),
+    "dd": lambda args: _option(args, "of="),
+    "find": _find_targets,
+    "tar": _tar_targets,
+    "git": _git_targets,
+}
 
 
 def _bash_reason(kb: Kb, command: str, cwd: Path) -> str | None:
     """Best-effort check of a shell command; lint's raw hash check is the backstop."""
-    for segment, targets in _segments(command):
+    for segment, redirects in _segments(command):
         words = _unwrap(segment)
         program = Path(words[0]).name if words else "keel"
         if program == "cd" and len(words) > 1:
             cwd = (cwd / words[1]).resolve()
-        elif reason := _segment_reason(kb, program, words, targets, cwd):
+        elif reason := _segment_reason(kb, program, words, redirects, cwd):
             return reason
     return None
 
 
 def _segment_reason(
-    kb: Kb, program: str, words: list[str], targets: list[str], cwd: Path
+    kb: Kb, program: str, words: list[str], redirects: list[str], cwd: Path
 ) -> str | None:
     if program == "keel":
         return None
-    shell_c = program in SHELLS and "-c" in words[:-1]
-    if shell_c and (reason := _bash_reason(kb, words[words.index("-c") + 1], cwd)):
+    if reason := _inline_reason(kb, program, words, cwd):
         return reason
-    if program in INTERPRETERS and not shell_c and cwd.resolve().is_relative_to(kb.home):
-        text = " ".join(words).lower()
-        mentioned = [d for d in PROTECTED_DIRS if f"{d}/" in text]
-        if mentioned and _WRITE_HINT.search(text):
-            return f"a {program} command that writes to {mentioned[0]}/ may change originals"
-    for target in targets + _write_targets(words):
-        if target and (reason := protected_reason(kb, cwd / target)):
-            return reason
+    finder = TARGET_FINDERS.get(program)
+    targets = redirects + (finder(words[1:]) if finder else [])
+    return next((r for t in targets if t and (r := protected_reason(kb, cwd / t))), None)
+
+
+def _inline_reason(kb: Kb, program: str, words: list[str], cwd: Path) -> str | None:
+    """Check the code a command runs inline: a shell's -c string, or an interpreter's script."""
+    if program in SHELLS and "-c" in words[:-1]:
+        return _bash_reason(kb, words[words.index("-c") + 1], cwd)
+    if program in INTERPRETERS and cwd.resolve().is_relative_to(kb.home):
+        return _script_reason(program, words)
+    return None
+
+
+def _script_reason(program: str, words: list[str]) -> str | None:
+    """Flag an inline script that seems to write below a protected folder."""
+    text = " ".join(words).lower()
+    mentioned = [d for d in PROTECTED_DIRS if f"{d}/" in text]
+    if mentioned and _WRITE_HINT.search(text):
+        return f"a {program} command that writes to {mentioned[0]}/ may change originals"
     return None
 
 
 def _patch_reason(kb: Kb, patch: str, cwd: Path) -> str | None:
     """Check every file a Codex apply_patch adds, updates, deletes, or moves to."""
-    for target in _PATCH_PATH.findall(patch):
-        reason = protected_reason(kb, cwd / target)
-        if reason:
-            return reason
-    return None
+    targets = _PATCH_PATH.findall(patch)
+    return next((r for t in targets if (r := protected_reason(kb, cwd / t))), None)
 
 
 def check_tool_call(kb: Kb, tool: str, tool_input: dict[str, object], cwd: Path) -> str | None:
@@ -267,6 +310,56 @@ def check_tool_call(kb: Kb, tool: str, tool_input: dict[str, object], cwd: Path)
         return protected_reason(kb, cwd / str(tool_input.get(field, "")))
     if field := SHELL_TOOLS.get(tool):
         return _bash_reason(kb, str(tool_input.get(field, "")), cwd)
-    if tool == "apply_patch":
-        return _patch_reason(kb, str(tool_input.get("command", "")), cwd)
+    if field := PATCH_TOOLS.get(tool):
+        return _patch_reason(kb, str(tool_input.get(field, "")), cwd)
     return None
+
+
+def decide(event: object, folder: Path | None) -> tuple[str | None, bool]:
+    """Return why the event's tool call must be blocked, and whether it came from Antigravity."""
+    if not isinstance(event, dict):
+        raise TypeError(event)
+    # Antigravity sends toolCall and ignores exit codes, so it gets a JSON decision.
+    antigravity = "toolCall" in event
+    if antigravity:
+        tool, tool_input = _tool_call(event["toolCall"], "name", "args")
+    else:
+        tool, tool_input = _tool_call(event, "tool_name", "tool_input")
+    cwd = Path(event.get("cwd") or Path.cwd())
+    return _hook_reason(_hook_folder(folder, cwd), cwd, tool, tool_input), antigravity
+
+
+def _tool_call(call: object, name_key: str, input_key: str) -> tuple[str, dict[str, object]]:
+    """Return the tool name and its input, or raise TypeError for any other shape."""
+    if not isinstance(call, dict):
+        raise TypeError(call)
+    tool = call.get(name_key) or ""
+    tool_input = call.get(input_key) or {}
+    if not isinstance(tool, str) or not isinstance(tool_input, dict):
+        raise TypeError(tool_input)
+    return tool, tool_input
+
+
+def _hook_folder(folder: Path | None, cwd: Path) -> Path | None:
+    """Find -C from the agent's cwd or a parent of it, then from keel's own cwd."""
+    # Antigravity runs hooks in the folder of hooks.json, and agents cd into code repositories.
+    if folder is None:
+        return None
+    for base in (cwd, *cwd.parents, Path.cwd()):
+        if (base / folder / CONFIG).is_file():
+            return base / folder
+    return cwd / folder
+
+
+def _hook_reason(
+    folder: Path | None, cwd: Path, tool: str, tool_input: dict[str, object]
+) -> str | None:
+    try:
+        home = find_home(folder or cwd)
+    except KeelError:
+        return None
+    try:
+        kb = Kb(home, Config.load(home / CONFIG))
+    except (KeelError, ValueError) as e:
+        return f"{CONFIG} does not load: {e}. Fix it, then retry"
+    return check_tool_call(kb, tool, tool_input, cwd)

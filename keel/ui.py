@@ -37,64 +37,55 @@ def warn(msg: str) -> None:
 
 
 def err(msg: str, detail: str = "") -> None:
-    err_ = sys.stderr
-    print(f"{_paint(err_, 'err', '✗')} {_paint(err_, 'bold', msg)}  {detail}".rstrip(), file=err_)
+    out = sys.stderr
+    print(f"{_paint(out, 'err', '✗')} {_paint(out, 'bold', msg)}  {detail}".rstrip(), file=out)
 
 
 def _ask(question: str, hint: str) -> str:
     """Prompt on stderr and read one line; without a terminal, return an empty answer."""
     if not interactive():
         return ""
-    err_ = sys.stderr
-    err_.write(f"{_paint(err_, 'run', '?')} {question} {_paint(err_, 'dim', hint)} ")
-    err_.flush()
+    out = sys.stderr
+    out.write(f"{_paint(out, 'run', '?')} {question} {_paint(out, 'dim', hint)} ")
+    out.flush()
     try:
         return input().strip()
     except EOFError:
         return ""
 
 
-def confirm(question: str, *, default: bool = False) -> bool:
-    reply = _ask(question, "[Y/n]" if default else "[y/N]")
-    return reply.lower().startswith("y") if reply else default
+def _item(pick: str, items: tuple[str, ...]) -> str:
+    """Return the item a 1-based number names, or the pick itself as a name."""
+    return items[int(pick) - 1] if pick.isdigit() and 0 < int(pick) <= len(items) else pick
 
 
-def ask(question: str, default: str = "") -> str:
-    return _ask(question, f"[{default}]" if default else "") or default
+def _list(items: tuple[str, ...], chosen: tuple[str, ...] = ()) -> None:
+    """Print the numbered items on stderr, with a check mark on each chosen one."""
+    for i, item in enumerate(items, 1):
+        mark = _paint(sys.stderr, "ok", "✓") if item in chosen else " "
+        print(f"  {mark} {i}. {item}", file=sys.stderr)
 
 
 def choose_many(question: str, items: tuple[str, ...], chosen: tuple[str, ...]) -> tuple[str, ...]:
     """Pick items by number or name, for example 1,3; Enter keeps the defaults."""
     if not interactive():
         return chosen
-    for i, item in enumerate(items, 1):
-        mark = _paint(sys.stderr, "ok", "✓") if item in chosen else " "
-        print(f"  {mark} {i}. {item}", file=sys.stderr)
-    while True:
-        reply = _ask(question, "[numbers, Enter keeps ✓]")
-        if not reply:
-            return chosen
-        picks = {p for p in reply.replace(" ", ",").split(",") if p}
-        names = {
-            items[int(p) - 1] if p.isdigit() and 0 < int(p) <= len(items) else p for p in picks
-        }
+    _list(items, chosen)
+    while reply := _ask(question, "[numbers, Enter keeps ✓]"):
+        names = {_item(pick, items) for pick in reply.replace(" ", ",").split(",") if pick}
         if names <= set(items):
             return tuple(item for item in items if item in names)
         warn(f"Type numbers from 1 to {len(items)}, for example 1,3")
+    return chosen
 
 
 def choose(question: str, items: tuple[str, ...], default: str) -> str:
     """Pick one item by number or name; Enter keeps the default."""
     if not interactive():
         return default
-    for i, item in enumerate(items, 1):
-        print(f"    {i}. {item}", file=sys.stderr)
-    while True:
-        reply = _ask(question, f"[{default}]")
-        if not reply:
-            return default
-        if reply in items:
-            return reply
-        if reply.isdigit() and 1 <= int(reply) <= len(items):
-            return items[int(reply) - 1]
+    _list(items)
+    while reply := _ask(question, f"[{default}]"):
+        if (name := _item(reply, items)) in items:
+            return name
         warn(f"Type a number from 1 to {len(items)}")
+    return default

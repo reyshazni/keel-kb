@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.5 (2026-12-15)
+
+- `keel mode git` and `keel mode local` switch the mode safely. To git: it makes the repository and a first commit if needed, lists what local mode left uncommitted, and reports notes that miss the fields git mode needs. To local: it stops while commits or a proposal branch are not pushed (`--force` to switch anyway), then goes back to `main`. `keel mode` alone prints the mode. See "Switch between local and git" in the docs.
+- README and docs home: what keel-kb does, what you can rely on, and its trade-offs, in place of the sales list.
+- Code built to change: every function has one job, under fixed limits that CI checks (complexity 8, 30 statements, 40 lines). Module layers are checked with import-linter, and dead code with vulture. Each AI agent is one entry in `keel/agents.py`. See ADR 0011. No change in behavior.
+- Fix: `keel index` writes `ids.json` as UTF-8 on every platform.
+- `keel doctor` warns when `domains:` is empty or misses folders in `kb/docs/`, and in git mode when KB files are changed but not committed or proposed.
+
 ## 0.0.4 (2026-12-15)
 
 - Breaking: the guard blocks agent writes to `keel.yaml`. You edit it yourself, and the agent shows you the line to add. If `keel.yaml` does not load, the guard blocks writes until you fix it.

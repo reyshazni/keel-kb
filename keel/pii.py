@@ -4,9 +4,12 @@ import json
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from keel.errors import KeelError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 Level = Literal["error", "warn"]
 ACTIONS = ("block", "mask", "warn", "off")
@@ -15,6 +18,8 @@ CHECKS = ("luhn", "iban")
 _LUHN_DOUBLE_OVER = 9
 _IBAN_MOVED = 4
 _RULE_FIELDS = (2, 4)
+_SPACE = re.compile(r"\s")
+_NON_DIGIT = re.compile(r"\D")
 
 
 # Where every message about a found secret sends the user.
@@ -31,11 +36,18 @@ def luhn(digits: str) -> bool:
 
 def iban(text: str) -> bool:
     """Tell a real IBAN by its mod-97 checksum, so product codes and hashes do not match."""
-    code = re.sub(r"\s", "", text).upper()
+    code = _SPACE.sub("", text).upper()
     if not (code.isascii() and code.isalnum()):
         return False
     moved = code[_IBAN_MOVED:] + code[:_IBAN_MOVED]
     return int("".join(str(int(c, 36)) for c in moved)) % 97 == 1
+
+
+# The checksum each check name runs on a match, so a random number does not count as a hit.
+_VALID: dict[str, "Callable[[str], bool]"] = {
+    "luhn": lambda value: luhn(_NON_DIGIT.sub("", value)),
+    "iban": iban,
+}
 
 
 @dataclass(frozen=True)
@@ -45,16 +57,16 @@ class Masking:
 
     def apply(self, label: str, value: str) -> str:
         """Return the replacement for one match, for example 411*************111 for keep-ends."""
-        if self.style == "stars":
-            return "*" * len(value)
         if self.style == "keep-ends":
-            hidden = len(value) - 2 * self.keep
-            if hidden <= 0:
-                return "*" * len(value)
-            return value[: self.keep] + "*" * hidden + value[len(value) - self.keep :]
-        if self.style == "redact":
-            return "[REDACTED]"
-        return f"[masked {label}]"
+            return self._keep_ends(value)
+        fixed = {"stars": "*" * len(value), "redact": "[REDACTED]"}
+        return fixed.get(self.style, f"[masked {label}]")
+
+    def _keep_ends(self, value: str) -> str:
+        hidden = len(value) - 2 * self.keep
+        if hidden <= 0:
+            return "*" * len(value)
+        return value[: self.keep] + "*" * hidden + value[len(value) - self.keep :]
 
 
 @dataclass(frozen=True)
@@ -67,12 +79,9 @@ class PiiRule:
     secret: bool = False
 
     def hits(self, text: str) -> list[re.Match[str]]:
-        found = list(self.pattern.finditer(text))
-        if self.check == "luhn":
-            found = [m for m in found if luhn(re.sub(r"\D", "", m.group(0)))]
-        if self.check == "iban":
-            found = [m for m in found if iban(m.group(0))]
-        return found
+        valid = _VALID.get(self.check or "")
+        found = self.pattern.finditer(text)
+        return [m for m in found if valid(m.group(0))] if valid else list(found)
 
 
 @dataclass(frozen=True)
@@ -136,12 +145,16 @@ def _rule(entry: object, level: Level, default: str, where: str) -> PiiRule:
     if action is not None and action not in ACTIONS:
         msg = f"{where}: rule '{label}': action must be one of {', '.join(ACTIONS)}"
         raise KeelError(msg)
-    try:
-        compiled = re.compile(str(pattern))
-    except re.error as e:
-        msg = f"{where}: rule '{label}': invalid regex: {e}"
-        raise KeelError(msg) from e
+    compiled = _compile(str(pattern), f"{where}: rule '{label}'")
     return PiiRule(str(label), compiled, check, level, action or default)
+
+
+def _compile(pattern: str, where: str) -> re.Pattern[str]:
+    try:
+        return re.compile(pattern)
+    except re.error as e:
+        msg = f"{where}: invalid regex: {e}"
+        raise KeelError(msg) from e
 
 
 def _read_pack(path: Path) -> dict[str, list[object]]:
@@ -161,6 +174,16 @@ def _read_pack(path: Path) -> dict[str, list[object]]:
     return pack
 
 
+def _pack_path(folders: tuple[Path, ...], name: str) -> Path:
+    """Return <name>.json from the first folder that holds it, or list the packs there are."""
+    path = next((f / f"{name}.json" for f in folders if (f / f"{name}.json").is_file()), None)
+    if path is None:
+        names = {p.stem for f in folders if f.is_dir() for p in f.glob("*.json")}
+        msg = f"keel.yaml pii_packs: no pack '{name}' (have: {', '.join(sorted(names))})"
+        raise KeelError(msg)
+    return path
+
+
 def load_pii(
     folders: tuple[Path, ...],
     packs: tuple[str, ...],
@@ -171,12 +194,7 @@ def load_pii(
     actions = actions or {"error": "block", "warn": "warn"}
     rules: list[PiiRule] = []
     for name in packs:
-        path = next((f / f"{name}.json" for f in folders if (f / f"{name}.json").is_file()), None)
-        if path is None:
-            names = {p.stem for f in folders if f.is_dir() for p in f.glob("*.json")}
-            have = ", ".join(sorted(names))
-            msg = f"keel.yaml pii_packs: no pack '{name}' (have: {have})"
-            raise KeelError(msg)
+        path = _pack_path(folders, name)
         pack, where = _read_pack(path), f"pii pack {path}"
         rules += [_rule(e, "error", actions["error"], where) for e in pack.get("errors", [])]
         rules += [_rule(e, "warn", actions["warn"], where) for e in pack.get("warnings", [])]
