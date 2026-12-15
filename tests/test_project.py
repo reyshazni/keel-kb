@@ -221,6 +221,42 @@ class ProposeTest(unittest.TestCase):
             staged = subprocess.run(cached, capture_output=True, text=True, check=True).stdout
             self.assertIn("scratch.txt", staged)
 
+    def test_a_failed_propose_goes_back_and_can_be_retried(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "kb"
+            keel("init", str(home), "--mode", "git")
+            git = ["git", "-C", str(home), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+            keel("-C", str(home), "index")
+            subprocess.run([*git, "add", "-A"], check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "init"], check=True)
+            env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com"}
+            env |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+            branches = [*git, "branch", "--format=%(refname:short)"]
+
+            def run() -> tuple[int, str, str]:
+                with unittest.mock.patch.dict("os.environ", env):
+                    code, out = keel("-C", str(home), "propose", "--branch", "kb/a")
+                now = subprocess.run(branches, capture_output=True, text=True, check=True)
+                return code, out, now.stdout.strip()
+
+            code, out, now = run()
+            self.assertEqual(code, 1, out)
+            self.assertIn("nothing to propose", out)
+            self.assertEqual(now, "main")
+            (home / "evals" / "golden.jsonl").write_text('{"q": "x"}\n')
+            hook = home / ".git" / "hooks" / "pre-commit"
+            hook.write_text("#!/bin/sh\nexit 1\n")
+            hook.chmod(0o755)
+            code, out, now = run()
+            self.assertEqual(code, 1, out)
+            self.assertEqual(now, "main")
+            self.assertTrue((home / "evals" / "golden.jsonl").read_text().startswith('{"q"'))
+            hook.unlink()
+            code, out, now = run()
+            self.assertEqual(code, 0, out)
+            self.assertEqual(now, "kb/a\nmain")
+
 
 @unittest.skipUnless(shutil.which("git"), "needs git")
 class ProposeIdentityTest(unittest.TestCase):

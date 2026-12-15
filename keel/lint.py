@@ -14,6 +14,7 @@ from keel.ingest import sha256
 from keel.kb import CLASSIFICATIONS, DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, today
 from keel.metrics import ENGINES, metric_query
 from keel.pii import KEYCHAIN_HINT, Level
+from keel.text import conflict_marker_lines
 
 TYPES = frozenset(
     {
@@ -112,6 +113,7 @@ def _check_doc(kb: Kb, doc: Doc, ids: set[str], duplicate_of: str | None) -> Ite
     yield from _check_dates(doc)
     yield from _check_references(kb, doc, ids)
     yield from _check_footnotes(doc)
+    yield from _check_conflict_markers(doc)
     if doc.status == "active" and doc.items("contradicts"):
         others = ", ".join(doc.items("contradicts"))
         yield (
@@ -237,6 +239,11 @@ def _check_footnotes(doc: Doc) -> Iterator[Issue]:
             yield "error", f"footnote [^{label}] cites '{target}', which is not in sources"
     if doc.status == "active" and len(sources) > 1 and not defined:
         yield "warn", "several sources but no footnotes: mark which claim comes from which [^1]"
+
+
+def _check_conflict_markers(doc: Doc) -> Iterator[Issue]:
+    if lines := conflict_marker_lines(doc.text):
+        yield "error", f"conflict markers left from a merge (line {lines[0]})"
 
 
 def _check_verbatim(kb: Kb, doc: Doc) -> Iterator[Issue]:
