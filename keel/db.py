@@ -93,7 +93,8 @@ def run_select(kb: Kb, query: str, limit: int) -> tuple[list[str], Rows]:
             msg = "read-only: only SELECT / WITH queries are allowed"
             raise KeelError(msg)
         with connect(kb) as con:
-            cur = con.execute(f"select * from ({query}) as q limit {int(limit)}")  # noqa: S608
+            # Newlines keep a trailing -- comment in the query from hiding the closing parenthesis.
+            cur = con.execute(f"select * from (\n{query}\n) as q limit {int(limit)}")  # noqa: S608
             return [c[0] for c in cur.description], cur.fetchall()
 
 
@@ -133,7 +134,7 @@ def table_text(kb: Kb, table: str, rows: int) -> str:
 
 def drop_table(kb: Kb, table: str) -> None:
     with _as_keel_errors(), connect(kb, read_only=False) as con:
-        con.execute(f"drop table {_identifier(table)}")
+        con.execute(f"drop table if exists {_identifier(table)}")
 
 
 def load_tables(kb: Kb, docs: list[Doc]) -> str:
@@ -149,6 +150,9 @@ def load_tables(kb: Kb, docs: list[Doc]) -> str:
         paths = (kb.local_source(s) for s in card.items("sources"))
         raw = next((p for p in paths if p is not None and p.is_file()), None)
         if raw is None:
+            # A table whose raw file is gone must not keep answering queries.
+            if kb.db_path.exists():
+                drop_table(kb, table)
             loaded.append(f"{table} (no raw file)")
             continue
         _, count = load_table(kb, raw, table, card.field("sheet") or None)

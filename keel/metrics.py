@@ -1,11 +1,13 @@
 """Metric notes: one defined query per business number, run for a period."""
 
+import contextlib
 import datetime as dt
 import re
 
 from keel.errors import KeelError
-from keel.kb import Doc, Kb
+from keel.kb import DATE, Doc, Kb
 from keel.search import expand_terms
+from keel.text import fold
 
 ENGINES = frozenset({"keel-sql", "semantic-layer", "sql-view", "external"})
 _QUERY = re.compile(r"^## Query\s*$.*?^```[a-z]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
@@ -28,19 +30,29 @@ def find_metrics(kb: Kb, ref: str) -> list[Doc]:
         return []
 
     def names_every_term(doc: Doc) -> bool:
-        text = " ".join([doc.id, doc.field("title"), " ".join(doc.items("aliases"))]).lower()
+        text = fold(" ".join([doc.id, doc.field("title"), " ".join(doc.items("aliases"))]))
         return all(any(t in text for t in group) for group in groups)
 
     return [d for d in metrics if names_every_term(d)]
 
 
-def check_date(value: str) -> None:
-    """Refuse anything but YYYY-MM-DD, so a period value cannot carry SQL."""
-    try:
-        dt.date.fromisoformat(value)
-    except ValueError:
-        msg = f"dates must be YYYY-MM-DD, got '{value}'"
-        raise KeelError(msg) from None
+def check_date(value: str) -> dt.date:
+    """Refuse anything but a real YYYY-MM-DD date, so a period value cannot carry SQL."""
+    if DATE.match(value):
+        with contextlib.suppress(ValueError):
+            return dt.date.fromisoformat(value)
+    msg = f"dates must be YYYY-MM-DD, got '{value}'"
+    raise KeelError(msg)
+
+
+def check_period(start: str | None, end: str | None) -> None:
+    """Refuse a period with one end missing, a bad date, or a start that is not before the end."""
+    if bool(start) != bool(end):
+        msg = "--from and --to go together: give both, or neither"
+        raise KeelError(msg)
+    if start and end and check_date(start) >= check_date(end):
+        msg = "--from must be before --to"
+        raise KeelError(msg)
 
 
 def bind_period(query: str, start: str, end: str) -> str:

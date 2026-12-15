@@ -154,7 +154,8 @@ class Doc:
 
     @classmethod
     def load(cls, path: Path) -> Self:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        # utf-8-sig drops a leading byte order mark, which would hide the frontmatter.
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
         meta, body, offset = parse_frontmatter(text)
         return cls(path, meta, body, text, offset)
 
@@ -343,7 +344,7 @@ class Kb:
         if not self.glossary_path.exists():
             return []
         rows = []
-        for line in self.glossary_path.read_text(encoding="utf-8").splitlines():
+        for line in self.glossary_path.read_text(encoding="utf-8", errors="replace").splitlines():
             if not line.startswith("|") or _GLOSSARY_RULE.match(line):
                 continue
             cells = [c.strip() for c in line.strip().strip("|").split("|")]

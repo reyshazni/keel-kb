@@ -52,7 +52,7 @@ def build(kb: Kb, docs: list[Doc]) -> None:
             _tokens(" ".join(d.items("aliases"))),
             _tokens(d.field("summary")),
             _tokens(d.body),
-            str(d.path.resolve()),
+            kb.rel(d.path),
             d.field("domain"),
         )
         for d in docs
@@ -67,11 +67,12 @@ def build(kb: Kb, docs: list[Doc]) -> None:
 @dataclass(frozen=True)
 class SearchIndex:
     path: Path
+    root: Path
     total: int
 
     @classmethod
     def open(cls, kb: Kb) -> "SearchIndex | None":
-        """Return the index when it is newer than every doc, else None so search scans files."""
+        """Return the index when it holds exactly the current docs, each older than the index."""
         path = kb.index_dir / FILE
         if not path.is_file():
             return None
@@ -81,10 +82,10 @@ class SearchIndex:
             return None
         try:
             with closing(sqlite3.connect(path)) as con:
-                (total,) = con.execute("SELECT count(*) FROM notes").fetchone()
+                indexed = {p for (p,) in con.execute("SELECT path FROM notes")}
         except sqlite3.Error:
             return None
-        return cls(path, total) if total == len(docs) else None
+        return cls(path, kb.root, len(docs)) if indexed == {kb.rel(p) for p in docs} else None
 
     def candidates(self, terms: list[str], limit: int, domain: str | None) -> list[Path]:
         """Return the best-ranked doc paths for any of the terms, by weighted BM25."""
@@ -97,7 +98,7 @@ class SearchIndex:
         sql += f" ORDER BY bm25(notes, {weights}) LIMIT ?"
         params.append(limit)
         with closing(sqlite3.connect(self.path)) as con:
-            return [Path(p) for (p,) in con.execute(sql, params).fetchall()]
+            return [self.root / p for (p,) in con.execute(sql, params).fetchall()]
 
     def doc_freq(self, terms: list[str]) -> dict[str, int]:
         sql = "SELECT count(*) FROM notes WHERE notes MATCH ?"

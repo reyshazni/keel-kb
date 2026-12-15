@@ -18,7 +18,7 @@ from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import AGENTS, EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
-from keel.metrics import bind_period, check_date, find_metrics, metric_query
+from keel.metrics import bind_period, check_period, find_metrics, metric_query
 from keel.propose import propose, sync, sync_abort, sync_continue
 from keel.scaffold import new_doc
 from keel.search import search
@@ -29,6 +29,7 @@ SQL_LIMIT = 200
 CHARS_PER_TOKEN = 4
 AMBIGUOUS = 2
 MAX_HEADING_LEVEL = 6
+BINARY_PROBE_BYTES = 8192
 DOC_TYPES = "note | metric | sop | policy | guide | faq | reference | decision | source | connector"
 
 
@@ -56,31 +57,44 @@ def _search(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
-def _line_range(lines: list[str], section: str | None, span: str | None) -> tuple[int, int]:
-    """1-based inclusive (start, end) for a heading's section, a START:END span, or the file."""
-    if section:
-        return _section_range(lines, section)
+def _line_range(lines: list[str], span: str | None) -> tuple[int, int]:
+    """1-based inclusive (start, end) for a START:END span, or the whole file."""
     if not span:
         return 1, len(lines)
     start, _, end = span.partition(":")
     if not all(part.isdecimal() or not part for part in (start, end)):
         msg = "--lines takes START:END, for example 20:60"
         raise KeelError(msg)
-    return max(1, int(start or 1)), min(len(lines), int(end or len(lines)))
+    first, last = int(start or 1), min(len(lines), int(end or len(lines)))
+    if not 1 <= first <= last:
+        msg = f"--lines {span} holds no lines. This doc has lines 1 to {len(lines)}"
+        raise KeelError(msg)
+    return first, last
 
 
-def _section_range(lines: list[str], section: str) -> tuple[int, int]:
+def _sections(lines: list[str], section: str) -> list[tuple[int, int]]:
+    """1-based inclusive (start, end) of each section whose heading holds the text."""
     target = section.lower().lstrip("# ").strip()
-    headings = [
-        (i, len(h) - len(h.lstrip("#")), h) for i, h in enumerate(lines, 1) if _is_heading(h)
-    ]
-    match = next(((i, level) for i, level, h in headings if target in h.lstrip("#").lower()), None)
-    if match is None:
+    headings = _headings(lines)
+    found = [(i, level) for i, level, h in headings if target in h.lstrip("#").lower()]
+    if not found:
         msg = "section not found. Headings: " + " | ".join(h.strip() for _, _, h in headings)
         raise KeelError(msg)
-    start, level = match
-    end = next((i - 1 for i, lv, _ in headings if i > start and lv <= level), len(lines))
-    return start, end
+    return [
+        (start, next((i - 1 for i, lv, _ in headings if i > start and lv <= level), len(lines)))
+        for start, level in found
+    ]
+
+
+def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
+    """(line number, level, line) for each heading outside fenced code blocks."""
+    found, fenced = [], False
+    for number, line in enumerate(lines, 1):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced and _is_heading(line):
+            found.append((number, len(line) - len(line.lstrip("#")), line))
+    return found
 
 
 def _is_heading(line: str) -> bool:
@@ -95,7 +109,9 @@ def _tokens(text: str) -> int:
 
 def _toc(lines: list[str]) -> list[str]:
     """Return one line per heading: line number, words until the next heading, the heading."""
-    heads = [(i, line) for i, line in enumerate(lines, 1) if _is_heading(line)]
+    heads = [(i, line) for i, _, line in _headings(lines)]
+    if not heads:
+        return ["(no headings)"]
     bounds = [i for i, _ in heads[1:]] + [len(lines) + 1]
     rows = []
     for (start, head), stop in zip(heads, bounds, strict=True):
@@ -104,13 +120,22 @@ def _toc(lines: list[str]) -> list[str]:
     return rows
 
 
-def _get(kb: Kb, args: argparse.Namespace) -> int:
-    path = kb.resolve(args.ref)
+def _load(kb: Kb, ref: str) -> Doc:
+    """Return the doc for an id or path, refusing binary files such as the DuckDB cache."""
+    path = kb.resolve(ref)
     if path is None:
-        msg = f"no doc with id or path '{args.ref}'. Use `keel search` first."
+        msg = f"no doc with id or path '{ref}'. Use `keel search` first."
         raise KeelError(msg)
-    doc = Doc.load(path)
-    lines = doc.text.splitlines()
+    with path.open("rb") as f:
+        if b"\0" in f.read(BINARY_PROBE_BYTES):
+            msg = f"{kb.show(path)} is not a text file"
+            raise KeelError(msg)
+    return Doc.load(path)
+
+
+def _get(kb: Kb, args: argparse.Namespace) -> int:
+    doc = _load(kb, args.ref)
+    path, lines = doc.path, doc.text.splitlines()
     if args.toc:
         words = len(doc.body.split())
         print(
@@ -118,9 +143,13 @@ def _get(kb: Kb, args: argparse.Namespace) -> int:
         )
         print("\n".join(_toc(lines)))
         return 0
-    start, end = _line_range(lines, args.section, args.lines)
+    sections = _sections(lines, args.section) if args.section else []
+    start, end = sections[0] if sections else _line_range(lines, args.lines)
     shown = "\n".join(lines[start - 1 : end])
     print(f"# {kb.show(path)}  (lines {start}-{end} of {len(lines)}, ~{_tokens(shown)} tokens)")
+    if len(sections) > 1:
+        others = ", ".join(f"--lines {s}:{e}" for s, e in sections[1:])
+        print(f"# note: {len(sections)} headings match, this is the first. Others: {others}")
     sources = doc.items("sources")
     if sources:
         cited = (s if EXTERNAL_SOURCE.match(s) else kb.show(kb.root / s) for s in sources)
@@ -201,6 +230,7 @@ def _sql(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _metric(kb: Kb, args: argparse.Namespace) -> int:
+    check_period(args.start, args.end)
     ref = " ".join(args.ref)
     found = find_metrics(kb, ref)
     if not found:
@@ -211,9 +241,6 @@ def _metric(kb: Kb, args: argparse.Namespace) -> int:
         for doc in found:
             print(f"  {doc.id}  : {doc.field('summary')}")
         return AMBIGUOUS
-    for value in (args.start, args.end):
-        if value:
-            check_date(value)
     doc = found[0]
     engine, query = doc.field("engine"), metric_query(doc.body)
     print(f"# metric {doc.id} ({doc.field('title')}), unit: {doc.field('unit')}, engine: {engine}")
@@ -223,7 +250,7 @@ def _metric(kb: Kb, args: argparse.Namespace) -> int:
         print("# This metric is answered outside the KB. Run the query below there:")
         for card in doc.items("uses"):
             print(f"#   see pointer card: keel source {card}")
-        print(query)
+        print(bind_period(query, args.start, args.end) if args.start else query)
         return 0
     if not (args.start and args.end):
         print(query)
@@ -385,6 +412,8 @@ def _eval(kb: Kb, args: argparse.Namespace) -> int:
     )
     for miss in report.misses:
         print(f"MISS  {miss.question!r}\n      expected {miss.expected}  got {miss.got}")
+        for doc_id in miss.unknown:
+            print(f"      unknown id {doc_id}: no doc has it, fix expect_ids")
     return 1 if report.recall < args.min else 0
 
 
@@ -509,6 +538,14 @@ def _hints(args: argparse.Namespace) -> int:
     return 0
 
 
+def _positive(text: str) -> int:
+    """Argparse type for a count that must be 1 or more."""
+    if not text.isdecimal() or int(text) < 1:
+        msg = f"must be a whole number of 1 or more, got '{text}'"
+        raise argparse.ArgumentTypeError(msg)
+    return int(text)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="keel", description="keel-kb knowledge base CLI")
     parser.add_argument("--version", action="version", version=f"keel {__version__}")
@@ -555,7 +592,7 @@ def _parser() -> argparse.ArgumentParser:
 def _add_query_commands(command: Callable[[str, Command, str], argparse.ArgumentParser]) -> None:
     sub = command("search", _search, "find docs (snippets first, cheap)")
     sub.add_argument("query", nargs="+")
-    sub.add_argument("-n", type=int, default=5)
+    sub.add_argument("-n", type=_positive, default=5)
     sub.add_argument("--domain")
     sub.add_argument("--all", action="store_true", help="include archived")
     sub.add_argument("--json", action="store_true")
@@ -593,9 +630,11 @@ def _add_query_commands(command: Callable[[str, Command, str], argparse.Argument
     sub.add_argument("action", choices=["neighbors", "path", "orphans", "export", "build"])
     sub.add_argument("ref", nargs="?", help="doc id or glossary term")
     sub.add_argument("--to", help="target for `path`")
-    sub.add_argument("--depth", type=int, default=1)
+    sub.add_argument("--depth", type=_positive, default=1)
     sub.add_argument("--rel", choices=sorted([*graph.RELATIONS, "links_to", "mentions"]))
-    sub.add_argument("--limit", type=int, default=15, help="max nodes expanded per depth level")
+    sub.add_argument(
+        "--limit", type=_positive, default=15, help="max nodes expanded per depth level"
+    )
     sub.add_argument("--format", choices=["mermaid", "dot", "json"], default="mermaid")
 
 
@@ -680,7 +719,7 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub.add_argument("--slug", required=True)
 
     sub = command("eval", _eval, "retrieval regression test on evals/golden.jsonl (no LLM tokens)")
-    sub.add_argument("-k", type=int, default=5)
+    sub.add_argument("-k", type=_positive, default=5)
     sub.add_argument("--min", type=float, default=0.8)
 
 

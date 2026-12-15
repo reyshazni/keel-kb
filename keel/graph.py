@@ -3,8 +3,8 @@
 import json
 import re
 from collections import deque
-from collections.abc import Iterable
-from typing import TypedDict
+from collections.abc import Iterable, Iterator
+from typing import Any, TypedDict
 
 from keel.errors import KeelError
 from keel.kb import Doc, Kb
@@ -20,7 +20,7 @@ RELATIONS = {
     "superseded_by": "replaced by",
     "contradicts": "conflicts with, until a person decides",
 }
-WIKILINK = re.compile(r"\[\[([a-z0-9-]+)\]\]")
+WIKILINK = re.compile(r"\[\[([a-z0-9-]+)(?:\|[^\]]*)?\]\]")
 _MIN_TERM_CHARS = 2
 _UNSAFE_ID_CHARS = re.compile(r"[^A-Za-z0-9_]")
 
@@ -104,10 +104,19 @@ def save_graph(kb: Kb, graph: Graph) -> None:
 def load_graph(kb: Kb) -> Graph:
     """Return the graph from the last `keel index`, else build a fresh one."""
     try:
-        raw = json.loads((kb.index_dir / "graph.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return build_graph(kb, kb.docs())
-    return Graph(nodes=raw["nodes"], edges=[(s, r, d) for s, r, d in raw["edges"]])
+        loaded = _parse_graph(json.loads((kb.index_dir / "graph.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        loaded = None
+    # A missing or damaged cache is rebuilt from the docs.
+    return loaded or build_graph(kb, kb.docs())
+
+
+def _parse_graph(raw: dict[str, Any]) -> Graph | None:
+    """Return the cached graph, or None when a node lacks a field. Other shape errors raise."""
+    nodes: dict[str, Node] = raw["nodes"]
+    if not all(set(Node.__annotations__) <= set(node) for node in nodes.values()):
+        return None
+    return Graph(nodes=nodes, edges=[(s, r, d) for s, r, d in raw["edges"]])
 
 
 def find_node(kb: Kb, graph: Graph, ref: str) -> str:
@@ -143,27 +152,34 @@ def neighbors(graph: Graph, start: str, depth: int, relation: str | None, limit:
     for level in range(1, depth + 1):
         indent, found = "  " * level, []
         for current in frontier:
-            prefix, shown = current if level > 1 else "", 0
-            for src, rel, dst in graph["edges"]:
-                if shown >= limit:
-                    lines.append(f"{'  ' * (level + 1)}... more, narrow with --rel")
-                    break
-                if relation and rel != relation:
+            prefix, mine = current if level > 1 else "", set[str]()
+            for other, arrow in _touching(graph, current, relation):
+                # Show every edge to a node found from here, but never walk back to an earlier one.
+                if other in seen and other not in mine:
                     continue
-                if src == current and dst not in seen:
-                    lines.append(f"{indent}{prefix} --{rel}--> {describe(graph, dst)}")
-                    found.append(dst)
-                elif dst == current and src not in seen:
-                    lines.append(f"{indent}{prefix} <--{rel}-- {describe(graph, src)}")
-                    found.append(src)
-                else:
-                    continue
-                seen.add(found[-1])
-                shown += 1
+                if other not in mine:
+                    if len(mine) >= limit:
+                        lines.append(f"{'  ' * (level + 1)}... more, narrow with --rel")
+                        break
+                    mine.add(other)
+                    found.append(other)
+                lines.append(f"{indent}{prefix} {arrow} {describe(graph, other)}")
+            seen |= mine
         frontier = found[:limit]
     if len(seen) == 1:
         lines.append("  (no connections)")
     return lines
+
+
+def _touching(graph: Graph, node: str, relation: str | None) -> Iterator[tuple[str, str]]:
+    """Yield (other node, arrow) for each edge of node, in edge order."""
+    for src, rel, dst in graph["edges"]:
+        if relation and rel != relation:
+            continue
+        if src == node:
+            yield dst, f"--{rel}-->"
+        elif dst == node:
+            yield src, f"<--{rel}--"
 
 
 def _walk(edges: Iterable[Edge], start: str, goal: str) -> dict[str, tuple[str, str] | None]:
