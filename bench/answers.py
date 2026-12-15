@@ -80,6 +80,7 @@ class Row(TypedDict):
     tokens: int
     cost_usd: float
     turns: int
+    seconds: NotRequired[float]  # wall-clock time of the agent run, from the CLI's duration_ms
     reply: str
     grade: str
     asked: bool  # the reply asks which meaning the user intended
@@ -173,6 +174,7 @@ def ask(setup: str, home: Path, question: Question) -> Row:
         tokens=_tokens(result),
         cost_usd=float(str(result.get("total_cost_usd", 0) or 0)),
         turns=int(str(result.get("num_turns", 0) or 0)),
+        seconds=float(str(result.get("duration_ms", 0) or 0)) / 1000,
         reply=reply,
         grade="",
         asked=False,
@@ -182,8 +184,9 @@ def ask(setup: str, home: Path, question: Question) -> Row:
 
 
 def table(rows: list[Row]) -> str:
-    out = ["| Setup | Type | n | Correct | Asked | Cites gold | Tokens (median) | Cost USD (sum) |"]
-    out.append("|---|---|---|---|---|---|---|---|")
+    head = "Setup | Type | n | Correct | Asked | Cites gold | Tokens (median) | Seconds (median)"
+    out = [f"| {head} | Cost USD (sum) |"]
+    out.append("|---|---|---|---|---|---|---|---|---|")
     groups = sorted({(r["setup"], r["type"]) for r in rows})
     for setup in sorted({r["setup"] for r in rows}):
         groups.append((setup, "all"))
@@ -193,6 +196,7 @@ def table(rows: list[Row]) -> str:
             f"| {setup} | {kind} | {len(sel)} | {sum(r['correct'] for r in sel)} "
             f"| {sum(r.get('asked', False) for r in sel)} "
             f"| {sum(r['cited'] for r in sel)} | {statistics.median(r['tokens'] for r in sel):.0f} "
+            f"| {statistics.median(r.get('seconds', 0.0) for r in sel):.1f} "
             f"| {sum(r['cost_usd'] for r in sel):.3f} |"
         )
     return "\n".join(out)
