@@ -18,13 +18,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
+from typing import Literal
 
 from keel import __version__, project, workspace
 from keel.db import has_duckdb
 from keel.errors import KeelError
 from keel.evals import run_eval
 from keel.fts import FILE, SearchIndex
-from keel.kb import AGENTS, FORMAT, PACKAGE, Kb, find_home
+from keel.kb import AGENTS, FORMAT, PACKAGE, Config, Kb, find_home
 from keel.lint import lint, read_manifest
 from keel.pii import load_pii
 from keel.search import search
@@ -44,22 +45,34 @@ PROBE_EVENTS: dict[str, dict[str, object]] = {
     "codex": {"tool_name": "apply_patch", "tool_input": {"command": f"*** Add File: {PROBE}\n"}},
     "antigravity": {"toolCall": {"name": "write_file", "args": {"Path": PROBE}}},
 }
-MARKS = {"ok": "✓", "warn": "!", "fail": "✗", "info": "·"}
+HOOK_COMMAND = re.compile(r'"command":\s*"([^"]+)"')
+Status = Literal["ok", "warn", "fail", "info"]
+MARKS: dict[Status, str] = {"ok": "✓", "warn": "!", "fail": "✗", "info": "·"}
 STALE_FETCH_DAYS = 7
 MIN_RECALL = 0.8
+EVAL_K = 5
 BLOCKED = 2  # the exit code a hook uses to block a tool call
 MIN_NAME = 3  # a shorter name would replace parts of ordinary words
+IGNORE_FILES = (".gitignore", ".gitattributes")
+GIT_STATES = (
+    ("MERGE_HEAD", "a sync (merge)"),
+    ("REBASE_HEAD", "a rebase"),
+    ("CHERRY_PICK_HEAD", "a cherry-pick"),
+)
+GIT_SETTINGS = ("core.autocrlf", "commit.gpgsign", "core.hooksPath", "pull.rebase")
+BRANCHES = {"": "detached HEAD", "main": "main", "master": "master"}
+SECONDS_PER_DAY = 86400
 
 
 @dataclass
 class Report:
     facts: list[tuple[str, str]] = field(default_factory=list)
-    checks: list[tuple[str, str, str, str]] = field(default_factory=list)  # status, area, text, fix
+    checks: list[tuple[Status, str, str, str]] = field(default_factory=list)  # area, text, fix
 
     def fact(self, name: str, value: object) -> None:
         self.facts.append((name, str(value)))
 
-    def check(self, status: str, area: str, text: str, fix: str = "") -> None:
+    def check(self, status: Status, area: str, text: str, fix: str = "") -> None:
         self.checks.append((status, area, text, fix))
 
 
@@ -79,6 +92,10 @@ def _run(*cmd: str, cwd: Path | None = None, stdin: str | None = None) -> tuple[
     except (OSError, subprocess.SubprocessError) as exc:
         return 127, type(exc).__name__
     return out.returncode, (out.stdout or out.stderr).strip()
+
+
+def _git_run(kb: Kb, *args: str) -> tuple[int, str]:
+    return _run("git", *args, cwd=kb.home)
 
 
 def _version(binary: str, *args: str) -> str:
@@ -170,7 +187,15 @@ def _install(report: Report) -> None:
 
 
 def _kb_checks(report: Report, kb: Kb) -> None:
-    config = kb.config
+    _config_facts(report, kb.config)
+    _content_facts(report, kb)
+    _domains(report, kb)
+    drafts = list(kb.inbox.glob("*.md")) if kb.inbox.is_dir() else []
+    if drafts:
+        report.check("info", "kb", f"{len(drafts)} inbox drafts not yet turned into notes")
+
+
+def _config_facts(report: Report, config: Config) -> None:
     report.fact("kb mode", config.mode)
     report.fact("kb format", f"{config.format} (keel reads up to {FORMAT})")
     report.fact("kb agents", ", ".join(config.agents) or "none")
@@ -181,6 +206,9 @@ def _kb_checks(report: Report, kb: Kb) -> None:
         "kb pii", f"packs {', '.join(config.pii_packs)}, {config.pii_errors}/{config.pii_warnings}"
     )
     report.fact("kb review", f"{config.review_months} months, max {config.max_classification}")
+
+
+def _content_facts(report: Report, kb: Kb) -> None:
     docs = kb.docs()
     kinds = Counter(d.type or "none" for d in docs)
     report.fact("kb docs", f"{len(docs)}: " + ", ".join(f"{k} {n}" for k, n in kinds.most_common()))
@@ -189,10 +217,6 @@ def _kb_checks(report: Report, kb: Kb) -> None:
     ]
     rows = read_manifest(kb.manifest) if kb.manifest.exists() else []
     report.fact("kb raw files", f"{len(raw)} files, {len(rows)} manifest rows")
-    _domains(report, kb)
-    drafts = list(kb.inbox.glob("*.md")) if kb.inbox.is_dir() else []
-    if drafts:
-        report.check("info", "kb", f"{len(drafts)} inbox drafts not yet turned into notes")
 
 
 def _domains(report: Report, kb: Kb) -> None:
@@ -230,20 +254,8 @@ def _files(report: Report, kb: Kb) -> None:
         )
     else:
         report.check("ok", "files", "managed files match this keel")
-    for name in (".gitignore", ".gitattributes"):
-        have = (
-            (kb.home / name).read_text(encoding="utf-8").splitlines()
-            if (kb.home / name).is_file()
-            else []
-        )
-        want = [
-            x
-            for x in (project.ASSETS / name.removeprefix("."))
-            .read_text(encoding="utf-8")
-            .splitlines()
-            if x.strip()
-        ]
-        missing = [x for x in want if x not in have and not x.startswith("#")]
+    for name in IGNORE_FILES:
+        missing = _missing_lines(kb.home / name, project.ASSETS / name.removeprefix("."))
         if missing:
             report.check(
                 "warn", "files", f"{name} misses {len(missing)} keel lines", "keel upgrade"
@@ -253,41 +265,47 @@ def _files(report: Report, kb: Kb) -> None:
         report.check("fail", "files", f"unknown agents in keel.yaml: {', '.join(unknown)}")
 
 
+def _missing_lines(have: Path, want: Path) -> list[str]:
+    """Return the lines of a keel asset, blanks and comments aside, that the KB's copy lacks."""
+    present = set(have.read_text(encoding="utf-8").splitlines()) if have.is_file() else set()
+    wanted = want.read_text(encoding="utf-8").splitlines()
+    return [x for x in wanted if x.strip() and not x.startswith("#") and x not in present]
+
+
 def _hooks(report: Report, kb: Kb) -> None:
     """Run each agent's configured hook command on a fake raw/ write: it must block."""
     for agent in kb.config.agents:
-        path = kb.home / HOOK_FILES.get(agent, "")
-        if agent not in HOOK_FILES:
-            continue
-        if not path.is_file():
-            report.check(
-                "fail", "hooks", f"{agent}: {HOOK_FILES[agent]} is missing", "keel upgrade"
-            )
-            continue
-        commands = sorted(
-            set(re.findall(r'"command":\s*"([^"]+)"', path.read_text(encoding="utf-8")))
-        )
-        if not commands:
-            report.check(
-                "fail", "hooks", f"{agent}: no hook command in {HOOK_FILES[agent]}", "keel upgrade"
-            )
-            continue
-        event = json.dumps(PROBE_EVENTS[agent] | {"cwd": str(kb.home)})
-        # Antigravity runs hooks from the folder of hooks.json.
-        cwd = path.parent if agent == "antigravity" else kb.home
-        code, out = _run("sh", "-c", commands[0], cwd=cwd, stdin=event)
-        blocked = code == BLOCKED or '"deny"' in out
-        if blocked and not (kb.raw / Path(PROBE).name).exists():
-            report.check("ok", "hooks", f"{agent}: the hook blocks a write to raw/")
-        else:
-            report.check(
-                "fail",
-                "hooks",
-                f"{agent}: the hook did not block a write to raw/ (exit {code})",
-                "make sure that keel is on PATH, then keel upgrade",
-            )
+        if agent in HOOK_FILES:
+            _hook_blocks(report, kb, agent)
     if "codex" in kb.config.agents:
         report.check("info", "hooks", "codex: hooks run only after you trust them once with /hooks")
+
+
+def _hook_blocks(report: Report, kb: Kb, agent: str) -> None:
+    path = kb.home / HOOK_FILES[agent]
+    if not path.is_file():
+        report.check("fail", "hooks", f"{agent}: {HOOK_FILES[agent]} is missing", "keel upgrade")
+        return
+    commands = sorted(set(HOOK_COMMAND.findall(path.read_text(encoding="utf-8"))))
+    if not commands:
+        report.check(
+            "fail", "hooks", f"{agent}: no hook command in {HOOK_FILES[agent]}", "keel upgrade"
+        )
+        return
+    event = json.dumps(PROBE_EVENTS[agent] | {"cwd": str(kb.home)})
+    # Antigravity runs hooks from the folder of hooks.json.
+    cwd = path.parent if agent == "antigravity" else kb.home
+    code, out = _run("sh", "-c", commands[0], cwd=cwd, stdin=event)
+    blocked = code == BLOCKED or '"deny"' in out
+    if blocked and not (kb.raw / Path(PROBE).name).exists():
+        report.check("ok", "hooks", f"{agent}: the hook blocks a write to raw/")
+        return
+    report.check(
+        "fail",
+        "hooks",
+        f"{agent}: the hook did not block a write to raw/ (exit {code})",
+        "make sure that keel is on PATH, then keel upgrade",
+    )
 
 
 def _workspace(report: Report, kb: Kb) -> None:
@@ -313,12 +331,23 @@ def _workspace(report: Report, kb: Kb) -> None:
 
 
 def _index(report: Report, kb: Kb) -> None:
+    _search_index(report, kb)
+    _data_tables(report, kb)
+    started = time.perf_counter()
+    search(kb, "doctor probe", 5, None)
+    report.fact("search time", f"{(time.perf_counter() - started) * 1000:.0f} ms for one query")
+
+
+def _search_index(report: Report, kb: Kb) -> None:
     if not (kb.index_dir / FILE).is_file():
         report.check("warn", "index", "no search index, so search scans every file", "keel index")
     elif SearchIndex.open(kb) is None:
         report.check("warn", "index", "search index is older than the notes", "keel index")
     else:
         report.check("ok", "index", "search index is current")
+
+
+def _data_tables(report: Report, kb: Kb) -> None:
     cards = [d for d in kb.docs() if d.type == "data-dictionary"]
     if cards and not has_duckdb():
         report.check(
@@ -329,12 +358,14 @@ def _index(report: Report, kb: Kb) -> None:
         )
     elif cards and not kb.db_path.is_file():
         report.check("warn", "index", f"{len(cards)} data tables are not loaded", "keel index")
-    started = time.perf_counter()
-    search(kb, "doctor probe", 5, None)
-    report.fact("search time", f"{(time.perf_counter() - started) * 1000:.0f} ms for one query")
 
 
 def _quality(report: Report, kb: Kb) -> None:
+    _lint_quality(report, kb)
+    _eval_quality(report, kb)
+
+
+def _lint_quality(report: Report, kb: Kb) -> None:
     findings = lint(kb)
     shapes = Counter(_shape(m) for m in findings.errors + findings.warnings)
     top = "; ".join(f"{n}x {s}" for s, n in shapes.most_common(5))
@@ -351,15 +382,18 @@ def _quality(report: Report, kb: Kb) -> None:
         report.check("ok", "lint", "0 errors, 0 warnings")
     if top:
         report.fact("lint top", top)
-    evals = run_eval(kb, 5)
+
+
+def _eval_quality(report: Report, kb: Kb) -> None:
+    evals = run_eval(kb, EVAL_K)
     if evals is None or not evals.cases:
         report.check("info", "eval", "no questions in evals/golden.jsonl yet")
-    elif evals.recall < MIN_RECALL:
-        report.check(
-            "warn", "eval", f"recall@5 {evals.recall:.0%} on {evals.cases} questions", "keel eval"
-        )
+        return
+    recall = f"recall@{EVAL_K} {evals.recall:.0%} on {evals.cases} questions"
+    if evals.recall < MIN_RECALL:
+        report.check("warn", "eval", recall, "keel eval")
     else:
-        report.check("ok", "eval", f"recall@5 {evals.recall:.0%} on {evals.cases} questions")
+        report.check("ok", "eval", recall)
 
 
 def _shape(message: str) -> str:
@@ -371,43 +405,37 @@ def _shape(message: str) -> str:
 
 
 def _git(report: Report, kb: Kb) -> None:
-    git = shutil.which("git")
-    code, top = _run("git", "rev-parse", "--show-toplevel", cwd=kb.home) if git else (1, "")
-    if code != 0:
-        if kb.config.mode == "git":
-            report.check(
-                "warn",
-                "git",
-                "mode is git, but the KB is not in a git repository",
-                "git init -b main",
-            )
-        return
-    report.fact(
-        "git root",
-        "the KB folder" if Path(top).resolve() == kb.home.resolve() else "a folder above the KB",
-    )
-    if _run("git", "var", "GIT_AUTHOR_IDENT", cwd=kb.home)[0] != 0:
+    code, top = _git_run(kb, "rev-parse", "--show-toplevel") if shutil.which("git") else (1, "")
+    if code == 0:
+        _git_facts(report, kb, Path(top))
+        _git_state(report, kb)
+    elif kb.config.mode == "git":
+        report.check(
+            "warn", "git", "mode is git, but the KB is not in a git repository", "git init -b main"
+        )
+
+
+def _git_facts(report: Report, kb: Kb, top: Path) -> None:
+    """Where the repository starts, its origin host, and the kind of branch, never names."""
+    root = "the KB folder" if top.resolve() == kb.home.resolve() else "a folder above the KB"
+    report.fact("git root", root)
+    code, url = _git_run(kb, "remote", "get-url", "origin")
+    report.fact("git origin", _host(url) if code == 0 else "none")
+    _, branch = _git_run(kb, "branch", "--show-current")
+    report.fact("git branch", BRANCHES.get(branch, "a proposal or other branch"))
+
+
+def _git_state(report: Report, kb: Kb) -> None:
+    """Fail when git has no author or an operation stopped half way."""
+    if _git_run(kb, "var", "GIT_AUTHOR_IDENT")[0] != 0:
         report.check(
             "fail",
             "git",
             "git does not know who you are",
             'git config --global user.name "Your Name"',
         )
-    code, url = _run("git", "remote", "get-url", "origin", cwd=kb.home)
-    report.fact("git origin", _host(url) if code == 0 else "none")
-    code, branch = _run("git", "branch", "--show-current", cwd=kb.home)
-    report.fact(
-        "git branch",
-        {"": "detached HEAD", "main": "main", "master": "master"}.get(
-            branch, "a proposal or other branch"
-        ),
-    )
-    for marker, name in (
-        ("MERGE_HEAD", "a sync (merge)"),
-        ("REBASE_HEAD", "a rebase"),
-        ("CHERRY_PICK_HEAD", "a cherry-pick"),
-    ):
-        if _run("git", "rev-parse", "-q", "--verify", marker, cwd=kb.home)[0] == 0:
+    for marker, name in GIT_STATES:
+        if _git_run(kb, "rev-parse", "-q", "--verify", marker)[0] == 0:
             report.check(
                 "fail",
                 "git",
@@ -418,15 +446,19 @@ def _git(report: Report, kb: Kb) -> None:
 
 def _git_sync(report: Report, kb: Kb) -> None:
     """Local state against the team: changes, ahead and behind, last fetch, merge settings."""
-    if not shutil.which("git") or _run("git", "rev-parse", "--git-dir", cwd=kb.home)[0] != 0:
+    if not shutil.which("git") or _git_run(kb, "rev-parse", "--git-dir")[0] != 0:
         return
-    _, status = _run("git", "status", "--porcelain", "--", ".", cwd=kb.home)
+    _git_changes(report, kb)
+    _git_upstream(report, kb)
+    _git_last_fetch(report, kb)
+    _git_settings(report, kb)
+
+
+def _git_changes(report: Report, kb: Kb) -> None:
+    _, status = _git_run(kb, "status", "--porcelain", "--", ".")
     lines = status.splitlines()
     new = sum(x.startswith("??") for x in lines)
-    report.fact(
-        "git changes",
-        f"{len(lines) - new} changed, {new} new",
-    )
+    report.fact("git changes", f"{len(lines) - new} changed, {new} new")
     if kb.config.mode == "local":
         report.check(
             "info", "git", "mode is local: keel does not run git, so changes stay uncommitted"
@@ -438,26 +470,32 @@ def _git_sync(report: Report, kb: Kb) -> None:
             f"{plural(len(lines), 'file')} changed in the KB, not committed or proposed",
             'keel propose --branch kb/<topic> --summary "..."',
         )
-    code, counts = _run(
-        "git", "rev-list", "--left-right", "--count", "HEAD...@{upstream}", cwd=kb.home
-    )
+
+
+def _git_upstream(report: Report, kb: Kb) -> None:
+    code, counts = _git_run(kb, "rev-list", "--left-right", "--count", "HEAD...@{upstream}")
     if code == 0 and counts:
         ahead, behind = counts.split()
         report.fact("git upstream", f"{ahead} ahead, {behind} behind (as of the last fetch)")
-    code, gitdir = _run("git", "rev-parse", "--absolute-git-dir", cwd=kb.home)
-    fetched = Path(gitdir) / "FETCH_HEAD" if code == 0 else None
-    if fetched and fetched.is_file():
-        days = (time.time() - fetched.stat().st_mtime) / 86400
-        report.fact("git last fetch", f"{days:.0f} days ago")
-        if days > STALE_FETCH_DAYS and kb.config.mode == "git":
-            report.check(
-                "warn", "git", f"last sync with the team was {days:.0f} days ago", "keel sync"
-            )
-    _, attr = _run("git", "check-attr", "merge", "--", "raw/MANIFEST.csv", cwd=kb.home)
+
+
+def _git_last_fetch(report: Report, kb: Kb) -> None:
+    code, gitdir = _git_run(kb, "rev-parse", "--absolute-git-dir")
+    fetched = Path(gitdir) / "FETCH_HEAD"
+    if code != 0 or not fetched.is_file():
+        return
+    days = (time.time() - fetched.stat().st_mtime) / SECONDS_PER_DAY
+    report.fact("git last fetch", f"{days:.0f} days ago")
+    if days > STALE_FETCH_DAYS and kb.config.mode == "git":
+        report.check("warn", "git", f"last sync with the team was {days:.0f} days ago", "keel sync")
+
+
+def _git_settings(report: Report, kb: Kb) -> None:
+    _, attr = _git_run(kb, "check-attr", "merge", "--", "raw/MANIFEST.csv")
     if not attr.endswith("union"):
         report.check("warn", "git", "raw/MANIFEST.csv is not merge=union", "keel upgrade")
-    for key in ("core.autocrlf", "commit.gpgsign", "core.hooksPath", "pull.rebase"):
-        code, value = _run("git", "config", key, cwd=kb.home)
+    for key in GIT_SETTINGS:
+        code, value = _git_run(kb, "config", key)
         if code == 0:
             report.fact(f"git {key}", value)
 
