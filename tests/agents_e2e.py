@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from keel import ui
-from keel.kb import AGENTS
+from keel.agents import AGENTS
 
 REPO = Path(__file__).resolve().parent.parent
 TIMEOUT = 300

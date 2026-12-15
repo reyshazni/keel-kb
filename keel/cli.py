@@ -8,14 +8,15 @@ from dataclasses import asdict
 from pathlib import Path
 
 from keel import __version__, db, graph, guard, project, ui, workspace
+from keel.agents import AGENTS, agents_named
 from keel.connectors import is_connector
-from keel.doctor import BLOCKED, copy_to_clipboard, doctor
+from keel.doctor import copy_to_clipboard, doctor
 from keel.errors import KeelError
 from keel.evals import run_eval
 from keel.importer import Importer
 from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
-from keel.kb import AGENTS, CONFIG, EXTERNAL_SOURCE, MODES, Config, Doc, Kb, find_home, user_name
+from keel.kb import EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_period, find_metrics, metric_query
 from keel.mode import switch_mode
@@ -538,7 +539,9 @@ def _workspace(kb: Kb, args: argparse.Namespace) -> int:
     if args.check:
         return _workspace_check(root, changes, diff=args.diff)
     ui.ok(f"workspace ready: {root}", f"{len(changes)} files written")
-    ui.info(f"Start your agent in {root}: cd {root} && claude (or codex, or agy)")
+    first, *others = (agent.binary for agent in agents_named(kb.config.agents))
+    alternatives = f" (or {', or '.join(others)})" if others else ""
+    ui.info(f"Start your agent in {root}: cd {root} && {first}{alternatives}")
     return 0
 
 
@@ -559,7 +562,7 @@ def _hook(args: argparse.Namespace) -> int:
         print("keel hook: no JSON on stdin", file=sys.stderr)
         return 1
     try:
-        reason, antigravity = _hook_event(event, args.folder)
+        reason, antigravity = guard.decide(event, args.folder)
     except (TypeError, ValueError):
         print("keel hook: unexpected input", file=sys.stderr)
         return 1
@@ -573,57 +576,7 @@ def _block(reason: str, *, antigravity: bool) -> int:
         print(json.dumps({"decision": "deny", "reason": blocked}))
         return 0
     print(blocked, file=sys.stderr)
-    return BLOCKED
-
-
-def _hook_event(event: object, folder: Path | None) -> tuple[str | None, bool]:
-    """Return why the event's tool call must be blocked, and whether it came from Antigravity."""
-    if not isinstance(event, dict):
-        raise TypeError(event)
-    # Antigravity sends toolCall and ignores exit codes, so it gets a JSON decision.
-    antigravity = "toolCall" in event
-    if antigravity:
-        tool, tool_input = _tool_call(event["toolCall"], "name", "args")
-    else:
-        tool, tool_input = _tool_call(event, "tool_name", "tool_input")
-    cwd = Path(event.get("cwd") or Path.cwd())
-    return _hook_reason(_hook_folder(folder, cwd), cwd, tool, tool_input), antigravity
-
-
-def _tool_call(call: object, name_key: str, input_key: str) -> tuple[str, dict[str, object]]:
-    """Return the tool name and its input, or raise TypeError for any other shape."""
-    if not isinstance(call, dict):
-        raise TypeError(call)
-    tool = call.get(name_key) or ""
-    tool_input = call.get(input_key) or {}
-    if not isinstance(tool, str) or not isinstance(tool_input, dict):
-        raise TypeError(tool_input)
-    return tool, tool_input
-
-
-def _hook_folder(folder: Path | None, cwd: Path) -> Path | None:
-    """Find -C from the agent's cwd or a parent of it, then from keel's own cwd."""
-    # Antigravity runs hooks in the folder of hooks.json, and agents cd into code repositories.
-    if folder is None:
-        return None
-    for base in (cwd, *cwd.parents, Path.cwd()):
-        if (base / folder / CONFIG).is_file():
-            return base / folder
-    return cwd / folder
-
-
-def _hook_reason(
-    folder: Path | None, cwd: Path, tool: str, tool_input: dict[str, object]
-) -> str | None:
-    try:
-        home = find_home(folder or cwd)
-    except KeelError:
-        return None
-    try:
-        kb = Kb(home, Config.load(home / CONFIG))
-    except (KeelError, ValueError) as e:
-        return f"{CONFIG} does not load: {e}. Fix it, then retry"
-    return guard.check_tool_call(kb, tool, tool_input, cwd)
+    return guard.BLOCKED
 
 
 def _doctor(args: argparse.Namespace) -> int:
@@ -687,7 +640,7 @@ def _add_setup_commands(standalone: AddStandalone) -> None:
     sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
     sub.add_argument(
         "--agents",
-        help="comma list of claude, codex, antigravity (default all); asks in a terminal",
+        help=f"comma list of {', '.join(AGENTS)} (default all); asks in a terminal",
     )
 
     sub = standalone("hook", _hook, "write guard hook for Claude Code, Codex, and Antigravity")

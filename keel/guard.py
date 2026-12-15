@@ -8,29 +8,21 @@ import shlex
 from collections.abc import Callable
 from pathlib import Path
 
-from keel.kb import CONFIG, Kb
+from keel.agents import FILE_TOOLS, PATCH_TOOLS, SETTINGS, SHELL_TOOLS
+from keel.errors import KeelError
+from keel.kb import CONFIG, Config, Kb, find_home
 from keel.project import managed_files
 
+BLOCKED = 2  # the exit code a hook uses to block a tool call
 PROTECTED_DIRS = ("raw", "data", ".index")
 GENERATED = ("kb/index.md", "kb/docs/*/INDEX*.md", "registry.yaml")
 # Agent settings can switch hooks off or add MCP servers, so only a person edits them.
-AGENT_CONFIG = (".claude/*.json", ".codex/*", ".agents/*.json", ".mcp.json")
+AGENT_CONFIG = (*SETTINGS, ".mcp.json")
 WORKSPACE_CONFIG = (*AGENT_CONFIG, ".agents/*", ".claude/skills/kb-*", "AGENTS.md", "CLAUDE.md")
 # One example path per protected kind, to tell whether a folder holds something protected.
 HOME_SAMPLES = (CONFIG, ".mcp.json", ".claude/settings.local.json", ".codex/config.toml")
 ROOT_SAMPLES = (*PROTECTED_DIRS, "kb/index.md", "registry.yaml")
 WORKSPACE_SAMPLES = ("AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/hooks.json")
-# Tool name to the input field with the path: Claude Code, then Antigravity.
-FILE_TOOLS = {
-    "Edit": "file_path",
-    "Write": "file_path",
-    "MultiEdit": "file_path",
-    "NotebookEdit": "notebook_path",
-    "write_file": "Path",
-    "edit_file": "Path",
-}
-# Shell tool name to the input field with the command: Claude Code and Codex, then Antigravity.
-SHELL_TOOLS = {"Bash": "command", "run_command": "CommandLine"}
 WRITERS = frozenset(
     "rm rmdir mv tee touch mkdir truncate chmod chown unzip patch unlink shred".split()
 )
@@ -318,6 +310,56 @@ def check_tool_call(kb: Kb, tool: str, tool_input: dict[str, object], cwd: Path)
         return protected_reason(kb, cwd / str(tool_input.get(field, "")))
     if field := SHELL_TOOLS.get(tool):
         return _bash_reason(kb, str(tool_input.get(field, "")), cwd)
-    if tool == "apply_patch":
-        return _patch_reason(kb, str(tool_input.get("command", "")), cwd)
+    if field := PATCH_TOOLS.get(tool):
+        return _patch_reason(kb, str(tool_input.get(field, "")), cwd)
     return None
+
+
+def decide(event: object, folder: Path | None) -> tuple[str | None, bool]:
+    """Return why the event's tool call must be blocked, and whether it came from Antigravity."""
+    if not isinstance(event, dict):
+        raise TypeError(event)
+    # Antigravity sends toolCall and ignores exit codes, so it gets a JSON decision.
+    antigravity = "toolCall" in event
+    if antigravity:
+        tool, tool_input = _tool_call(event["toolCall"], "name", "args")
+    else:
+        tool, tool_input = _tool_call(event, "tool_name", "tool_input")
+    cwd = Path(event.get("cwd") or Path.cwd())
+    return _hook_reason(_hook_folder(folder, cwd), cwd, tool, tool_input), antigravity
+
+
+def _tool_call(call: object, name_key: str, input_key: str) -> tuple[str, dict[str, object]]:
+    """Return the tool name and its input, or raise TypeError for any other shape."""
+    if not isinstance(call, dict):
+        raise TypeError(call)
+    tool = call.get(name_key) or ""
+    tool_input = call.get(input_key) or {}
+    if not isinstance(tool, str) or not isinstance(tool_input, dict):
+        raise TypeError(tool_input)
+    return tool, tool_input
+
+
+def _hook_folder(folder: Path | None, cwd: Path) -> Path | None:
+    """Find -C from the agent's cwd or a parent of it, then from keel's own cwd."""
+    # Antigravity runs hooks in the folder of hooks.json, and agents cd into code repositories.
+    if folder is None:
+        return None
+    for base in (cwd, *cwd.parents, Path.cwd()):
+        if (base / folder / CONFIG).is_file():
+            return base / folder
+    return cwd / folder
+
+
+def _hook_reason(
+    folder: Path | None, cwd: Path, tool: str, tool_input: dict[str, object]
+) -> str | None:
+    try:
+        home = find_home(folder or cwd)
+    except KeelError:
+        return None
+    try:
+        kb = Kb(home, Config.load(home / CONFIG))
+    except (KeelError, ValueError) as e:
+        return f"{CONFIG} does not load: {e}. Fix it, then retry"
+    return check_tool_call(kb, tool, tool_input, cwd)

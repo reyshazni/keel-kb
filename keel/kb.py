@@ -12,6 +12,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Self
 
+from keel.agents import AGENTS
 from keel.errors import KeelError
 from keel.frontmatter import Meta, as_list, parse_frontmatter
 from keel.pii import ACTIONS, MASK_STYLES, Finding, Level, Masking, PiiScanner, load_pii
@@ -21,8 +22,6 @@ PACKAGE = Path(__file__).resolve().parent
 CONFIG = "keel.yaml"
 FORMAT = 1
 MODES = ("git", "local")
-# Agents keel writes instructions, skills, and a write guard for.
-AGENTS = ("claude", "codex", "antigravity")
 # Lowest to highest. "restricted" never lives in a KB.
 CLASSIFICATIONS = ("public", "internal", "confidential")
 SKIP_NAMES = frozenset({"index.md", "README.md"})

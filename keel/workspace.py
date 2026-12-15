@@ -7,6 +7,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+from keel.agents import CLAUDE, agents_named
 from keel.errors import KeelError
 from keel.kb import Kb
 from keel.project import ASSETS, Change, foreign_paths, managed_files, refuse_foreign
@@ -70,11 +71,14 @@ def workspace_files(kb: Kb) -> dict[str, str]:
         if rel.startswith((".claude/skills/", ".agents/skills/"))
     }
     files["AGENTS.md"] = _agents_md(kb, _code_repos(kb))
-    for rel in (".codex/hooks.json", ".agents/hooks.json"):
-        if rel in kb_files:
-            files[rel] = _json(kb_files[rel], lambda s: hook if s == HOOK else s)
-    if "claude" in kb.config.agents:
-        files |= _claude_files(name, kb_files[".claude/settings.json"], hook)
+    for agent in agents_named(kb.config.agents):
+        # Claude Code also needs CLAUDE.md and deny rules; the others only need the hook.
+        if agent is CLAUDE:
+            files |= _claude_files(name, kb_files[agent.hook_file], hook)
+        else:
+            files[agent.hook_file] = _json(
+                kb_files[agent.hook_file], lambda s: hook if s == HOOK else s
+            )
     return files
 
 

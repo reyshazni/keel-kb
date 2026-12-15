@@ -8,7 +8,7 @@ import unittest.mock
 from pathlib import Path
 
 from keel import cli, ui
-from keel.kb import AGENTS
+from keel.agents import AGENTS
 
 
 def answers(*replies: str) -> contextlib.ExitStack:

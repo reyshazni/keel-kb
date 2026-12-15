@@ -20,38 +20,25 @@ from functools import partial
 from pathlib import Path
 from typing import Literal
 
-from keel import __version__, project, workspace
+from keel import __version__, guard, project, workspace
+from keel.agents import AGENTS, PROBE, REGISTRY, Agent, agents_named
 from keel.db import has_duckdb
 from keel.errors import KeelError
 from keel.evals import run_eval
 from keel.fts import FILE, SearchIndex
-from keel.kb import AGENTS, FORMAT, PACKAGE, Config, Kb, find_home
+from keel.kb import FORMAT, PACKAGE, Config, Kb, find_home
 from keel.lint import lint, read_manifest
 from keel.pii import load_pii
 from keel.search import search
 from keel.text import plural
 
 TIMEOUT = 5
-AGENT_BINARIES = {"claude": "claude", "codex": "codex", "antigravity": "agy"}
-# Each agent's hook file, and a write to raw/ in the shape that agent sends to the hook.
-HOOK_FILES = {
-    "claude": ".claude/settings.json",
-    "codex": ".codex/hooks.json",
-    "antigravity": ".agents/hooks.json",
-}
-PROBE = "raw/keel-doctor-probe.md"
-PROBE_EVENTS: dict[str, dict[str, object]] = {
-    "claude": {"tool_name": "Write", "tool_input": {"file_path": PROBE}},
-    "codex": {"tool_name": "apply_patch", "tool_input": {"command": f"*** Add File: {PROBE}\n"}},
-    "antigravity": {"toolCall": {"name": "write_file", "args": {"Path": PROBE}}},
-}
 HOOK_COMMAND = re.compile(r'"command":\s*"([^"]+)"')
 Status = Literal["ok", "warn", "fail", "info"]
 MARKS: dict[Status, str] = {"ok": "✓", "warn": "!", "fail": "✗", "info": "·"}
 STALE_FETCH_DAYS = 7
 MIN_RECALL = 0.8
 EVAL_K = 5
-BLOCKED = 2  # the exit code a hook uses to block a tool call
 MIN_NAME = 3  # a shorter name would replace parts of ordinary words
 IGNORE_FILES = (".gitignore", ".gitattributes")
 GIT_STATES = (
@@ -132,7 +119,7 @@ def _environment(report: Report) -> None:
     report.fact("docling (ingest extra)", _module_version("docling"))
     for binary in ("git", "uv", "rg", "gh"):
         report.fact(binary, _version(binary))
-    for agent, binary in AGENT_BINARIES.items():
+    for agent, binary in ((a.name, a.binary) for a in REGISTRY.values()):
         report.fact(f"agent {agent}", _version(binary))
 
 
@@ -274,36 +261,35 @@ def _missing_lines(have: Path, want: Path) -> list[str]:
 
 def _hooks(report: Report, kb: Kb) -> None:
     """Run each agent's configured hook command on a fake raw/ write: it must block."""
-    for agent in kb.config.agents:
-        if agent in HOOK_FILES:
-            _hook_blocks(report, kb, agent)
-    if "codex" in kb.config.agents:
-        report.check("info", "hooks", "codex: hooks run only after you trust them once with /hooks")
+    for agent in agents_named(kb.config.agents):
+        _hook_blocks(report, kb, agent)
+        if agent.note:
+            report.check("info", "hooks", f"{agent.name}: {agent.note}")
 
 
-def _hook_blocks(report: Report, kb: Kb, agent: str) -> None:
-    path = kb.home / HOOK_FILES[agent]
+def _hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
+    path = kb.home / agent.hook_file
+    name = agent.name
     if not path.is_file():
-        report.check("fail", "hooks", f"{agent}: {HOOK_FILES[agent]} is missing", "keel upgrade")
+        report.check("fail", "hooks", f"{name}: {agent.hook_file} is missing", "keel upgrade")
         return
     commands = sorted(set(HOOK_COMMAND.findall(path.read_text(encoding="utf-8"))))
     if not commands:
         report.check(
-            "fail", "hooks", f"{agent}: no hook command in {HOOK_FILES[agent]}", "keel upgrade"
+            "fail", "hooks", f"{name}: no hook command in {agent.hook_file}", "keel upgrade"
         )
         return
-    event = json.dumps(PROBE_EVENTS[agent] | {"cwd": str(kb.home)})
-    # Antigravity runs hooks from the folder of hooks.json.
-    cwd = path.parent if agent == "antigravity" else kb.home
+    event = json.dumps({**agent.probe, "cwd": str(kb.home)})
+    cwd = path.parent if agent.hook_in_hook_folder else kb.home
     code, out = _run("sh", "-c", commands[0], cwd=cwd, stdin=event)
-    blocked = code == BLOCKED or '"deny"' in out
+    blocked = code == guard.BLOCKED or '"deny"' in out
     if blocked and not (kb.raw / Path(PROBE).name).exists():
-        report.check("ok", "hooks", f"{agent}: the hook blocks a write to raw/")
+        report.check("ok", "hooks", f"{name}: the hook blocks a write to raw/")
         return
     report.check(
         "fail",
         "hooks",
-        f"{agent}: the hook did not block a write to raw/ (exit {code})",
+        f"{name}: the hook did not block a write to raw/ (exit {code})",
         "make sure that keel is on PATH, then keel upgrade",
     )
 

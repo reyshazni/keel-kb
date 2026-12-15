@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from keel import __version__
+from keel.agents import AGENTS, agents_named
 from keel.errors import KeelError
 from keel.kb import (
-    AGENTS,
     CONFIG,
     MODES,
     PACKAGE,
@@ -43,12 +43,6 @@ WRITE_ONCE = ("README.md", "AGENTS.local.md")
 MERGED_FILES = (".gitignore", ".gitattributes")
 # Text only keel writes. Settings files from before the hook existed carry only keel's allow rules.
 KEEL_MARKERS = ("Managed by keel", "hook pre-tool", "Bash(keel search")
-# Each agent's own files, by path in the KB and asset name. Skills go to .agents/skills for all.
-AGENT_FILES = {
-    "claude": {"CLAUDE.md": "CLAUDE.md", ".claude/settings.json": "settings.json"},
-    "codex": {".codex/hooks.json": "codex-hooks.json"},
-    "antigravity": {".agents/hooks.json": "antigravity-hooks.json"},
-}
 
 
 @dataclass(frozen=True)
@@ -84,12 +78,12 @@ def managed_files(mode: str, agents: tuple[str, ...] = AGENTS) -> dict[str, str]
     }
     for name, text in skills.items():
         files[f".agents/skills/{name}/SKILL.md"] = text
-    for agent in agents:
-        for rel, asset in AGENT_FILES[agent].items():
+    for agent in agents_named(agents):
+        for rel, asset in agent.files.items():
             files[rel] = (ASSETS / asset).read_text(encoding="utf-8")
-    if "claude" in agents:
-        for name, text in skills.items():
-            files[f".claude/skills/{name}/SKILL.md"] = text
+        if agent.skills_dir:
+            for name, text in skills.items():
+                files[f"{agent.skills_dir}/{name}/SKILL.md"] = text
     if mode == "git":
         workflow = (ASSETS / "workflow.yml").read_text(encoding="utf-8")
         files[WORKFLOW] = workflow.replace("{{version_range}}", version_range())
