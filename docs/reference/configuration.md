@@ -30,6 +30,27 @@ flowchart LR
 | `pii_mask_keep` | whole number, 0 or more | 3 | Characters `keep-ends` leaves at each end |
 | `max_classification` | `public`, `internal`, or `confidential` | `confidential` | Highest `classification` a doc can carry. Lint fails on a doc above it. Set `internal` for a KB that people outside the core team can read |
 | `review_months` | whole number, 1 or more | 6 | Months from today for `review_by` in new docs and ingest cards |
+| `search.results` | whole number, 1 or more | 5 | Hits `keel search` shows when `-n` is not given |
+| `search.weak_score` | number, 0 or more | 6 | A hit below this score is marked `[weak]`, and the agent checks `kb/index.md` before it answers "Not in the KB" |
+| `search.rrf_k` | whole number, 1 or more | 60 | Merges the lists of `--also` queries by reciprocal rank fusion: a hit at rank r in one list adds 1 / (k + r). A lower k gives the top hits of each list more weight |
+| `search.candidates` | whole number, 1 or more | 200 | Docs the search index hands to the scorer per query |
+| `search.title_weight` | number, 0 or more | 5 | Weight of a query word in the title |
+| `search.alias_weight` | number, 0 or more | 4 | Weight of a query word in `aliases` |
+| `search.summary_weight` | number, 0 or more | 3 | Weight of a query word in the summary |
+| `search.id_weight` | number, 0 or more | 3 | Weight of a query word in the id |
+| `search.body_hit_cap` | whole number, 1 or more | 5 | Body matches per query word that count, each with weight 1. The cap stops a long doc from winning by size |
+| `search.coverage_weight` | number, 0 or more | 4 | Bonus for a doc that matches every part of the question |
+| `search.inactive_factor` | number, 0 or more | 0.3 | Score multiplier for `deprecated` and `superseded` docs |
+
+`search.<name>` is a key inside the `search:` block, indented under it:
+
+```yaml
+search:
+  results: 5
+  weak_score: 6
+```
+
+Change a `search` value only after `keel eval` shows that it helps your KB.
 
 ## Example
 

@@ -23,3 +23,22 @@ pii_mask_keep: 3
 review_months: 6
 # Highest classification a doc can carry here: public, internal, or confidential. One KB per audience.
 max_classification: confidential
+# How keel search ranks. These are the defaults: change one only after keel eval shows it helps.
+search:
+  # Hits shown when the agent does not pass -n, and the score below which a hit is marked weak.
+  results: 5
+  weak_score: 6
+  # Merging --also queries: a hit at rank r in one list adds 1 / (rrf_k + r).
+  rrf_k: 60
+  # Docs the index hands to the scorer per search.
+  candidates: 200
+  # Weight of a match in each field. Body matches count 1 each, up to body_hit_cap per term.
+  title_weight: 5
+  alias_weight: 4
+  summary_weight: 3
+  id_weight: 3
+  body_hit_cap: 5
+  # Bonus for a doc that matches every part of the question.
+  coverage_weight: 4
+  # Score multiplier for deprecated and superseded docs.
+  inactive_factor: 0.3

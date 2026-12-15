@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from functools import cached_property
 from pathlib import Path
 from typing import Self
@@ -97,6 +97,47 @@ def _items(raw: Meta, key: str, default: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(as_list(raw[key])) if key in raw else default
 
 
+def _number(raw: Meta, key: str, default: float) -> float:
+    """Read a number of 0 or more, such as 0.3, or name the key that holds something else."""
+    text = _text(raw, key, str(default))
+    try:
+        value = float(text)
+    except ValueError:
+        value = -1.0
+    if value < 0:
+        msg = f"keel.yaml {key}: must be a number of 0 or more"
+        raise KeelError(msg)
+    return value
+
+
+@dataclass(frozen=True)
+class SearchSettings:
+    """How keel search ranks, each read from the search: block of keel.yaml."""
+
+    results: int = 5  # hits shown when -n is not given
+    weak_score: float = 6  # a hit below this score is marked weak
+    rrf_k: int = 60  # merging --also queries: rank r in one list adds 1 / (rrf_k + r)
+    candidates: int = 200  # docs the index hands to the scorer per search
+    title_weight: float = 5
+    alias_weight: float = 4
+    summary_weight: float = 3
+    id_weight: float = 3
+    body_hit_cap: int = 5  # body matches of one term that count, so long docs do not win by size
+    coverage_weight: float = 4  # bonus for a doc that matches every part of the question
+    inactive_factor: float = 0.3  # score multiplier for deprecated and superseded docs
+
+    @classmethod
+    def load(cls, raw: Meta) -> Self:
+        values: dict[str, float] = {}
+        for field in fields(cls):
+            key, default = f"search.{field.name}", getattr(cls, field.name)
+            if isinstance(default, int):
+                values[field.name] = _whole(raw, key, default, 1)
+            else:
+                values[field.name] = _number(raw, key, default)
+        return cls(**values)  # type: ignore[arg-type]
+
+
 def _check_choice(key: str, value: str, choices: tuple[str, ...]) -> None:
     if value not in choices:
         msg = f"keel.yaml {key} must be one of {', '.join(choices)}"
@@ -121,6 +162,7 @@ class Config:
     agents: tuple[str, ...] = AGENTS
     repos: tuple[str, ...] = ()
     pii_allow: tuple[str, ...] = ()
+    search: SearchSettings = SearchSettings()
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -144,6 +186,7 @@ class Config:
             agents=_items(raw, "agents", AGENTS),
             repos=tuple(as_list(raw.get("repos"))),
             pii_allow=tuple(as_list(raw.get("pii_allow"))),
+            search=SearchSettings.load(raw),
         )
 
     def __post_init__(self) -> None:

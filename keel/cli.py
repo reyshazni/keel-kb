@@ -22,7 +22,7 @@ from keel.metrics import bind_period, check_period, find_metrics, metric_query
 from keel.mode import switch_mode
 from keel.propose import propose
 from keel.scaffold import new_doc
-from keel.search import Hit, search
+from keel.search import Hit, search_many
 from keel.sync import sync, sync_abort, sync_continue
 
 Command = Callable[[Kb, argparse.Namespace], int]
@@ -38,7 +38,8 @@ DOC_TYPES = "note | metric | sop | policy | guide | faq | reference | decision |
 
 
 def _search(kb: Kb, args: argparse.Namespace) -> int:
-    hits = search(kb, " ".join(args.query), n=args.n, domain=args.domain, include_inactive=args.all)
+    queries = [" ".join(args.query), *args.also]
+    hits = search_many(kb, queries, n=args.n, domain=args.domain, include_inactive=args.all)
     if args.json:
         print(json.dumps([asdict(h) for h in hits], ensure_ascii=False, indent=1))
         return 0
@@ -669,7 +670,16 @@ def _add_setup_commands(standalone: AddStandalone) -> None:
 def _add_read_commands(command: AddCommand) -> None:
     sub = command("search", _search, "find docs (snippets first, cheap)")
     sub.add_argument("query", nargs="+")
-    sub.add_argument("-n", type=_positive, default=5)
+    sub.add_argument(
+        "--also",
+        action="append",
+        default=[],
+        metavar="QUERY",
+        help="another query in other words; results are merged (repeatable)",
+    )
+    sub.add_argument(
+        "-n", type=_positive, help="hits to show (default: search.results in keel.yaml)"
+    )
     sub.add_argument("--domain")
     sub.add_argument("--all", action="store_true", help="include archived")
     sub.add_argument("--json", action="store_true")

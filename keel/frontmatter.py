@@ -6,6 +6,7 @@ Meta = dict[str, str | list[str]]
 
 _KEY = re.compile(r"^([A-Za-z_][\w-]*):\s*(.*)$")
 _ITEM = re.compile(r"^\s*-\s+")
+_CHILD = re.compile(r"^\s+([A-Za-z_][\w-]*):\s*(.*)$")
 _QUOTED = 2
 
 
@@ -35,15 +36,19 @@ def parse_frontmatter(text: str) -> tuple[Meta, str, int]:
 
 
 def _parse_meta(lines: list[str]) -> Meta:
-    """Read `key: value` lines; `- item` lines extend the list of the key above them."""
+    """Read `key: value` lines, `- item` lists, and indented `name: value` as `key.name`."""
     meta: Meta = {}
-    key = None
+    key = parent = None
     for line in lines:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if match := _KEY.match(line):
             key = match.group(1)
             meta[key] = _value(match.group(2).strip())
+            parent = key if not match.group(2).strip() else None
+        elif parent and (child := _CHILD.match(line)):
+            key = f"{parent}.{child.group(1)}"
+            meta[key] = _value(child.group(2).strip())
         elif key and (item := _ITEM.match(line)):
             _append_item(meta, key, _scalar(line[item.end() :]))
     return meta

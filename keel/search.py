@@ -3,27 +3,17 @@
 import re
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from keel.fts import SearchIndex, idf
-from keel.kb import Doc, Kb, is_skipped
+from keel.kb import Doc, Kb, SearchSettings, is_skipped
 from keel.text import fold, is_cjk, term_pattern, tokenize, word_pattern
 
-# ponytail: one cutoff tuned on bench/questions.jsonl, make it per KB if real KBs disagree.
-WEAK_SCORE = 6
-TITLE_WEIGHT = 5
-ALIAS_WEIGHT = 4
-SUMMARY_WEIGHT = 3
-ID_WEIGHT = 3
-BODY_HIT_CAP = 5
-COVERAGE_WEIGHT = 4
-INACTIVE_FACTOR = 0.3
 INACTIVE = frozenset({"deprecated", "superseded"})
 SNIPPET_CHARS = 180
 SNIPPETS_PER_HIT = 2
 RG_TIMEOUT_SECONDS = 30
-CANDIDATES = 200
 # A Latin letter in a ripgrep pattern also matches its accented forms, precomposed or not.
 _RG_LETTER = "[{}À-ɏ][̀-ͯ]*"
 # ripgrep exits 1 when nothing matches, which is not a failure.
@@ -103,45 +93,52 @@ def _rg_candidates(kb: Kb, terms: list[str]) -> list[Path] | None:
     return [p for p in map(Path, out.stdout.splitlines()) if not is_skipped(p.name)]
 
 
-def _weighted_fields(doc: Doc) -> list[tuple[str, int]]:
+def _weighted_fields(doc: Doc, rank: SearchSettings) -> list[tuple[str, float]]:
     return [
-        (fold(doc.field("title")), TITLE_WEIGHT),
-        (fold(doc.field("summary")), SUMMARY_WEIGHT),
-        (fold(" ".join(doc.items("aliases"))), ALIAS_WEIGHT),
-        (fold(doc.id), ID_WEIGHT),
+        (fold(doc.field("title")), rank.title_weight),
+        (fold(doc.field("summary")), rank.summary_weight),
+        (fold(" ".join(doc.items("aliases"))), rank.alias_weight),
+        (fold(doc.id), rank.id_weight),
     ]
 
 
-def _term_hits(pattern: re.Pattern[str], fields: list[tuple[str, int]], body: str) -> int:
+def _term_hits(pattern: re.Pattern[str], doc: Doc, body: str, rank: SearchSettings) -> float:
     """Count field matches times the field weight, plus body matches up to a cap."""
+    fields = _weighted_fields(doc, rank)
     hits = sum(weight * len(pattern.findall(text)) for text, weight in fields)
-    return hits + min(len(pattern.findall(body)), BODY_HIT_CAP)
+    return hits + min(len(pattern.findall(body)), rank.body_hit_cap)
 
 
-def _score(doc: Doc, groups: list[list[str]], weights: dict[str, float]) -> float:
+def _score(
+    doc: Doc, groups: list[list[str]], weights: dict[str, float], rank: SearchSettings
+) -> float:
     """Score field matches per term, weighted by term rarity, plus a bonus for covering groups."""
-    fields, body = _weighted_fields(doc), fold(doc.body)
+    body = fold(doc.body)
     score, covered, possible = 0.0, 0.0, 0.0
     for group in groups:
         group_weight = max(weights.get(t, 1.0) for t in group)
         possible += group_weight
         group_score = sum(
-            weights.get(t, 1.0) * _term_hits(term_pattern(t), fields, body) for t in group
+            weights.get(t, 1.0) * _term_hits(term_pattern(t), doc, body, rank) for t in group
         )
         if group_score:
             covered += group_weight
             score += group_score
     if not score:
         return 0.0
-    score += COVERAGE_WEIGHT * len(groups) * (covered / possible) ** 2 if possible else 0.0
-    return score * INACTIVE_FACTOR if doc.status in INACTIVE else score
+    score += rank.coverage_weight * len(groups) * (covered / possible) ** 2 if possible else 0.0
+    return score * rank.inactive_factor if doc.status in INACTIVE else score
 
 
 def _candidates(kb: Kb, terms: list[str], domain: str | None) -> tuple[list[Doc], dict[str, float]]:
     """Return the docs worth scoring and an idf weight per term, from the index or a file scan."""
     index = SearchIndex.open(kb)
     if index is not None:
-        docs = [Doc.load(p) for p in index.candidates(terms, CANDIDATES, domain) if p.is_file()]
+        docs = [
+            Doc.load(p)
+            for p in index.candidates(terms, kb.config.search.candidates, domain)
+            if p.is_file()
+        ]
         freq, total = index.doc_freq(terms), index.total
     else:
         docs, freq, total = _scan(kb, terms)
@@ -192,20 +189,56 @@ def _hit(kb: Kb, doc: Doc, score: float, terms: list[str]) -> Hit:
         status=doc.status,
         type=doc.type,
         score=round(score, 1),
-        weak=score < WEAK_SCORE,
+        weak=score < kb.config.search.weak_score,
         snippets=_snippets(doc, terms),
     )
 
 
 def search(
-    kb: Kb, query: str, n: int = 5, domain: str | None = None, *, include_inactive: bool = False
+    kb: Kb,
+    query: str,
+    n: int | None = None,
+    domain: str | None = None,
+    *,
+    include_inactive: bool = False,
 ) -> list[Hit]:
     groups = expand_terms(kb, query)
     if not groups:
         return []
     terms = sorted({t for group in groups for t in group})
     docs, weights = _candidates(kb, terms, domain)
+    rank = kb.config.search
     docs = [d for d in docs if _in_scope(d, domain, include_inactive=include_inactive)]
-    hits = [_hit(kb, d, score, terms) for d in docs if (score := _score(d, groups, weights))]
+    hits = [_hit(kb, d, score, terms) for d in docs if (score := _score(d, groups, weights, rank))]
     hits.sort(key=lambda h: (-h.score, h.id))
-    return hits[:n]
+    return hits[: n or rank.results]
+
+
+def search_many(
+    kb: Kb,
+    queries: list[str],
+    n: int | None = None,
+    domain: str | None = None,
+    *,
+    include_inactive: bool = False,
+) -> list[Hit]:
+    """Search each query, then merge the lists by reciprocal rank fusion."""
+    if len(queries) == 1:
+        return search(kb, queries[0], n, domain, include_inactive=include_inactive)
+    n = n or kb.config.search.results
+    fused: dict[str, float] = {}
+    best: dict[str, Hit] = {}
+    for query in queries:
+        for rank, hit in enumerate(search(kb, query, n, domain, include_inactive=include_inactive)):
+            fused[hit.id] = fused.get(hit.id, 0.0) + 1 / (kb.config.search.rrf_k + rank)
+            best[hit.id] = _stronger(best.get(hit.id), hit)
+    ranked = sorted(fused, key=lambda doc_id: (-fused[doc_id], doc_id))
+    return [best[doc_id] for doc_id in ranked[:n]]
+
+
+def _stronger(seen: Hit | None, hit: Hit) -> Hit:
+    """Keep the higher score of a doc found by two queries; it is weak only if both are weak."""
+    if seen is None:
+        return hit
+    top = hit if hit.score > seen.score else seen
+    return replace(top, weak=seen.weak and hit.weak)
