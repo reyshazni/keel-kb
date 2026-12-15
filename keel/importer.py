@@ -38,10 +38,11 @@ KEPT = frozenset({"title", "summary", "type", "status", "aliases", "sources", *R
 WIKILINK = re.compile(r"(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 CLAIM_TAG = re.compile(r"\(conf [0-9.]+, src: ([^,()]+), (\d{4}-\d{2}-\d{2})\)")
 URL = re.compile(r"^https?://")
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s")
 MAX_REPORT_ROWS = 40
 
 
-@dataclass
+@dataclass(frozen=True)
 class Page:
     source: Path
     doc_id: str
@@ -51,6 +52,15 @@ class Page:
     blocked: list[str] = field(default_factory=list)
     rel: str = ""
     secret: bool = False
+
+
+@dataclass(frozen=True)
+class Sources:
+    """A page's frontmatter sources: pinned for the KB, unpinned free text, and linked page ids."""
+
+    pinned: list[str]
+    unpinned: list[str]
+    linked: list[str]
 
 
 @dataclass
@@ -69,14 +79,32 @@ class Plan:
     # (wiki page, id it wanted, id it got) when another page or KB doc holds that id.
     renamed: list[tuple[str, str, str]] = field(default_factory=list)
 
+    @property
+    def blocked_pages(self) -> list[Page]:
+        return [p for p in self.pages if p.blocked]
+
     def report(self) -> list[str]:
-        blocked = [p for p in self.pages if p.blocked]
+        return [
+            *(f"NOTE {note}" for note in self.notes),
+            *self._counts(),
+            *self._blocked_rows(),
+            *(f"SKIPPED {path}" for path in self.outside[:MAX_REPORT_ROWS]),
+            *(
+                f"ID {page}: {wanted} is taken, the doc gets id {got}"
+                for page, wanted, got in self.renamed[:MAX_REPORT_ROWS]
+            ),
+            *self._unresolved_rows(),
+        ]
+
+    def _counts(self) -> list[str]:
         unpinned = sum(len(v) for v in self.unresolved_sources.values())
-        lines = [*(f"NOTE {note}" for note in self.notes)]
-        lines += [
+        return [
             f"pages: {len(self.pages)}, raw files: {len(self.raw_files)}",
             f"history files kept in raw/import: {len(self.history)}",
-            f"blocked by PII or secrets: {len(blocked)} pages, {len(self.blocked_raw)} raw files",
+            (
+                f"blocked by PII or secrets: {len(self.blocked_pages)} pages,"
+                f" {len(self.blocked_raw)} raw files"
+            ),
             f"symlinks or files outside the wiki, skipped: {len(self.outside)}",
             f"links with no target: {sum(len(v) for v in self.unresolved_links.values())}",
             (
@@ -91,22 +119,27 @@ class Plan:
                 " (use --domain <name> to put every page in one domain)"
             ),
         ]
-        rows = [(p.doc_id, p.blocked, p.rel, p.secret) for p in blocked]
+
+    def _blocked_rows(self) -> list[str]:
+        rows = [(p.doc_id, p.blocked, p.rel, p.secret) for p in self.blocked_pages]
         rows += [(f"raw {r}", labels, r, s) for r, labels, s in self.blocked_raw.values()]
+        lines = []
         for name, labels, rel, secret in sorted(rows)[:MAX_REPORT_ROWS]:
             lines.append(f"BLOCKED {name}: {', '.join(labels)}")
             if secret:
                 lines.append(f"  a real secret: remove it from the old wiki. {KEYCHAIN_HINT}")
             lines.append(f"  not a secret: add to pii_allow in keel.yaml: {rel}")
-        lines += [f"SKIPPED {path}" for path in self.outside[:MAX_REPORT_ROWS]]
-        lines += [
-            f"ID {page}: {wanted} is taken, the doc gets id {got}"
-            for page, wanted, got in self.renamed[:MAX_REPORT_ROWS]
-        ]
-        for kind, items in (("LINK", self.unresolved_links), ("SOURCE", self.unresolved_sources)):
-            for doc_id, targets in sorted(items.items())[:MAX_REPORT_ROWS]:
-                lines.append(f"{kind} {doc_id}: {', '.join(sorted(targets))}")
         return lines
+
+    def _unresolved_rows(self) -> list[str]:
+        return [
+            f"{kind} {doc_id}: {', '.join(sorted(targets))}"
+            for kind, items in (
+                ("LINK", self.unresolved_links),
+                ("SOURCE", self.unresolved_sources),
+            )
+            for doc_id, targets in sorted(items.items())[:MAX_REPORT_ROWS]
+        ]
 
 
 def _found(finding: Finding) -> str:
@@ -153,7 +186,7 @@ def _repo_source(target: str, wiki: Path) -> str | None:
             continue
         sha = _git_out(folder, "rev-parse", "HEAD")
         remote = _git_out(folder, "remote", "get-url", "origin")
-        if top and sha and remote:
+        if sha and remote:
             return f"repo:{remote}@{sha}:{path.relative_to(Path(top).resolve()).as_posix()}"
     return None
 
@@ -162,14 +195,13 @@ class Importer:
     def __init__(
         self, kb: Kb, wiki: Path, owner: str, classification: str, domain: str | None = None
     ) -> None:
-        self.kb, self.wiki, self.owner, self.classification = (
-            kb,
-            wiki.resolve(),
-            owner,
-            classification,
-        )
+        self.kb = kb
+        self.wiki = wiki.resolve()
+        self.owner = owner
+        self.classification = classification
         self.domain = check_domain(kb, domain) if domain is not None else None
         self.pages_dir, self.raw_dir = _layout(self.wiki)
+        self.import_dir = kb.raw / "import" / slugify(self.wiki.name)
         self.plan = Plan()
         sibling = self.wiki.parent / "raw"
         if not self.raw_dir.is_dir() and sibling.is_dir():
@@ -181,7 +213,7 @@ class Importer:
         self.page_ids: dict[Path, str] = {}
 
     def raw_target(self, source: Path) -> Path:
-        return self.kb.raw / "import" / slugify(self.wiki.name) / source.relative_to(self.raw_dir)
+        return self.import_dir / source.relative_to(self.raw_dir)
 
     def _inside(self, path: Path) -> bool:
         """Refuse symlinks and paths that leave the wiki, so no outside file enters the KB."""
@@ -192,37 +224,46 @@ class Importer:
             return False
         return True
 
+    def _pii_blocks(self, text: str, rel: str) -> tuple[list[str], bool]:
+        """Return the rules that block text at rel, and whether one of them is a secret."""
+        hits = [f for f in self.kb.pii_scan(text, rel) if f.action == "block"]
+        return [_found(f) for f in hits], any(f.secret for f in hits)
+
     def _scan_raw(self, path: Path) -> None:
         try:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             return
         rel = self.kb.rel(self.raw_target(path))
-        found = [f for f in self.kb.pii_scan(text, rel) if f.action == "block"]
-        if found:
-            secret = any(f.secret for f in found)
-            self.plan.blocked_raw[path] = (rel, [_found(f) for f in found], secret)
+        labels, secret = self._pii_blocks(text, rel)
+        if labels:
+            self.plan.blocked_raw[path] = (rel, labels, secret)
 
     def build_plan(self) -> Plan:
-        paths = [
-            p
-            for p in sorted(self.pages_dir.rglob("*.md"))
-            if _is_page(p, self.pages_dir) and self._inside(p)
-        ]
-        self.plan.history = [p for p in paths if p.parent == self.pages_dir and p.name in HISTORY]
+        paths = self._page_paths()
+        self.plan.history = [p for p in paths if self._is_history(p)]
         pages = [p for p in paths if p not in self.plan.history]
         self._assign_ids(pages)
-        if self.raw_dir.is_dir():
-            self.plan.raw_files = [
-                p
-                for p in sorted(self.raw_dir.rglob("*"))
-                if p.is_file() and not p.name.startswith(".") and self._inside(p)
-            ]
-            for path in self.plan.raw_files:
-                self._scan_raw(path)
+        self.plan.raw_files = self._raw_paths()
+        for path in self.plan.raw_files:
+            self._scan_raw(path)
         self.plan.pages = [self._page(p) for p in pages]
         self.plan.domains = sorted({p.domain for p in self.plan.pages})
         return self.plan
+
+    def _is_history(self, path: Path) -> bool:
+        """Tell the wiki's top index.md and log.md, which go to raw/import, not docs."""
+        return path.parent == self.pages_dir and path.name in HISTORY
+
+    def _page_paths(self) -> list[Path]:
+        found = sorted(self.pages_dir.rglob("*.md"))
+        return [p for p in found if _is_page(p, self.pages_dir) and self._inside(p)]
+
+    def _raw_paths(self) -> list[Path]:
+        if not self.raw_dir.is_dir():
+            return []
+        found = sorted(self.raw_dir.rglob("*"))
+        return [p for p in found if p.is_file() and not p.name.startswith(".") and self._inside(p)]
 
     def _assign_ids(self, pages: list[Path]) -> None:
         """Give each page its wiki id if valid, else its file name, with -2 when that is taken."""
@@ -260,18 +301,9 @@ class Importer:
             embed, target, anchor, alias = match.groups()
             if anchor:
                 self.plan.anchors_dropped += 1
-            stem = Path(target.strip()).stem.lower()
             if embed:
-                found = (
-                    next(self.raw_dir.rglob(Path(target).name), None)
-                    if self.raw_dir.is_dir()
-                    else None
-                )
-                if found is None:
-                    self.plan.unresolved_links.setdefault(doc_id, set()).add(target)
-                    return match.group(0)
-                image = _relative(self.raw_target(found), self._dest(page, doc_id))
-                return f"![{alias or found.name}]({image})"
+                return self._embed(match, page, doc_id)
+            stem = Path(target.strip()).stem.lower()
             if stem not in self.ids:
                 self.plan.unresolved_links.setdefault(doc_id, set()).add(target)
                 return alias or target
@@ -279,6 +311,16 @@ class Importer:
             return f"{alias} {link}" if alias else link
 
         return WIKILINK.sub(replace, body)
+
+    def _embed(self, match: re.Match[str], page: Path, doc_id: str) -> str:
+        """Turn ![[file]] into a markdown image of the file's copy in raw/import."""
+        _, target, _, alias = match.groups()
+        found = next(self.raw_dir.rglob(Path(target).name), None) if self.raw_dir.is_dir() else None
+        if found is None:
+            self.plan.unresolved_links.setdefault(doc_id, set()).add(target)
+            return match.group(0)
+        image = os.path.relpath(self.raw_target(found), self._dest(page, doc_id).parent)
+        return f"![{alias or found.name}]({image})"
 
     def _claims(self, body: str, sources: list[str], doc_id: str) -> str:
         """Turn (conf 0.9, src: X, date) claim tags into footnotes, keeping the date."""
@@ -311,28 +353,47 @@ class Importer:
         return self.kb.kb / "docs" / domain / f"{doc_id}.md"
 
     def _page(self, path: Path) -> Page:
+        """Turn one wiki page into a KB doc: sources, body, frontmatter, then the PII scan."""
         text, meta, body = _read(path)
         doc_id = self.page_ids[path]
         dest = self._dest(path, doc_id)
-        raw_sources, linked = [], []
-        for item in as_list(meta.get("sources")):
-            names = [m.group(2).strip() for m in WIKILINK.finditer(item)]
-            if names:
-                linked += [self.ids[n.lower()] for n in names if n.lower() in self.ids]
-                self.plan.page_sources += 1
-            else:
-                raw_sources.append(item)
-        mapped = {v: self._source(v, doc_id) for v in raw_sources}
-        sources = [m for m in mapped.values() if m]
+        sources = self._sources(meta, doc_id)
+        body = self._claims(self._links(body, path, doc_id), sources.pinned, doc_id)
+        new = self._frontmatter(meta, path, dest, body, sources.pinned)
+        if sources.unpinned:
+            new["x_unresolved_sources"] = sources.unpinned
+        new.update(self._relations(meta, sources.linked))
+        _keep_unknown_fields(meta, new)
+        rel = self.kb.rel(dest)
+        blocked, secret = self._pii_blocks(text, rel)
+        masked, body = self._masked(new), self.kb.pii.mask(body)
+        return Page(path, doc_id, dest.parent.name, masked, body, blocked, rel, secret)
+
+    def _sources(self, meta: Meta, doc_id: str) -> Sources:
+        """Pin each frontmatter source; one that names a [[page]] becomes a related id instead."""
+        items = as_list(meta.get("sources"))
+        pages = [i for i in items if WIKILINK.search(i)]
+        self.plan.page_sources += len(pages)
+        mapped = {v: self._source(v, doc_id) for v in items if v not in pages}
+        pinned = list(filter(None, mapped.values()))
         unpinned = [v for v, m in mapped.items() if m is None]
-        body = self._claims(self._links(body, path, doc_id), sources, doc_id)
-        kind = str(meta.get("type", "")).lower()
+        return Sources(pinned, unpinned, self._linked_ids(pages))
+
+    def _linked_ids(self, items: list[str]) -> list[str]:
+        """Return the ids of the pages that [[page]] sources name."""
+        names = [m.group(2).strip().lower() for item in items for m in WIKILINK.finditer(item)]
+        return [self.ids[n] for n in names if n in self.ids]
+
+    def _frontmatter(
+        self, meta: Meta, path: Path, dest: Path, body: str, sources: list[str]
+    ) -> Meta:
+        """Return the keel fields, taking title, summary, type, and status from the wiki page."""
         status = str(meta.get("status", ""))
-        new: Meta = {
-            "id": doc_id,
+        return {
+            "id": dest.stem,
             "title": str(meta.get("title") or path.stem),
             "summary": str(meta.get("summary") or _first_sentence(body) or path.stem),
-            "type": TYPE_MAP.get(kind, "note"),
+            "type": TYPE_MAP.get(str(meta.get("type", "")).lower(), "note"),
             "domain": dest.parent.name,
             "owner": self.owner,
             "status": status if status in STATUSES else ("active" if sources else "draft"),
@@ -342,24 +403,22 @@ class Importer:
             "review_by": self.kb.review_by().isoformat(),
             "aliases": as_list(meta.get("aliases")),
         }
-        if unpinned:
-            new["x_unresolved_sources"] = unpinned
+
+    def _relations(self, meta: Meta, linked: list[str]) -> Meta:
+        """Map each relation's page names to new ids; superseded_by holds one id, not a list."""
+        relations: Meta = {}
         for key in RELATIONS:
             found = [i for t in as_list(meta.get(key)) if (i := self._id(t))]
             ids = list(dict.fromkeys(found + (linked if key == "related" else [])))
             if ids:
-                new[key] = ids[0] if key == "superseded_by" else ids
-        for key, value in meta.items():
-            if key not in KEPT and key not in new:
-                new[f"x_{slugify(key).replace('-', '_')}"] = (
-                    ", ".join(value) if isinstance(value, list) else value
-                )
-        rel = self.kb.rel(dest)
-        hits = [f for f in self.kb.pii_scan(text, rel) if f.action == "block"]
-        blocked, secret = [_found(f) for f in hits], any(f.secret for f in hits)
+                relations[key] = ids[0] if key == "superseded_by" else ids
+        return relations
+
+    def _masked(self, meta: Meta) -> Meta:
         mask = self.kb.pii.mask
-        new = {k: [mask(i) for i in v] if isinstance(v, list) else mask(v) for k, v in new.items()}
-        return Page(path, doc_id, dest.parent.name, new, mask(body), blocked, rel, secret)
+        return {
+            k: [mask(i) for i in v] if isinstance(v, list) else mask(v) for k, v in meta.items()
+        }
 
     def _id(self, value: str) -> str | None:
         """Return the new id for a page name or [[link]], or None if no page has that name."""
@@ -369,28 +428,35 @@ class Importer:
 
     def apply(self, *, skip_blocked: bool) -> list[str]:
         """Write raw files, history, and pages; never overwrite a doc that differs."""
-        blocked = [p for p in self.plan.pages if p.blocked]
-        if (blocked or self.plan.blocked_raw) and not skip_blocked:
+        pages = len(self.plan.blocked_pages)
+        if (pages or self.plan.blocked_raw) and not skip_blocked:
             raw = len(self.plan.blocked_raw)
-            msg = f"refused: {len(blocked)} pages and {raw} raw files hold secrets or PII. "
+            msg = f"refused: {pages} pages and {raw} raw files hold secrets or PII. "
             return [msg + "Fix them or use --skip-blocked"]
-        upgrade_manifest(
-            self.kb
-        )  # before raw/ changes, so it never holds a file the manifest lacks
-        written, skipped, kept = 0, [], []
+        # Before raw/ changes, so it never holds a file the manifest lacks.
+        upgrade_manifest(self.kb)
+        kept = self._copy_raw()
+        written, skipped = self._write_pages()
+        return self._applied(written, skipped, kept)
+
+    def _copy_raw(self) -> list[str]:
+        """Copy raw files and history into raw/import; return those already there that differ."""
         raw_ok = [p for p in self.plan.raw_files if p not in self.plan.blocked_raw]
-        for source in [*raw_ok, *self.plan.history]:
-            target = (
-                self.raw_target(source)
-                if source in self.plan.raw_files
-                else self.kb.raw / "import" / slugify(self.wiki.name) / source.name
-            )
+        copies = [(p, self.raw_target(p)) for p in raw_ok]
+        copies += [(p, self.import_dir / p.name) for p in self.plan.history]
+        kept = []
+        for source, target in copies:
             if copy_new(source, target):
                 manifest_add(self.kb, target, f"import:{self.wiki.name}", self.classification)
             elif sha256(target) != sha256(source):
                 kept.append(self.kb.rel(target))
+        return kept
+
+    def _write_pages(self) -> tuple[int, list[str]]:
+        """Write each page that is not blocked; return the count and the ids of docs that differ."""
+        written, skipped = 0, []
         for page in (p for p in self.plan.pages if not p.blocked):
-            dest = self.kb.kb / "docs" / page.domain / f"{page.doc_id}.md"
+            dest = self._dest(page.source, page.doc_id)
             text = _render(page.meta, page.body)
             if dest.exists() and dest.read_text(encoding="utf-8") != text:
                 skipped.append(page.doc_id)
@@ -398,6 +464,9 @@ class Importer:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(text, encoding="utf-8")
             written += 1
+        return written, skipped
+
+    def _applied(self, written: int, skipped: list[str], kept: list[str]) -> list[str]:
         raw, history = len(self.plan.raw_files), len(self.plan.history)
         lines = [f"wrote {written} docs, {raw} raw files, {history} history files"]
         if skipped:
@@ -413,22 +482,27 @@ class Importer:
         return [*lines, "Next: keel index && keel lint"]
 
 
+def _keep_unknown_fields(meta: Meta, new: Meta) -> None:
+    """Keep each wiki field keel does not know as x_<name>, so nothing is lost."""
+    for key, value in meta.items():
+        if key not in KEPT and key not in new:
+            new[f"x_{slugify(key).replace('-', '_')}"] = (
+                ", ".join(value) if isinstance(value, list) else value
+            )
+
+
 def _read(path: Path) -> tuple[str, Meta, str]:
     """Return a wiki page's text, frontmatter, and body."""
-    text = path.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff")
+    text = path.read_text(encoding="utf-8", errors="replace").lstrip("﻿")
     meta, body, _ = parse_frontmatter(text[text.find("---") :] if "---" in text[:200] else text)
     return text, meta, body
-
-
-def _relative(target: Path, doc: Path) -> str:
-    return os.path.relpath(target, doc.parent)
 
 
 def _first_sentence(body: str) -> str:
     for line in body.splitlines():
         text = line.strip()
         if text and not text.startswith(("#", "|", "-", "*", ">", "!", "`", "[^")):
-            return re.split(r"(?<=[.!?])\s", text, maxsplit=1)[0][:200]
+            return _SENTENCE_END.split(text, maxsplit=1)[0][:200]
     return ""
 
 
