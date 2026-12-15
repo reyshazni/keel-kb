@@ -25,7 +25,9 @@ SNIPPETS_PER_HIT = 2
 RG_TIMEOUT_SECONDS = 30
 CANDIDATES = 200
 # A Latin letter in a ripgrep pattern also matches its accented forms, precomposed or not.
-_RG_LETTER = "[{}\u00c0-\u024f][\u0300-\u036f]*"
+_RG_LETTER = "[{}À-ɏ][̀-ͯ]*"
+# ripgrep exits 1 when nothing matches, which is not a failure.
+_RG_OK = frozenset({0, 1})
 
 
 @dataclass(frozen=True)
@@ -52,20 +54,33 @@ def _mentions(text: str, name: str) -> bool:
     return name in text if is_cjk(name) else word_pattern(name).search(text) is not None
 
 
+def _is_query_term(token: str, stopwords: frozenset[str]) -> bool:
+    """Keep a token unless it is a stopword, a lone Latin letter, or only punctuation."""
+    meaningful = len(token) > 1 or is_cjk(token)
+    return meaningful and token not in stopwords and any(c.isalnum() for c in token)
+
+
 def expand_terms(kb: Kb, query: str) -> list[list[str]]:
     """Return one term group per query token, plus one per glossary row the query names."""
     lowered = fold(query)
     tokens = dict.fromkeys(tokenize(lowered))
-    groups = [
-        [t]
-        for t in tokens
-        if (len(t) > 1 or is_cjk(t)) and t not in kb.stopwords and any(c.isalnum() for c in t)
-    ]
+    groups = [[t] for t in tokens if _is_query_term(t, kb.stopwords)]
+    return groups + _glossary_groups(kb, lowered)
+
+
+def _glossary_groups(kb: Kb, lowered: str) -> list[list[str]]:
+    """Return the folded names of each glossary row that the query mentions by any name."""
+    groups = []
     for row in kb.glossary():
         names = [fold(n) for n in row.names]
         if any(_mentions(lowered, n) for n in names if n):
             groups.append(names)
     return groups
+
+
+def _rg_pattern(term: str) -> str:
+    letters = (_RG_LETTER.format(c) if c.isascii() and c.isalpha() else re.escape(c) for c in term)
+    return "".join(letters)
 
 
 def _rg_candidates(kb: Kb, terms: list[str]) -> list[Path] | None:
@@ -75,10 +90,7 @@ def _rg_candidates(kb: Kb, terms: list[str]) -> list[Path] | None:
         return None
     cmd = [rg, "-l", "-i", "--glob", "*.md", "--glob", "!archive/**"]
     for term in terms:
-        letters = (
-            _RG_LETTER.format(c) if c.isascii() and c.isalpha() else re.escape(c) for c in term
-        )
-        cmd += ["-e", "".join(letters)]
+        cmd += ["-e", _rg_pattern(term)]
     cmd.append(str(kb.kb))
     try:
         out = subprocess.run(
@@ -86,30 +98,36 @@ def _rg_candidates(kb: Kb, terms: list[str]) -> list[Path] | None:
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
-    if out.returncode not in {0, 1}:
+    if out.returncode not in _RG_OK:
         return None
-    return [Path(p) for p in out.stdout.splitlines() if not is_skipped(Path(p).name)]
+    return [p for p in map(Path, out.stdout.splitlines()) if not is_skipped(p.name)]
 
 
-def _score(doc: Doc, groups: list[list[str]], weights: dict[str, float]) -> float:
-    """Score field matches per term, weighted by term rarity, plus a bonus for covering groups."""
-    fields = [
+def _weighted_fields(doc: Doc) -> list[tuple[str, int]]:
+    return [
         (fold(doc.field("title")), TITLE_WEIGHT),
         (fold(doc.field("summary")), SUMMARY_WEIGHT),
         (fold(" ".join(doc.items("aliases"))), ALIAS_WEIGHT),
         (fold(doc.id), ID_WEIGHT),
     ]
-    body = fold(doc.body)
+
+
+def _term_hits(pattern: re.Pattern[str], fields: list[tuple[str, int]], body: str) -> int:
+    """Count field matches times the field weight, plus body matches up to a cap."""
+    hits = sum(weight * len(pattern.findall(text)) for text, weight in fields)
+    return hits + min(len(pattern.findall(body)), BODY_HIT_CAP)
+
+
+def _score(doc: Doc, groups: list[list[str]], weights: dict[str, float]) -> float:
+    """Score field matches per term, weighted by term rarity, plus a bonus for covering groups."""
+    fields, body = _weighted_fields(doc), fold(doc.body)
     score, covered, possible = 0.0, 0.0, 0.0
     for group in groups:
         group_weight = max(weights.get(t, 1.0) for t in group)
         possible += group_weight
-        group_score = 0.0
-        for term in group:
-            pattern = term_pattern(term)
-            hits = sum(weight * len(pattern.findall(text)) for text, weight in fields)
-            hits += min(len(pattern.findall(body)), BODY_HIT_CAP)
-            group_score += weights.get(term, 1.0) * hits
+        group_score = sum(
+            weights.get(t, 1.0) * _term_hits(term_pattern(t), fields, body) for t in group
+        )
         if group_score:
             covered += group_weight
             score += group_score
@@ -121,33 +139,62 @@ def _score(doc: Doc, groups: list[list[str]], weights: dict[str, float]) -> floa
 
 def _candidates(kb: Kb, terms: list[str], domain: str | None) -> tuple[list[Doc], dict[str, float]]:
     """Return the docs worth scoring and an idf weight per term, from the index or a file scan."""
-    glossary = kb.glossary_path.resolve()
     index = SearchIndex.open(kb)
     if index is not None:
         docs = [Doc.load(p) for p in index.candidates(terms, CANDIDATES, domain) if p.is_file()]
         freq, total = index.doc_freq(terms), index.total
     else:
-        paths = _rg_candidates(kb, terms)
-        scanned = paths if paths is not None else list(kb.doc_paths())
-        docs = [Doc.load(p) for p in scanned if p.resolve() != glossary]
-        total = sum(1 for p in kb.doc_paths() if p.resolve() != glossary)
-        lowered = [fold(d.text) for d in docs]
-        freq = {t: sum(1 for x in lowered if term_pattern(t).search(x)) for t in terms}
+        docs, freq, total = _scan(kb, terms)
     return docs, {t: idf(max(freq.get(t, 0), 1), total) for t in terms}
+
+
+def _scan(kb: Kb, terms: list[str]) -> tuple[list[Doc], dict[str, int], int]:
+    """Load the docs ripgrep finds, else every doc, and count the docs each term is in."""
+    every = kb.search_paths()
+    found = _rg_candidates(kb, terms)
+    glossary = kb.glossary_path.resolve()
+    scanned = every if found is None else [p for p in found if p.resolve() != glossary]
+    docs = [Doc.load(p) for p in scanned]
+    return docs, _doc_freq(docs, terms), len(every)
+
+
+def _doc_freq(docs: list[Doc], terms: list[str]) -> dict[str, int]:
+    texts = [fold(d.text) for d in docs]
+    return {t: sum(1 for text in texts if term_pattern(t).search(text)) for t in terms}
 
 
 def _snippets(doc: Doc, terms: list[str]) -> list[Snippet]:
     """Return the best matching lines, each with the heading it sits under, for get --section."""
     ranked, heading = [], ""
-    for number, line in enumerate(doc.text.splitlines(), 1):
-        if number > doc.offset and line.startswith("#"):
+    body_lines = doc.text.splitlines()[doc.offset :]
+    for number, line in enumerate(body_lines, doc.offset + 1):
+        if line.startswith("#"):
             heading = line.lstrip("#").strip()
         lowered = fold(line)
-        hits = sum(1 for t in terms if t in lowered)
-        if number > doc.offset and hits:
+        if hits := sum(1 for t in terms if t in lowered):
             ranked.append((-hits, number, line.strip()[:SNIPPET_CHARS], heading))
     best = sorted(ranked)[:SNIPPETS_PER_HIT]
     return [Snippet(number, text, under) for _, number, text, under in best]
+
+
+def _in_scope(doc: Doc, domain: str | None, *, include_inactive: bool) -> bool:
+    if domain and doc.field("domain") != domain:
+        return False
+    return include_inactive or doc.status != "archived"
+
+
+def _hit(kb: Kb, doc: Doc, score: float, terms: list[str]) -> Hit:
+    return Hit(
+        id=doc.id,
+        path=kb.show(doc.path),
+        title=doc.field("title"),
+        summary=doc.field("summary"),
+        status=doc.status,
+        type=doc.type,
+        score=round(score, 1),
+        weak=score < WEAK_SCORE,
+        snippets=_snippets(doc, terms),
+    )
 
 
 def search(
@@ -158,27 +205,7 @@ def search(
         return []
     terms = sorted({t for group in groups for t in group})
     docs, weights = _candidates(kb, terms, domain)
-    hits = []
-    for doc in docs:
-        if domain and doc.field("domain") != domain:
-            continue
-        if not include_inactive and doc.status == "archived":
-            continue
-        score = _score(doc, groups, weights)
-        if not score:
-            continue
-        hits.append(
-            Hit(
-                id=doc.id,
-                path=kb.show(doc.path),
-                title=doc.field("title"),
-                summary=doc.field("summary"),
-                status=doc.status,
-                type=doc.type,
-                score=round(score, 1),
-                weak=score < WEAK_SCORE,
-                snippets=_snippets(doc, terms),
-            )
-        )
+    docs = [d for d in docs if _in_scope(d, domain, include_inactive=include_inactive)]
+    hits = [_hit(kb, d, score, terms) for d in docs if (score := _score(d, groups, weights))]
     hits.sort(key=lambda h: (-h.score, h.id))
     return hits[:n]

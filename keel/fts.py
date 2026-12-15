@@ -64,6 +64,15 @@ def build(kb: Kb, docs: list[Doc]) -> None:
     tmp.replace(target)
 
 
+def _indexed_paths(path: Path) -> set[str] | None:
+    """Return the doc paths the index holds, or None when it cannot be read."""
+    try:
+        with closing(sqlite3.connect(path)) as con:
+            return {p for (p,) in con.execute("SELECT path FROM notes")}
+    except sqlite3.Error:
+        return None
+
+
 @dataclass(frozen=True)
 class SearchIndex:
     path: Path
@@ -77,15 +86,11 @@ class SearchIndex:
         if not path.is_file():
             return None
         built = path.stat().st_mtime
-        docs = [p for p in kb.doc_paths() if p.resolve() != kb.glossary_path.resolve()]
+        docs = kb.search_paths()
         if any(p.stat().st_mtime > built for p in docs):
             return None
-        try:
-            with closing(sqlite3.connect(path)) as con:
-                indexed = {p for (p,) in con.execute("SELECT path FROM notes")}
-        except sqlite3.Error:
-            return None
-        return cls(path, kb.root, len(docs)) if indexed == {kb.rel(p) for p in docs} else None
+        current = {kb.rel(p) for p in docs}
+        return cls(path, kb.root, len(docs)) if _indexed_paths(path) == current else None
 
     def candidates(self, terms: list[str], limit: int, domain: str | None) -> list[Path]:
         """Return the best-ranked doc paths for any of the terms, by weighted BM25."""

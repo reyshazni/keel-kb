@@ -363,6 +363,11 @@ class Kb:
             if not is_skipped(path.name) and (include_archive or not archived):
                 yield path
 
+    def search_paths(self) -> list[Path]:
+        """Doc paths that search covers: every doc outside archive/ except the glossary."""
+        glossary = self.glossary_path.resolve()
+        return [p for p in self.doc_paths() if p.resolve() != glossary]
+
     def docs(self, *, include_archive: bool = False) -> list[Doc]:
         return [Doc.load(p) for p in self.doc_paths(include_archive=include_archive)]
 
