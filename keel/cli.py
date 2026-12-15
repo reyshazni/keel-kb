@@ -306,19 +306,29 @@ def _print_readings(readings: list[Reading], extra: list[str]) -> None:
     """List each reading of the question with its number, and say whether they disagree."""
     if len(readings) <= 1:
         return
-    print("# Readings of the question:")
-    for label, value in readings:
-        print(f"#   {label}: {value}")
+    # A reading that ignores a word of the question is less plausible, so it goes last.
+    named = {_value_of(label) for label, _ in readings} - {""}
+    ranked = sorted(readings, key=lambda r: len(named - {_value_of(r[0])}))
+    print("# Readings of the question, the one that uses the most of its words first:")
+    for label, value in ranked:
+        missed = sorted(named - {_value_of(label)})
+        note = f"  (leaves out: {', '.join(missed)})" if missed else ""
+        print(f"#   {label}: {value}{note}")
     if len({value for _, value in readings}) > 1:
         print(
-            "# The readings give different numbers. Answer the reading that matches the "
-            "question's words first, then the others, then ask the user one short question."
+            "# The readings give different numbers. Lead with the first reading, then the "
+            "others, then ask the user one short question."
         )
     else:
         print("# Every reading gives the same number. Answer it, with no question.")
     for word in extra:
         if not any(f"= {word}" in label.casefold() for label, _ in readings):
             print(f"# '{word}' names no metric and no value of a dimension.")
+
+
+def _value_of(label: str) -> str:
+    """Return the dimension value a reading filters on, such as store, or empty for everything."""
+    return fold(label.split("= ", 1)[1]) if "= " in label else ""
 
 
 def _print_metric(kb: Kb, doc: Doc, period: Period, extra: list[str]) -> list[Reading]:
