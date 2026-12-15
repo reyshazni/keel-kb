@@ -1,6 +1,6 @@
 ---
 id: {{id}}
-title: TODO verb-first title, e.g. "Process a refund above the approval limit"
+title: TODO verb-first title, for example "Process a refund above the approval limit"
 summary: TODO one specific line: what, who, when
 type: sop
 domain: {{domain}}

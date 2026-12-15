@@ -30,9 +30,13 @@ repos: [git@github.com:org/payments-service.git, git@github.com:org/platform-inf
 | The KB owner, once | [Create: team](start-your-own-kb.md#create-team) |
 | Each teammate, once | [Join](start-your-own-kb.md#join) |
 | A folder that already has code or a wiki | [Set up in a folder you already use](#set-up-in-a-folder-you-already-use) |
-| After a new repository is added to `repos:` | `git -C team-kb pull`, then `keel workspace`, in `payments-team/` |
+| After a new repository is added to `repos:` | `keel sync`, then `keel workspace`, in `payments-team/` |
 
 `keel workspace` clones the repositories that are missing. It then writes the agent files into `payments-team/`. It never changes a file that keel did not write, and `keel upgrade` keeps those files current.
+
+- One team folder holds the workspace of one KB. `keel workspace` stops if the folder is set up for another KB.
+- The KB folder name can use only letters, digits, `.`, `_`, and `-`, because the hooks name it.
+- `keel workspace` prints a warning for each repository it skips, for example when a folder with that name is not a git repository.
 
 ### Work
 
@@ -51,7 +55,7 @@ In that one session:
 - The guard blocks writes to the KB's `raw/`, caches, and generated files, and to the agent settings in the team folder. It never blocks code.
 - Each repository keeps its own git. `keel propose` commits knowledge only. The agent runs git for code with `git -C payments-service ...`.
 
-Tested on 2026-12-14 with Claude Code 2.1.346, Codex 0.177.4, and the Antigravity CLI 1.5.30. Each agent started in the team folder, changed code, could not write to `team-kb/raw/`, and followed both the KB's rules and a code repository's own instructions.
+Tested on 2026-12-14 with Claude Code 2.1.346, Codex 0.177.4, and the Antigravity CLI 1.5.30. Each agent started in the team folder, changed code, failed to write to `team-kb/raw/`, and followed both the KB's rules and a code repository's own instructions.
 
 A code repository's own hook settings, for example a formatter in its `.claude/settings.json`, do not run in this session. Agents read project settings only from the folder they start in. For heavy work in such a repository, start the agent in that repository instead.
 
@@ -203,7 +207,7 @@ kb/
     oncall/               oncall-escalation-policy.md            (policy)
                           oncall-2026-11-03-payout-outage.md     (note)
   decisions/2026/         payments-use-postgres-for-the-ledger.md
-  sources/platform/       platform-grafana.md                    (connector)
+  sources/platform/       platform-grafana.md                    (source, connector card)
   metrics/                payments-payout-success-rate.md
 ```
 
@@ -224,7 +228,7 @@ kb/
     sales/                sales-process-a-refund.md              (sop)
                           sales-handle-a-warranty-claim.md       (sop)
     finance/              finance-close-the-day.md               (sop)
-                          finance-approval-limits.md             (policy)
+                          finance-approval-limits.md             (reference)
     operations/           operations-receive-a-bike-for-service.md (sop)
   decisions/2026/         finance-pay-suppliers-weekly.md
   sources/hr/             hr-staff-roster.md                     (source)

@@ -7,7 +7,7 @@ This repo builds keel, the CLI and Python package `keel-kb`. It is the toolkit, 
 | Path | What it holds |
 |---|---|
 | `keel/` | The package. `cli.py` parses, prints, and sets exit codes. Feature modules return data and raise `KeelError`. Core: `kb.py`, `frontmatter.py`, `text.py`, `pii.py` |
-| `keel/assets/` | Files `keel init` writes into a KB. `AGENTS.md`, `CLAUDE.md`, `skills/`, and `workflow.yml` are managed: `keel upgrade` replaces them in every KB |
+| `keel/assets/` | Files `keel init` writes into a KB. All are managed, so `keel upgrade` replaces them in every KB, except `README.md`, `AGENTS.local.md`, `keel.yaml`, and `glossary.md` (written once), and `gitignore` and `gitattributes` (lines merged in) |
 | `keel/templates/`, `keel/pii/`, `keel/hints/` | Doc templates, PII packs, connector probe hints |
 | `examples/acme-kb/` | The demo KB, a real KB folder. The wheel ships it for `keel init --demo` |
 | `bench/` | Retrieval benchmark. Run as modules: `python -m bench.beir` |
@@ -49,7 +49,7 @@ The git tag is the version. Nothing else sets it: `pyproject.toml` keeps `0.0.0`
 | Rule | Value |
 |---|---|
 | Tag format | `v` + SemVer: `v0.0.1`. Release candidate: `v0.0.1rc1` (no hyphen) |
-| Where | A commit on `main` that passed CI. `release.yml` refuses other commits |
+| Where | A commit on `main` that passed CI. `release.yml` refuses a commit that is not on `main`. Make sure that CI passed before you tag |
 | Notes | `CHANGELOG.md` must have a `## X.Y.Z (YYYY-MM-DD)` section, or the release fails |
 | While at `0.0.x` | Any change, also a breaking one, ships as a patch: the design is still settling. Mark breaking changes with "Breaking:" in `CHANGELOG.md` |
 | Patch `vX.Y.Z+1` | Bug fix only, from `0.1.0` on |

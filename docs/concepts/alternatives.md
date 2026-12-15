@@ -25,9 +25,9 @@ Rows were checked against each project's own page on 2026-12-14.
 
 | Limit | Effect |
 |---|---|
-| Keyword search | It misses some paraphrased questions: 75% hit@5 in the [benchmark](benchmark.md), against 88% for embeddings |
+| Keyword search | It misses some paraphrased questions: 75% hit@5 on paraphrases in the demo [benchmark](benchmark.md), against 88% for one of the two embedding models. Embeddings also win on MIRACL en and SciFact |
 | No web UI | You work through an agent or a terminal |
 | Git has no per-file read permission | One repository per audience |
-| Slow past about 10,000 docs | 13.6 s per search at 57,638 docs. See [Scale](benchmark.md#scale) |
+| Slow past about 10,000 docs | 8.3 s per search (p50) at 57,638 docs. See [Scale](benchmark.md#scale) |
 | Regex PII patterns | Common formats only. Read every change |
 | Answer quality is not benchmarked | The [benchmark](benchmark.md) measures retrieval only |

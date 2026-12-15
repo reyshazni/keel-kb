@@ -30,7 +30,7 @@ uv tool install keel-kb
 keel --version
 ```
 
-It prints a version, such as `keel 0.0.1`. If it prints `command not found`, run `uv tool update-shell`, then open a new terminal.
+It prints a version, such as `keel 0.0.4`. If it prints `command not found`, run `uv tool update-shell`, then open a new terminal.
 
 ## 3. Install an AI agent
 
@@ -109,6 +109,16 @@ Install keel-kb for me and get it ready to use.
 | `already has AGENTS.md ... not written by keel` | The folder already has agent files. Use a new folder name |
 | `this KB uses format N` | Run `uv tool upgrade keel-kb` |
 | The agent writes to `raw/` without being stopped | Start the agent inside the KB folder, and do the trust step in section 5 |
+
+## Get help
+
+Run this in your KB folder, then paste the result in your message or in a [GitHub issue](https://github.com/reyshazni/keel-kb/issues/new?template=bug.md):
+
+```sh
+keel doctor --copy
+```
+
+`keel doctor` checks your install, your KB, your agents' write guard, the search index, and git, all offline. It shows a fix for each problem. The report leaves out your name, your computer's name, your folder paths, your KB's name, and note content, so you can send it as it is.
 
 ## Next
 

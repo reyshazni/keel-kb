@@ -1,6 +1,7 @@
 """Tokens, term patterns, and slugs shared by search, the graph, and the benchmark."""
 
 import re
+import unicodedata
 
 # To add a language, add a line here (https://reyshazni.github.io/keel-kb/guides/customize/).
 STOPWORDS_BY_LANG: dict[str, frozenset[str]] = {
@@ -30,6 +31,10 @@ _CJK_SPLIT = re.compile(f"([{_CJK_RANGES}]+)")
 _HIRAGANA = re.compile("^[\u3040-\u309f]+$")
 _CJK_FUNCTION_CHARS = frozenset("的是在了吗呢么什哪里个这那有和与也就都")
 _WORD = re.compile(r"[\w/.-]+")
+# A combining mark on a Latin letter (U+0000 to U+024F). Marks on kana and other scripts stay.
+_LATIN_MARK = re.compile(
+    r"([\x00-\u024f])[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]+"
+)
 _BIGRAM = 2
 _SLUG_CHARS = 60
 
@@ -44,9 +49,17 @@ def cjk_bigrams(run: str) -> list[str]:
     return [g for g in grams if not _HIRAGANA.match(g) and not set(g) <= _CJK_FUNCTION_CHARS]
 
 
+def fold(text: str) -> str:
+    """Lowercase text and drop accents from Latin letters, so garantía matches garantia."""
+    text = text.lower()
+    if text.isascii():
+        return text
+    return unicodedata.normalize("NFC", _LATIN_MARK.sub(r"\1", unicodedata.normalize("NFKD", text)))
+
+
 def tokenize(text: str) -> list[str]:
     tokens: list[str] = []
-    for word in _WORD.findall(text.lower()):
+    for word in _WORD.findall(fold(text)):
         if not is_cjk(word):
             tokens.append(word)
             continue
@@ -65,6 +78,20 @@ def term_pattern(term: str) -> re.Pattern[str]:
 
 def word_pattern(word: str, flags: int = 0) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w){re.escape(word)}(?!\w)", flags)
+
+
+_FENCE = re.compile(r"^ {0,3}(```|~~~)")
+
+
+def conflict_marker_lines(text: str) -> list[int]:
+    """Line numbers of git conflict markers outside fenced code blocks."""
+    found, fence = [], None
+    for number, line in enumerate(text.splitlines(), 1):
+        if match := _FENCE.match(line):
+            fence = None if fence == match[1] else fence or match[1]
+        elif fence is None and (line.startswith(("<<<<<<< ", ">>>>>>> ")) or line == "======="):
+            found.append(number)
+    return found
 
 
 def slugify(text: str) -> str:

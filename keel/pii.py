@@ -11,7 +11,10 @@ from keel.errors import KeelError
 Level = Literal["error", "warn"]
 ACTIONS = ("block", "mask", "warn", "off")
 MASK_STYLES = ("label", "stars", "keep-ends", "redact")
+CHECKS = ("luhn", "iban")
 _LUHN_DOUBLE_OVER = 9
+_IBAN_MOVED = 4
+_RULE_FIELDS = (2, 4)
 
 
 # Where every message about a found secret sends the user.
@@ -24,6 +27,15 @@ def luhn(digits: str) -> bool:
         value = int(digit) * (2 if i % 2 else 1)
         total += value - _LUHN_DOUBLE_OVER if value > _LUHN_DOUBLE_OVER else value
     return total % 10 == 0
+
+
+def iban(text: str) -> bool:
+    """Tell a real IBAN by its mod-97 checksum, so product codes and hashes do not match."""
+    code = re.sub(r"\s", "", text).upper()
+    if not (code.isascii() and code.isalnum()):
+        return False
+    moved = code[_IBAN_MOVED:] + code[:_IBAN_MOVED]
+    return int("".join(str(int(c, 36)) for c in moved)) % 97 == 1
 
 
 @dataclass(frozen=True)
@@ -58,6 +70,8 @@ class PiiRule:
         found = list(self.pattern.finditer(text))
         if self.check == "luhn":
             found = [m for m in found if luhn(re.sub(r"\D", "", m.group(0)))]
+        if self.check == "iban":
+            found = [m for m in found if iban(m.group(0))]
         return found
 
 
@@ -85,8 +99,14 @@ class PiiScanner:
         for rule in self.rules:
             hits = rule.hits(text) if rule.action != "off" else []
             if hits:
-                lines = tuple(sorted({text.count("\n", 0, m.start()) + 1 for m in hits}))
-                findings.append(Finding(rule.label, rule.level, rule.action, lines, rule.secret))
+                lines, line, last = set(), 1, 0
+                for m in hits:  # hits come in order, so count each newline once
+                    line, last = line + text.count("\n", last, m.start()), m.start()
+                    lines.add(line)
+                found = Finding(
+                    rule.label, rule.level, rule.action, tuple(sorted(lines)), rule.secret
+                )
+                findings.append(found)
         return findings
 
     def mask(self, text: str, rules: set[str] | None = None) -> str:
@@ -95,19 +115,50 @@ class PiiScanner:
             wanted = rule.label in rules if rules is not None else rule.action == "mask"
             if not wanted or rule.action == "off":
                 continue
-            for match in reversed(rule.hits(text)):
+            parts, last = [], 0
+            for match in rule.hits(text):
                 masked = self.masking.apply(rule.label, match.group(0))
-                text = text[: match.start()] + masked + text[match.end() :]
+                parts += [text[last : match.start()], masked]
+                last = match.end()
+            text = "".join([*parts, text[last:]])
         return text
 
 
-def _rule(entry: list[str | None], level: Level, default: str) -> PiiRule:
-    """Read [label, regex, check?, action?]; check is "luhn" or null, action overrides the level."""
-    label, pattern, check, action = [*entry, None, None][:4]
-    if action is not None and action not in ACTIONS:
-        msg = f"pii rule '{label}': action must be one of {', '.join(ACTIONS)}"
+def _rule(entry: object, level: Level, default: str, where: str) -> PiiRule:
+    """Read [label, regex, check?, action?]: check is luhn, iban, or null. Action beats level."""
+    if not isinstance(entry, list) or not _RULE_FIELDS[0] <= len(entry) <= _RULE_FIELDS[1]:
+        msg = f"{where}: each rule must be [label, regex, check?, action?], got {entry!r}"
         raise KeelError(msg)
-    return PiiRule(str(label), re.compile(str(pattern)), check, level, action or default)
+    label, pattern, check, action = [*entry, None, None][:4]
+    if check is not None and check not in CHECKS:
+        msg = f"{where}: rule '{label}': check must be {' or '.join(CHECKS)} or null"
+        raise KeelError(msg)
+    if action is not None and action not in ACTIONS:
+        msg = f"{where}: rule '{label}': action must be one of {', '.join(ACTIONS)}"
+        raise KeelError(msg)
+    try:
+        compiled = re.compile(str(pattern))
+    except re.error as e:
+        msg = f"{where}: rule '{label}': invalid regex: {e}"
+        raise KeelError(msg) from e
+    return PiiRule(str(label), compiled, check, level, action or default)
+
+
+def _read_pack(path: Path) -> dict[str, list[object]]:
+    """Read one pack file, or say which file is wrong and how."""
+    try:
+        pack = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as e:
+        msg = f"pii pack {path}: invalid JSON: {e}"
+        raise KeelError(msg) from e
+    if not isinstance(pack, dict):
+        msg = f'pii pack {path}: must be a JSON object with "errors" and "warnings" lists'
+        raise KeelError(msg)
+    for key in ("errors", "warnings", "secrets"):
+        if not isinstance(pack.get(key, []), list):
+            msg = f'pii pack {path}: "{key}" must be a list'
+            raise KeelError(msg)
+    return pack
 
 
 def load_pii(
@@ -126,9 +177,9 @@ def load_pii(
             have = ", ".join(sorted(names))
             msg = f"keel.yaml pii_packs: no pack '{name}' (have: {have})"
             raise KeelError(msg)
-        pack = json.loads(path.read_text(encoding="utf-8"))
-        rules += [_rule(e, "error", actions["error"]) for e in pack.get("errors", [])]
-        rules += [_rule(e, "warn", actions["warn"]) for e in pack.get("warnings", [])]
+        pack, where = _read_pack(path), f"pii pack {path}"
+        rules += [_rule(e, "error", actions["error"], where) for e in pack.get("errors", [])]
+        rules += [_rule(e, "warn", actions["warn"], where) for e in pack.get("warnings", [])]
         secrets = set(pack.get("secrets", []))
         rules = [replace(r, secret=True) if r.label in secrets else r for r in rules]
     return PiiScanner(tuple(rules), masking or Masking())

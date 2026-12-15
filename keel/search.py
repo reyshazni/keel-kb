@@ -1,5 +1,6 @@
 """Keyword search: weighted fields, glossary aliases, and an optional ripgrep prefilter."""
 
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -7,7 +8,7 @@ from pathlib import Path
 
 from keel.fts import SearchIndex, idf
 from keel.kb import Doc, Kb, is_skipped
-from keel.text import is_cjk, term_pattern, tokenize, word_pattern
+from keel.text import fold, is_cjk, term_pattern, tokenize, word_pattern
 
 # ponytail: one cutoff tuned on bench/questions.jsonl, make it per KB if real KBs disagree.
 WEAK_SCORE = 6
@@ -23,6 +24,8 @@ SNIPPET_CHARS = 180
 SNIPPETS_PER_HIT = 2
 RG_TIMEOUT_SECONDS = 30
 CANDIDATES = 200
+# A Latin letter in a ripgrep pattern also matches its accented forms, precomposed or not.
+_RG_LETTER = "[{}\u00c0-\u024f][\u0300-\u036f]*"
 
 
 @dataclass(frozen=True)
@@ -51,11 +54,15 @@ def _mentions(text: str, name: str) -> bool:
 
 def expand_terms(kb: Kb, query: str) -> list[list[str]]:
     """Return one term group per query token, plus one per glossary row the query names."""
-    lowered = query.lower()
-    tokens = tokenize(lowered)
-    groups = [[t] for t in tokens if (len(t) > 1 or is_cjk(t)) and t not in kb.stopwords]
+    lowered = fold(query)
+    tokens = dict.fromkeys(tokenize(lowered))
+    groups = [
+        [t]
+        for t in tokens
+        if (len(t) > 1 or is_cjk(t)) and t not in kb.stopwords and any(c.isalnum() for c in t)
+    ]
     for row in kb.glossary():
-        names = [n.lower() for n in row.names]
+        names = [fold(n) for n in row.names]
         if any(_mentions(lowered, n) for n in names if n):
             groups.append(names)
     return groups
@@ -66,9 +73,12 @@ def _rg_candidates(kb: Kb, terms: list[str]) -> list[Path] | None:
     rg = shutil.which("rg")
     if not rg or not kb.kb.exists():
         return None
-    cmd = [rg, "-l", "-i", "-F", "--glob", "*.md", "--glob", "!archive/**"]
+    cmd = [rg, "-l", "-i", "--glob", "*.md", "--glob", "!archive/**"]
     for term in terms:
-        cmd += ["-e", term]
+        letters = (
+            _RG_LETTER.format(c) if c.isascii() and c.isalpha() else re.escape(c) for c in term
+        )
+        cmd += ["-e", "".join(letters)]
     cmd.append(str(kb.kb))
     try:
         out = subprocess.run(
@@ -84,12 +94,12 @@ def _rg_candidates(kb: Kb, terms: list[str]) -> list[Path] | None:
 def _score(doc: Doc, groups: list[list[str]], weights: dict[str, float]) -> float:
     """Score field matches per term, weighted by term rarity, plus a bonus for covering groups."""
     fields = [
-        (doc.field("title").lower(), TITLE_WEIGHT),
-        (doc.field("summary").lower(), SUMMARY_WEIGHT),
-        (" ".join(doc.items("aliases")).lower(), ALIAS_WEIGHT),
-        (doc.id.lower(), ID_WEIGHT),
+        (fold(doc.field("title")), TITLE_WEIGHT),
+        (fold(doc.field("summary")), SUMMARY_WEIGHT),
+        (fold(" ".join(doc.items("aliases"))), ALIAS_WEIGHT),
+        (fold(doc.id), ID_WEIGHT),
     ]
-    body = doc.body.lower()
+    body = fold(doc.body)
     score, covered, possible = 0.0, 0.0, 0.0
     for group in groups:
         group_weight = max(weights.get(t, 1.0) for t in group)
@@ -121,7 +131,7 @@ def _candidates(kb: Kb, terms: list[str], domain: str | None) -> tuple[list[Doc]
         scanned = paths if paths is not None else list(kb.doc_paths())
         docs = [Doc.load(p) for p in scanned if p.resolve() != glossary]
         total = sum(1 for p in kb.doc_paths() if p.resolve() != glossary)
-        lowered = [d.text.lower() for d in docs]
+        lowered = [fold(d.text) for d in docs]
         freq = {t: sum(1 for x in lowered if term_pattern(t).search(x)) for t in terms}
     return docs, {t: idf(max(freq.get(t, 0), 1), total) for t in terms}
 
@@ -132,7 +142,7 @@ def _snippets(doc: Doc, terms: list[str]) -> list[Snippet]:
     for number, line in enumerate(doc.text.splitlines(), 1):
         if number > doc.offset and line.startswith("#"):
             heading = line.lstrip("#").strip()
-        lowered = line.lower()
+        lowered = fold(line)
         hits = sum(1 for t in terms if t in lowered)
         if number > doc.offset and hits:
             ranked.append((-hits, number, line.strip()[:SNIPPET_CHARS], heading))

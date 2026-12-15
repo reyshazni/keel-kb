@@ -3,7 +3,9 @@
 import csv
 import datetime as dt
 import hashlib
+import itertools
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass, replace
@@ -12,15 +14,23 @@ from typing import TYPE_CHECKING
 
 from keel import db
 from keel.errors import KeelError
-from keel.kb import Kb, today
+from keel.kb import Doc, Kb, plain_value, today
 from keel.pii import KEYCHAIN_HINT, Finding
 from keel.text import slugify
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable, Iterator
 
-PII_SAMPLE_ROWS = 5000
+SCAN_ROWS = 5000
 _CHUNK = 1 << 20
+# Originals the PII gate also reads as text, besides any file that decodes as UTF-8.
+TEXT_SUFFIXES = frozenset(
+    {".html", ".htm", ".md", ".txt", ".csv", ".json", ".xml", ".yaml", ".yml"}
+)
+# A file counts as binary when more than 1 in this many characters fail to decode.
+_BINARY_SHARE = 100
+# The date, and the -2 or -3 of a later version that day, that raw/ adds to a changed file.
+_DATED = re.compile(r"-\d{4}-\d{2}-\d{2}(?:-\d+)?(?=\.[^./]+$)")
 MANIFEST_HEADER = (
     "path",
     "sha256",
@@ -56,25 +66,42 @@ def _now() -> str:
     return dt.datetime.now(dt.UTC).astimezone().isoformat(timespec="seconds")
 
 
-def _upgrade_manifest(kb: Kb) -> None:
-    """Rewrite an older MANIFEST.csv with today's columns; raw/ itself never changes."""
+def upgrade_manifest(kb: Kb) -> None:
+    """Give an older MANIFEST.csv today's columns, keep extra ones, and never lose a row."""
+    if not kb.manifest.exists():
+        return
     with kb.manifest.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         rows, header = list(reader), tuple(reader.fieldnames or ())
-    if header == MANIFEST_HEADER:
+    if header and not {"path", "sha256"} <= set(header):
+        msg = (
+            f"{kb.rel(kb.manifest)} has no header line. Add this as its first line, "
+            f"then run again: {','.join(MANIFEST_HEADER)}"
+        )
+        raise KeelError(msg)
+    fields = MANIFEST_HEADER + tuple(c for c in header if c not in MANIFEST_HEADER)
+    if header == fields:
         return
-    with kb.manifest.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=MANIFEST_HEADER, restval="")
-        writer.writeheader()
-        writer.writerows(rows)
+    tmp = kb.manifest.with_name(f".{kb.manifest.name}.tmp")
+    try:
+        with tmp.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fields, restval="")
+            writer.writeheader()
+            writer.writerows(rows)
+    except ValueError as e:
+        tmp.unlink(missing_ok=True)
+        msg = (
+            f"{kb.rel(kb.manifest)}: a row has more values than the header. Fix it, then run again"
+        )
+        raise KeelError(msg) from e
+    tmp.replace(kb.manifest)
 
 
 def manifest_add(
     kb: Kb, path: Path, origin: str, classification: str, original: Original | None = None
 ) -> None:
     kb.raw.mkdir(exist_ok=True)
-    if kb.manifest.exists():
-        _upgrade_manifest(kb)
+    upgrade_manifest(kb)
     new = not kb.manifest.exists()
     url, modified = (original.origin_url, original.source_modified) if original else ("", "")
     with kb.manifest.open("a", newline="", encoding="utf-8") as f:
@@ -84,22 +111,53 @@ def manifest_add(
         writer.writerow([kb.rel(path), sha256(path), origin, _now(), classification, url, modified])
 
 
-def _store_raw(kb: Kb, original: Original) -> tuple[Path, str]:
-    """Copy an original into raw/<domain>/ once; a changed file gets a new dated name."""
-    src = original.path
-    folder = kb.raw / original.domain
-    folder.mkdir(parents=True, exist_ok=True)
-    dest = folder / src.name
-    if dest.exists():
-        if sha256(dest) == sha256(src):
-            return dest, f"already in raw/: {kb.rel(dest)}"
-        dest = folder / f"{src.stem}-{today().isoformat()}{src.suffix}"
-        if dest.exists():
-            msg = f"a different version already exists at {kb.rel(dest)}"
-            raise KeelError(msg)
-    shutil.copy2(src, dest)
-    manifest_add(kb, dest, f"file:{src.name}", original.classification, original)
-    return dest, f"stored original: {kb.rel(dest)}"
+def check_domain(kb: Kb, domain: str) -> str:
+    """Return the domain as a slug, or refuse one with no letters or one keel.yaml does not list."""
+    known, slug = kb.config.domains, slugify(domain)
+    listed = f" Use one of: {', '.join(known)}" if known else ""
+    if not re.search(r"[A-Za-z0-9]", domain):
+        msg = f"--domain '{domain}' needs letters or digits.{listed}"
+        raise KeelError(msg)
+    if known and slug not in known:
+        msg = f"--domain '{domain}' is not in keel.yaml domains.{listed}, or add it there first"
+        raise KeelError(msg)
+    return slug
+
+
+def _raw_dest(kb: Kb, original: Original) -> tuple[Path, bool]:
+    """Pick the path in raw/<domain>/ (dated, then -2, -3 when changed), True if already there."""
+    src, digest, n = original.path, sha256(original.path), 1
+    dest = kb.raw / original.domain / src.name
+    while dest.exists():
+        if sha256(dest) == digest:
+            return dest, True
+        dated = f"{src.stem}-{today().isoformat()}" + (f"-{n}" if n > 1 else "")
+        dest, n = dest.with_name(dated + src.suffix), n + 1
+    return dest, False
+
+
+def _store_raw(kb: Kb, original: Original, dest: Path, *, stored: bool) -> str:
+    """Copy an original into raw/ once, the manifest row with it."""
+    if stored:
+        return f"already in raw/: {kb.rel(dest)}"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(original.path, dest)
+    manifest_add(kb, dest, f"file:{original.path.name}", original.classification, original)
+    return f"stored original: {kb.rel(dest)}"
+
+
+def _text_chunks(path: Path) -> "Iterator[str]":
+    """Yield an original as text in pieces of whole lines, or nothing for a binary file."""
+    with path.open(encoding="utf-8", errors="replace", newline="") as f:
+        for n in itertools.count():
+            chunk = f.read(_CHUNK)
+            if not chunk:
+                return
+            chunk += f.readline()  # end on a line break, so no match is cut in two
+            binary = chunk.count("\ufffd") * _BINARY_SHARE > len(chunk)
+            if n == 0 and binary and path.suffix.lower() not in TEXT_SUFFIXES:
+                return
+            yield chunk
 
 
 def _run(cmd: list[str]) -> subprocess.CompletedProcess[str] | None:
@@ -186,10 +244,14 @@ class Gate:
     keeps_original: bool
     can_mask: bool = True
     mask_warnings: bool = False
+    # Where the input lands, for the pii_allow entries in keel.yaml.
+    rels: tuple[str, ...] = ()
 
 
-def _pii_gate(kb: Kb, text: str, what: str, gate: Gate) -> tuple[str, list[str]]:
-    """Apply each rule's action to text: block refuses, mask rewrites, warn reports."""
+def _pii_gate(
+    kb: Kb, text: str, what: str, gate: Gate, more: "Iterable[str]" = ()
+) -> tuple[str, list[str]]:
+    """Apply each rule's action to text, and scan `more` (such as the original) without masking."""
 
     def action(finding: Finding) -> str:
         wanted = "mask" if gate.mask_warnings and finding.level == "warn" else finding.action
@@ -197,7 +259,10 @@ def _pii_gate(kb: Kb, text: str, what: str, gate: Gate) -> tuple[str, list[str]]
             return "block"  # the original would still hold the secret in raw/
         return wanted if gate.can_mask or wanted != "mask" else "warn"
 
-    found = [(f, action(f)) for f in kb.pii.scan(text)]
+    labels: dict[str, Finding] = {}
+    for chunk in itertools.chain([text], more):
+        labels.update({f.label: f for f in kb.pii_scan(chunk, *gate.rels) if f.label not in labels})
+    found = [(f, action(f)) for f in labels.values()]
     blocked = [f.label for f, act in found if act == "block"]
     if blocked:
         msg = (
@@ -226,26 +291,41 @@ def ingest(kb: Kb, original: Original, sheet: str | None, table: str | None) -> 
     if not original.path.is_file():
         msg = f"file not found: {original.path}"
         raise KeelError(msg)
+    original = replace(original, domain=check_domain(kb, original.domain))
+    upgrade_manifest(kb)  # before raw/ changes, so it never holds a file the manifest lacks
     kb.inbox.mkdir(exist_ok=True)
-    original = replace(original, domain=slugify(original.domain))
     if original.path.suffix.lower() in db.TABLE_SUFFIXES:
         name = slugify(table or original.path.stem).replace("-", "_")
         return _ingest_table(kb, original, sheet, name)
     return _ingest_document(kb, original)
 
 
+def _check_card(kb: Kb, card: Path, original: Original, table: str) -> None:
+    """Refuse a table whose card names another original, so no file replaces it silently."""
+    if not card.exists():
+        return
+    mine = kb.rel(kb.raw / original.domain / original.path.name)
+    sources = Doc.load(card).items("sources")
+    if not any(s == mine or _DATED.sub("", s) == mine for s in sources):
+        msg = (
+            f"table {table} already holds {', '.join(sources) or 'another file'} "
+            f"({kb.rel(card)}). To keep both, pass --table <name> for {original.path.name}"
+        )
+        raise KeelError(msg)
+
+
 def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> list[str]:
     src, domain = original.path, original.domain
-    columns, rows = db.load_table(kb, src, table, sheet)
-    try:
-        sample = db.table_text(kb, table, PII_SAMPLE_ROWS)
-        _, output = _pii_gate(kb, sample, src.name, Gate(keeps_original=True, can_mask=False))
-    except KeelError:
-        db.drop_table(kb, table)
-        raise
-    raw, stored = _store_raw(kb, original)
-    output.append(stored)
     card = kb.kb / "data-dictionary" / f"data-{table.replace('_', '-')}.md"
+    _check_card(kb, card, original, table)
+    raw, stored = _raw_dest(kb, original)
+    # Every row and the header, read before the table changes, so a refusal keeps the old one.
+    csv_file = src.suffix.lower() == ".csv"
+    rows_text = _text_chunks(src) if csv_file else db.file_text(src, sheet, SCAN_ROWS)
+    gate = Gate(keeps_original=True, can_mask=False, rels=(kb.rel(raw), kb.rel(card)))
+    _, output = _pii_gate(kb, "", src.name, gate, rows_text)
+    columns, rows = db.load_table(kb, src, table, sheet)
+    output.append(_store_raw(kb, original, raw, stored=stored))
     if card.exists():
         return [*output, f"table {table} reloaded ({rows} rows); card exists: {kb.rel(card)}"]
     card.parent.mkdir(parents=True, exist_ok=True)
@@ -297,11 +377,17 @@ def _ingest_document(kb: Kb, original: Original) -> list[str]:
         msg = 'no converter found. Install one: uv tool install "keel-kb[ingest]"'
         raise KeelError(msg)
     markdown, tool, images, base = converted
-    markdown, output = _pii_gate(
-        kb, markdown, src.name, Gate(keeps_original=True, mask_warnings=original.mask_warnings)
+    raw, stored = _raw_dest(kb, original)
+    draft = kb.inbox / f"{slugify(src.stem)}.md"
+    gate = Gate(
+        keeps_original=True,
+        mask_warnings=original.mask_warnings,
+        rels=(kb.rel(raw), kb.rel(draft)),
     )
-    raw, stored = _store_raw(kb, original)
-    output.append(stored)
+    # The converter drops comments and hidden text, but raw/ keeps them.
+    original_text = () if tool == "copy" else _text_chunks(src)
+    markdown, output = _pii_gate(kb, markdown, src.name, gate, original_text)
+    output.append(_store_raw(kb, original, raw, stored=stored))
     if images and original.images != "drop":
         markdown = relink_images(markdown, _store_images(kb, raw, images, base, original))
         output.append(
@@ -313,13 +399,15 @@ def _ingest_document(kb: Kb, original: Original) -> list[str]:
         )
     if original.images != "drop" and tool == "markitdown" and src.suffix.lower() != ".txt":
         output.append("images: markitdown does not extract them. Install docling for --images")
-    draft, n = kb.inbox / f"{slugify(src.stem)}.md", 2
-    while draft.exists():
-        draft, n = kb.inbox / f"{slugify(src.stem)}-{n}.md", n + 1
     header = (
         f"<!-- DRAFT from {kb.rel(raw)} via {tool} on {today().isoformat()}. Rewrite into "
         f"kb/docs/{domain}/ with frontmatter, then delete this draft. -->\n\n"
     )
+    n = 2
+    while draft.exists():
+        if draft.read_text(encoding="utf-8", errors="replace") == header + markdown:
+            return [*output, f"draft unchanged: {kb.rel(draft)}"]
+        draft, n = kb.inbox / f"{slugify(src.stem)}-{n}.md", n + 1
     draft.write_text(header + markdown, encoding="utf-8")
     return [*output, f"draft ({len(markdown.split())} words, via {tool}): {kb.rel(draft)}"]
 
@@ -330,14 +418,21 @@ def capture(kb: Kb, text: str, title: str, author: str, via: str = "agent chat")
     if not text:
         msg = "pipe the user's exact words on stdin"
         raise KeelError(msg)
-    text, _ = _pii_gate(kb, text, "the input", Gate(keeps_original=False))
+    upgrade_manifest(kb)
     kind = "cmd" if via.startswith("cmd:") else "chat"
     folder = kb.raw / kind
-    folder.mkdir(parents=True, exist_ok=True)
     stem = f"{today().isoformat()}-{slugify(title)}"
     path, n = folder / f"{stem}.md", 2
     while path.exists():
         path, n = folder / f"{stem}-{n}.md", n + 1
+    text, _ = _pii_gate(kb, text, "the input", Gate(keeps_original=False, rels=(kb.rel(path),)))
+    folder.mkdir(parents=True, exist_ok=True)
+    # One line each, so a value can never start a new frontmatter key.
+    author, via, title = (
+        plain_value(author) or "unknown",
+        " ".join(via.split()),
+        " ".join(title.split()),
+    )
     meta = f"captured_at: {_now()}\nauthor: {author}\nvia: {via}\ntitle: {title}"
     path.write_text(f"---\n{meta}\n---\n\n{text}\n", encoding="utf-8")
     manifest_add(kb, path, f"{kind}:{author}", "internal")

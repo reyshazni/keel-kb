@@ -1,0 +1,264 @@
+"""Edge cases in search, get, graph, metric, eval, and lint that once crashed or misled."""
+
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from keel import graph
+from keel.db import has_duckdb
+from keel.fts import SearchIndex
+from keel.kb import Kb
+from keel.search import search
+from keel.text import fold, tokenize
+from tests.test_cli import HAS_DB, run, run_in, run_main
+
+NOTE = (
+    "---\nid: {id}\ntitle: {title}\nsummary: A test note.\ntype: note\nstatus: active\n"
+    "{extra}---\n\n{body}\n"
+)
+
+
+class TempKb(unittest.TestCase):
+    """A fresh local-mode KB per test, with a helper to write notes."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name) / "kb"
+        run_main("init", str(self.home), "--mode", "local")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def note(self, doc_id: str, body: str, title: str = "Note", extra: str = "") -> Path:
+        path = self.home / "kb" / "docs" / f"{doc_id}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(NOTE.format(id=doc_id, title=title, extra=extra, body=body))
+        return path
+
+    def keel(self, *argv: str) -> tuple[int, str]:
+        return run_in(str(self.home), *argv)
+
+    def ids(self, query: str) -> list[str]:
+        return [h.id for h in search(Kb.load(self.home), query)]
+
+
+class SearchEdgeTest(TempKb):
+    def test_index_survives_a_moved_kb_and_notices_a_rename(self) -> None:
+        self.note("ops-bike-wash", "Wash the bike with soap.")
+        self.keel("index")
+        moved = Path(self.tmp.name) / "moved"
+        shutil.move(self.home, moved)
+        self.home = moved
+        self.assertIsNotNone(SearchIndex.open(Kb.load(moved)))
+        self.assertEqual(self.ids("soap"), ["ops-bike-wash"])
+        old = moved / "kb" / "docs" / "ops-bike-wash.md"
+        old.rename(old.with_name("ops-cleaning.md"))
+        self.assertIsNone(SearchIndex.open(Kb.load(moved)))
+        self.assertEqual(self.ids("soap"), ["ops-bike-wash"])
+
+    def test_accents_fold_on_latin_letters_only(self) -> None:
+        self.note("ops-garantia", "La garantía cubre la devolución del cuadro.")
+        self.assertEqual(self.ids("garantia"), ["ops-garantia"])
+        self.keel("index")
+        self.assertEqual(self.ids("devolucion"), ["ops-garantia"])
+        self.assertEqual(self.ids("GARANTÍA"), ["ops-garantia"])
+        self.assertEqual(fold("ガイドが料金"), "ガイドが料金")
+        self.assertEqual(tokenize("Café déjà"), ["cafe", "deja"])
+
+    def test_repeated_words_and_punctuation_add_nothing(self) -> None:
+        self.note("ops-refund", "A refund needs a receipt.")
+        kb = Kb.load(self.home)
+        once = search(kb, "refund receipt")[0].score
+        self.assertEqual(search(kb, "refund " * 50 + "receipt")[0].score, once)
+        for query in ("???", "... --", "//"):
+            self.assertEqual(search(kb, query), [], query)
+
+    def test_glossary_with_bad_bytes_still_reads(self) -> None:
+        glossary = self.home / "kb" / "glossary.md"
+        glossary.write_bytes(glossary.read_bytes() + b"\n| wash | lavado, l\xffx | clean it |\n")
+        self.note("ops-bike-wash", "Wash the bike.")
+        self.assertEqual(self.ids("lavado"), ["ops-bike-wash"])
+        self.assertEqual(self.keel("index")[0], 0)
+        self.assertEqual(self.keel("graph", "neighbors", "lavado")[0], 0)
+
+    def test_counts_must_be_positive(self) -> None:
+        for argv in (
+            ("search", "x", "-n", "0"),
+            ("search", "x", "-n", "-3"),
+            ("graph", "neighbors", "x", "--limit", "0"),
+            ("graph", "neighbors", "x", "--depth", "0"),
+            ("eval", "-k", "0"),
+        ):
+            code, out = self.keel(*argv)
+            self.assertEqual(code, 2, argv)
+            self.assertIn("1 or more", out)
+
+
+class GetEdgeTest(TempKb):
+    def test_toc_and_section_skip_code_and_note_repeats(self) -> None:
+        self.note("ops-plain", "No headings here.")
+        code, out = self.keel("get", "ops-plain", "--toc")
+        self.assertEqual(code, 0, out)
+        self.assertIn("(no headings)", out)
+        body = "## Steps\none\n```sh\n# not a heading\n```\n## Steps\ntwo\n"
+        self.note("ops-steps", body)
+        _, out = self.keel("get", "ops-steps", "--toc")
+        self.assertNotIn("not a heading", out)
+        _, out = self.keel("get", "ops-steps", "--section", "steps")
+        self.assertIn("one", out)
+        self.assertNotIn("two", out)
+        self.assertIn("2 headings match", out)
+
+    def test_bad_line_ranges_and_binary_files_are_refused(self) -> None:
+        self.note("ops-short", "one\ntwo")
+        for span in ("5:2", "0:0", "99:"):
+            code, out = self.keel("get", "ops-short", "--lines", span)
+            self.assertEqual(code, 1, span)
+            self.assertIn("This doc has lines 1 to", out)
+        (self.home / "blob.bin").write_bytes(b"DUCK\x00\x01")
+        code, out = self.keel("get", "blob.bin")
+        self.assertEqual(code, 1)
+        self.assertIn("not a text file", out)
+
+    def test_a_byte_order_mark_keeps_the_frontmatter(self) -> None:
+        path = self.note("ops-bom", "Body text.")
+        path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+        self.assertIn("ops-bom", Kb.load(self.home).by_id())
+
+
+class GraphEdgeTest(TempKb):
+    def test_every_edge_to_a_neighbor_is_shown(self) -> None:
+        built: graph.Graph = {
+            "nodes": {},
+            "edges": [("b", "links_to", "a"), ("a", "depends_on", "b"), ("a", "part_of", "b")],
+        }
+        lines = "\n".join(graph.neighbors(built, "a", 1, None, 15))
+        for edge in ("<--links_to--", "--depends_on-->", "--part_of-->"):
+            self.assertIn(edge, lines)
+
+    def test_a_damaged_cache_is_rebuilt(self) -> None:
+        self.note("ops-a", "See [[ops-b|the b note]].")
+        self.note("ops-b", "B.")
+        cache = self.home / ".index" / "graph.json"
+        for text in ("{}", "[]", '{"nodes": {}, "edges": [[1, 2]]}', '{"nodes": {"x": 1}}'):
+            cache.write_text(text)
+            code, out = self.keel("graph", "neighbors", "ops-a")
+            self.assertEqual(code, 0, text)
+            self.assertIn("--links_to--> ops-b", out)
+
+
+class MetricEdgeTest(TempKb):
+    def test_period_must_be_whole_and_ordered(self) -> None:
+        cases = {
+            ("--from", "2026-11-01", "--to", "2026-10-01"): "--from must be before --to",
+            ("--from", "2026-11-01", "--to", "2026-11-01"): "--from must be before --to",
+            ("--from", "2026-11-01"): "go together",
+            ("--to", "2026-11-01"): "go together",
+            ("--from", "20261101", "--to", "2026-12-01"): "YYYY-MM-DD",
+            ("--from", "2026-W44-1", "--to", "2026-12-01"): "YYYY-MM-DD",
+        }
+        for argv, message in cases.items():
+            code, out = run("metric", "sales-net-sales", *argv)
+            self.assertEqual(code, 1, argv)
+            self.assertIn(message, out)
+
+    def test_external_query_gets_the_dates(self) -> None:
+        metric = self.home / "kb" / "metrics" / "ops-rides.md"
+        metric.parent.mkdir(parents=True)
+        metric.write_text(
+            "---\nid: ops-rides\ntitle: Rides\nsummary: x\ntype: metric\nstatus: active\n"
+            "engine: external\nunit: rides\n---\n\n## Query\n\n```sql\n"
+            "select count(*) from rides where day >= {start} and day < {end}\n```\n"
+        )
+        code, out = self.keel("metric", "ops-rides", "--from", "2026-11-01", "--to", "2026-12-01")
+        self.assertEqual(code, 0, out)
+        self.assertIn("day >= '2026-11-01' and day < '2026-12-01'", out)
+
+
+class EvalEdgeTest(TempKb):
+    def golden(self, text: str) -> tuple[int, str]:
+        (self.home / "evals").mkdir(exist_ok=True)
+        (self.home / "evals" / "golden.jsonl").write_text(text, encoding="utf-8")
+        return self.keel("eval")
+
+    def test_bad_lines_name_the_line(self) -> None:
+        self.note("ops-wash", "Wash the bike.")
+        for line, problem in (
+            ("{not json", "invalid JSON"),
+            ("[1, 2]", "must be a JSON object"),
+            ('{"expect_ids": ["ops-wash"]}', 'needs "q"'),
+            ('{"q": null, "expect_ids": ["ops-wash"]}', 'needs "q"'),
+        ):
+            code, out = self.golden(f"// header\n{line}\n")
+            self.assertEqual(code, 1, line)
+            self.assertIn(f"evals/golden.jsonl line 2: {problem}", out)
+
+    def test_bom_comments_and_unknown_ids(self) -> None:
+        self.note("ops-wash", "Wash the bike.")
+        text = '﻿  // indented comment\n{"q": "wash", "expect_ids": ["ops-wash"]}\n'
+        text += '{"q": "paint", "expect_ids": ["ops-paint"]}\n'
+        code, out = self.golden(text)
+        self.assertIn("(1/2)", out)
+        self.assertIn("unknown id ops-paint", out)
+        self.assertEqual(code, 1)
+
+
+class LintEdgeTest(TempKb):
+    def lint(self) -> str:
+        return self.keel("lint")[1]
+
+    def test_impossible_date_is_an_error_not_a_crash(self) -> None:
+        self.note("ops-date", "Body.", extra="review_by: 2026-02-30\n")
+        self.assertIn("review_by 2026-02-30 must be a real date", self.lint())
+        self.assertEqual(self.keel("stale")[0], 0)
+
+    def test_links_in_code_are_ignored_and_odd_links_checked(self) -> None:
+        self.note("ops-b", "B.")
+        body = (
+            "Use `[[ops-nope]]` or:\n```md\n[[ops-nope]] [x](nope.md) [^9]\n```\n"
+            "See [[ops-b|the b note]] and [[ops-gone|gone]] and [a](my file.md)."
+        )
+        self.note("ops-a", body)
+        out = self.lint()
+        self.assertNotIn("ops-nope", out)
+        self.assertNotIn("nope.md", out)
+        self.assertNotIn("[^9]", out)
+        self.assertNotIn("unknown [[ops-b]]", out)
+        self.assertIn("unknown [[ops-gone]]", out)
+        self.assertIn("broken link my file.md", out)
+
+    def test_manifest_shapes(self) -> None:
+        manifest = self.home / "raw" / "MANIFEST.csv"
+        (self.home / "raw" / "folder").mkdir()
+        manifest.write_text("﻿path,sha256,origin\nraw/folder,x,file:x\n", encoding="utf-8")
+        self.assertIn("raw/folder in MANIFEST is not a file", self.lint())
+        manifest.write_text("file,sha256\nraw/a.md,x\n")
+        self.assertIn("raw/MANIFEST.csv has no path column", self.lint())
+        manifest.unlink()
+        (self.home / "raw" / "a.md").write_text("a")
+        self.assertIn("raw/MANIFEST.csv is missing", self.lint())
+
+
+@unittest.skipUnless(has_duckdb(), "needs duckdb")
+class TableEdgeTest(TempKb):
+    def test_a_table_goes_when_its_raw_file_goes(self) -> None:
+        csv = Path(self.tmp.name) / "stock.csv"
+        csv.write_text("sku,qty\na,1\n")
+        self.keel("ingest", str(csv), "--domain", "ops")
+        self.assertEqual(self.keel("sql", "select * from stock")[0], 0)
+        (self.home / "raw" / "ops" / "stock.csv").unlink()
+        self.assertIn("stock (no raw file)", self.keel("index")[1])
+        self.assertEqual(self.keel("sql", "select * from stock")[0], 1)
+
+
+@unittest.skipUnless(HAS_DB, "needs duckdb and bin/keel index")
+class SqlEdgeTest(unittest.TestCase):
+    def test_a_trailing_comment_is_allowed(self) -> None:
+        code, out = run("sql", "select 1 as one -- a comment")
+        self.assertEqual(code, 0, out)
+        self.assertIn("one", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

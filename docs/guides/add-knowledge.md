@@ -10,7 +10,7 @@ flowchart LR
   D -->|yes| U[Update the note]
   D -->|no| N[New note]
   D -->|conflict| ASK[Ask you which is right]
-  U & N --> C[Checks pass] --> DIFF[Show the change] --> OK{You approve?} -->|yes| SAVE[Commit]
+  U & N --> C[Checks pass] --> DIFF[Show the change] --> OK{You approve?} -->|yes| SAVE[Commit or propose]
 ```
 
 ## From chat
@@ -22,7 +22,9 @@ Say it plainly: "Refunds above 1,000 USD need the owner." The agent:
 3. Updates it, or makes a new one with `keel new`.
 4. Stops and asks if the new fact conflicts with an old one.
 5. Runs `keel index && keel lint`.
-6. Shows the diff, and commits only after you say yes.
+6. In `git` mode, shows the diff. After you say yes, it runs `keel propose` when the KB has a remote, or makes a plain commit when it has none. In `local` mode, it saves and tells you in one line what changed.
+
+In `git` mode, the agent runs `keel sync` at the start of the session, so it works on the team's latest notes.
 
 ## From a file
 
@@ -37,7 +39,9 @@ keel ingest ~/Downloads/returns-policy.pdf --domain sales
 | PDF, Word, PowerPoint (needs `uv tool install "keel-kb[ingest]"`), text | Original kept in `raw/`. A markdown draft goes to `inbox/`, then becomes notes |
 | CSV, Excel | Original kept in `raw/`. Loaded as a table you can query. A card describes its columns |
 
-If the file holds personal data or a password, ingest blocks it and stores nothing.
+If the file holds a secret or a card number, ingest blocks it and stores nothing. Other PII rules give a warning. Ingest scans every row and the header of a table. It also scans the original of a text file (HTML, Markdown, CSV, JSON, XML, YAML, and any file that reads as UTF-8), so a comment the converter drops still counts. A binary file such as PDF or Word is scanned only through its converted text.
+
+If a table of the same name already holds another file, ingest stops. Pass `--table <name>` to load the file under another name. A blocked file never changes the table that is already there. See [Customize](customize.md).
 
 ## Rules the agent follows
 

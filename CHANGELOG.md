@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.0.4 (2026-12-15)
+
+- Breaking: the guard blocks agent writes to `keel.yaml`. You edit it yourself, and the agent shows you the line to add. If `keel.yaml` does not load, the guard blocks writes until you fix it.
+- Breaking: `keel ingest` and `keel import --domain` refuse a domain that `domains` in `keel.yaml` does not list. Add it there first.
+- Breaking: `keel workspace` refuses a KB folder name with spaces or quotes, and a team folder already set up for another KB.
+- Guard: also catches `RAW/x` on macOS, commands on a folder that holds protected files (`rm -rf .claude`), `2>`, `&>`, `>|`, quoted targets, `dd`, `curl -o`, `wget -O`, `find -delete`, git commands on protected paths, and commands behind `sudo`, `env`, or `bash -c`. It no longer blocks reads such as `cp raw/x /tmp/`, or quoted text such as `git commit -m "a > raw/x"`. It finds the KB when the agent works inside a code repository of the team folder.
+- Secrets: every CSV row and the header are checked, not the first 5,000 rows, and the original of a text file too, not only its converted draft. Import masks frontmatter values. `pii_allow` works for ingest and capture. IBAN needs a valid checksum, a card number needs a real issuer prefix, and the credential rule skips code such as `os.getenv(...)`. No PII rule slows down on long input.
+- Data: a bad `raw/MANIFEST.csv` header no longer wipes the rows. A blocked ingest keeps the existing table. Two files with the same name no longer replace each other's table. Table names such as `order` work.
+- `keel sync`: a binary or deleted-file conflict waits for you to pick a side. `--continue` refuses conflict markers, also staged ones, and lint reports markers left in a note. Commits made after a squash merge stay on their branch. Paths with spaces work. It refuses during a rebase, never waits for a password, and lists conflicts outside the KB in a monorepo. A failed `keel propose` goes back to your branch, so you can retry.
+- Search: works after you move the KB folder or rename a note, and ignores accents on Latin letters (`garantia` finds `garantía`). `keel index` drops a table whose raw file is gone.
+- Setup: `keel init` checks everything before it writes, keeps line endings and bytes it cannot read, and refuses a KB inside a KB. `keel upgrade` removes the files of an agent you removed from `agents`.
+- No more Python tracebacks: a bad PII pack, `keel.yaml` number, date such as `2026-02-30`, `evals/golden.jsonl` line, binary stdin, BOM, or unreadable file now gives one error line. `metric` refuses a reversed date range, `-n 0` is refused, and `sql` accepts `--` comments.
+- `keel doctor` checks your install, KB, each agent's write guard (on a test write to `raw/`), the team folder, index, lint, eval, and git, all offline, with a fix for each problem. The report leaves out names, paths, the remote URL, and note content, so you can send it as it is. `--copy` copies it to the clipboard.
+- `keel sync` (git mode) merges the team's latest KB into your branch. A conflict in a generated file, such as `kb/index.md`, is rebuilt with `keel index`. A conflict in a note stops with both versions shown, then `keel sync --continue` or `--abort`. When your proposal branch is merged, also by squash, it switches back to `main`. `AGENTS.md` tells the agent to run it at the start of each session.
+- `.gitattributes` marks `raw/MANIFEST.csv` as `merge=union`, so two people who add a file both keep their row. `keel init` writes it, and `keel upgrade` adds it to an existing KB.
+- The kb-add skill uses `keel propose` when the KB has a remote, and a plain commit when it has none. The agent never pushes, force-pushes, or merges a pull request unless you ask.
+- `keel propose --summary "refund limit changed from 200 to 300 USD, source: memo X"` adds one plain line per change to the commit, and `gh pr create --fill` makes it the pull request text. A reviewer can approve without reading the diff. The kb-add skill tells the agent to write it.
+- `keel propose` stops before it makes the branch when git cannot tell who you are, and shows the two commands to set them. Before, the commit failed and left you on the new branch.
+- `keel capture --author`, `keel import --owner`, and the glossary owner from `keel init` default to your git `user.name`, else your login name, else `unknown`. Before, they used `$USER`.
+- `keel capture` writes the title, author, and `--via` on one line each, so a line break in them can no longer add a frontmatter key.
+- Answer rules in `AGENTS.md`: read a short note whole, open up to 3 notes, use `keel sql` when the question names a filter that the metric lacks, and before "Not in the KB", read the index, and for a count, total, or ranking, try `keel sql`. On the 48 questions of `bench/answers.py`, keel went from 43 to 45 correct. An agent that reads only `index.md` scored 48 on this 18-note demo.
+- kb-capture also runs when a discussion agrees on a list of open questions or blockers.
+- `keel new` without `--domain` lists the domains. `keel workspace --check` prints one line when nothing changes. `keel eval` says what a valid question line needs. Lint shows a code block in backticks, so a quote in it no longer breaks the message.
+- Docs: the benchmark uses the current engine, with the BM25 index. The write guard is described as a guardrail, not a sandbox. `bench/answers.py` measures answers end to end.
+
 ## 0.0.3 (2026-12-14)
 
 - Breaking: the `default` PII pack now holds only card numbers, IBAN, and secrets. Email and phone moved to a new `contact` pack, and private IPs and home folder paths to a new `infra` pack. They are not personal data, or not always. To keep the old checks: `pii_packs: [default, contact, infra]`.

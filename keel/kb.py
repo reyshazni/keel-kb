@@ -1,8 +1,11 @@
 """The knowledge base on disk: keel.yaml, paths, docs, and the glossary."""
 
 import datetime as dt
+import getpass
 import json
 import re
+import shutil
+import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import cached_property
@@ -26,8 +29,8 @@ SKIP_NAMES = frozenset({"index.md", "README.md"})
 GENERATED_INDEX = re.compile(r"^INDEX(-\d+)?\.md$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:|repo:)")
-# A file in a git repository at one commit: repo:<remote>@<40-hex sha>:<path>[#L10-L20].
-PINNED_REPO = re.compile(r"^repo:\S+@[0-9a-f]{40}:[^\s#]+(#L\d+(-L\d+)?)?$")
+# A file in a git repository at one commit: repo:<remote>@<sha, 40 or 64 hex>:<path>[#L10-L20].
+PINNED_REPO = re.compile(r"^repo:\S+@(?:[0-9a-f]{40}|[0-9a-f]{64}):[^\s#]+(#L\d+(-L\d+)?)?$")
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
 _GLOSSARY_RULE = re.compile(r"^\|\s*-")
 _GLOSSARY_CELLS = 3
@@ -47,6 +50,28 @@ def check_agents(agents: tuple[str, ...], where: str) -> None:
         raise KeelError(msg)
 
 
+def user_name(cwd: Path) -> str:
+    """Who is writing: git's user.name for this folder, else the login name, else "unknown"."""
+    git = shutil.which("git")
+    out = (
+        subprocess.run(
+            [git, "config", "user.name"], cwd=cwd, capture_output=True, text=True, check=False
+        ).stdout
+        if git and cwd.is_dir()
+        else ""
+    )
+    try:
+        login = getpass.getuser()
+    except (OSError, KeyError):  # no USER or LOGNAME, and no passwd entry
+        login = ""
+    return next((n for n in (plain_value(out)[:60], plain_value(login)[:60]) if n), "unknown")
+
+
+def plain_value(text: str) -> str:
+    """One line, without the characters that change the meaning of a frontmatter value."""
+    return " ".join(re.sub(r"[:#\[\]{},\"'`]", " ", text).split())
+
+
 def today() -> dt.date:
     return dt.datetime.now(dt.UTC).astimezone().date()
 
@@ -54,6 +79,15 @@ def today() -> dt.date:
 def _text(raw: Meta, key: str, default: str) -> str:
     value = raw.get(key)
     return value if isinstance(value, str) and value else default
+
+
+def _whole(raw: Meta, key: str, default: int, least: int = 0) -> int:
+    """Read a whole number of at least `least`, or name the key that holds something else."""
+    text = _text(raw, key, str(default))
+    if not text.isdigit() or int(text) < least:
+        msg = f"keel.yaml {key}: must be a whole number of {least} or more"
+        raise KeelError(msg)
+    return int(text)
 
 
 @dataclass(frozen=True)
@@ -87,13 +121,13 @@ class Config:
             languages=tuple(as_list(raw.get("languages")) or ["en"]),
             domains=tuple(as_list(raw.get("domains"))),
             pii_packs=tuple(as_list(raw["pii_packs"])) if "pii_packs" in raw else ("default",),
-            review_months=int(_text(raw, "review_months", str(_DEFAULT_REVIEW_MONTHS))),
-            format=int(_text(raw, "format", str(FORMAT))),
+            review_months=_whole(raw, "review_months", _DEFAULT_REVIEW_MONTHS, 1),
+            format=_whole(raw, "format", FORMAT),
             max_classification=_text(raw, "max_classification", "confidential"),
             pii_errors=_text(raw, "pii_errors", "block"),
             pii_warnings=_text(raw, "pii_warnings", "warn"),
             pii_mask=_text(raw, "pii_mask", "label"),
-            pii_mask_keep=int(_text(raw, "pii_mask_keep", "3")),
+            pii_mask_keep=_whole(raw, "pii_mask_keep", 3),
             agents=tuple(as_list(raw["agents"])) if "agents" in raw else AGENTS,
             repos=tuple(as_list(raw.get("repos"))),
             pii_allow=tuple(as_list(raw.get("pii_allow"))),
@@ -129,7 +163,8 @@ class Doc:
 
     @classmethod
     def load(cls, path: Path) -> Self:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        # utf-8-sig drops a leading byte order mark, which would hide the frontmatter.
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
         meta, body, offset = parse_frontmatter(text)
         return cls(path, meta, body, text, offset)
 
@@ -231,13 +266,13 @@ class Kb:
     def db_path(self) -> Path:
         return self.data / "kb.duckdb"
 
-    def pii_scan(self, text: str, rel: str) -> list[Finding]:
-        """Scan text for PII, minus what pii_allow in keel.yaml accepts for this path."""
+    def pii_scan(self, text: str, *rels: str) -> list[Finding]:
+        """Scan text for PII, minus what pii_allow in keel.yaml accepts for any of these paths."""
 
         def allowed(label: str) -> bool:
             for entry in self.config.pii_allow:
                 path, _, accepted = entry.partition("#")
-                if path.strip() == rel and accepted.strip() in {"", label}:
+                if path.strip() in rels and accepted.strip() in {"", label}:
                     return True
             return False
 
@@ -318,7 +353,7 @@ class Kb:
         if not self.glossary_path.exists():
             return []
         rows = []
-        for line in self.glossary_path.read_text(encoding="utf-8").splitlines():
+        for line in self.glossary_path.read_text(encoding="utf-8", errors="replace").splitlines():
             if not line.startswith("|") or _GLOSSARY_RULE.match(line):
                 continue
             cells = [c.strip() for c in line.strip().strip("|").split("|")]

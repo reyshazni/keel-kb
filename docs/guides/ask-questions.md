@@ -1,10 +1,10 @@
 # Ask questions
 
-Ask your agent in plain words, in any language listed in `keel.yaml`. The agent follows the answer protocol in [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/AGENTS.md). This page shows what it runs, so you can run the same commands yourself.
+Ask your agent in plain words, in any language listed in `keel.yaml`. The agent follows the answer protocol in [`AGENTS.md`](https://github.com/reyshazni/keel-kb/blob/main/keel/assets/AGENTS.md). This page shows what it runs, so you can run the same commands yourself.
 
 ```mermaid
 flowchart LR
-  Q[Question] --> S[search] --> G[get a section] --> A[Answer + doc id]
+  Q[Question] --> S[search] --> G[get the note, or a section] --> A[Answer + doc id]
   S -->|process question| GR[graph]
   S -->|number question| SQL[sql]
   S -->|data in another system| SRC[source]
@@ -18,7 +18,7 @@ keel search "refund approval"
 keel get finance-approval-limits --section "Approval"
 ```
 
-`search` shows the top 5 notes with their path, a summary, and the matching lines. Low scores are marked `[weak]`. `get` prints one note, or one section of it, with the path and the original sources it came from.
+`search` shows the top 5 notes with their path, a summary, and the matching lines. Low scores are marked `[weak]`. `get` prints one note, or one section of it, with the path and the original sources it came from. The agent reads a short note whole, under 800 words as `get --toc` shows, because an exception often sits in another section. It opens at most 3 notes.
 
 ## Follow a process
 
@@ -58,7 +58,7 @@ keel schema
 keel sql "select channel, sum(total_usd) from orders group by 1"
 ```
 
-Only one read-only `select` is allowed. To define a new metric, tell your agent the definition. See [Doc format](../reference/doc-format.md#metrics).
+Only one read-only `select` or `with` statement is allowed. To define a new metric, tell your agent the definition. See [Doc format](../reference/doc-format.md#metrics).
 
 ## Find data that lives elsewhere
 
@@ -70,4 +70,4 @@ keel source
 
 ## When nothing matches
 
-`search` prints `No match in the KB`, or marks every result `[weak]`. Then the agent answers "Not in the KB" instead of guessing.
+`search` prints `No match in the KB`, or marks every result `[weak]`. The agent then reads `kb/index.md` and the index of the closest domain, because a note can use other words. For a count, a total, or a ranking, it also tries `keel schema` and `keel sql`. Only then does it answer "Not in the KB" instead of guessing.

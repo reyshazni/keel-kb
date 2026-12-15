@@ -11,7 +11,9 @@ keel supports 3 agents: Claude Code, Codex, and Antigravity. For each one, `keel
 | Write guard | `PreToolUse` hook in `.claude/settings.json` | `PreToolUse` hook in `.codex/hooks.json` | `PreToolUse` hook in `.agents/hooks.json` |
 | Tools the guard checks | `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Bash` | `apply_patch`, `Bash` | `write_file`, `edit_file`, `run_command` |
 
-Every agent gets `AGENTS.md` and `.agents/skills/`. The guard runs `keel hook pre-tool`. It blocks writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, and paths outside the KB. It tells the agent why, so the agent uses `keel ingest` or `keel index` instead.
+Every agent gets `AGENTS.md` and `.agents/skills/`. The guard runs `keel hook pre-tool`. It blocks writes to `raw/`, `data/`, `.index/`, generated files, files keel manages, `keel.yaml`, and agent settings. It also blocks a command on a folder that holds one of them, such as `rm -rf .claude`. It compares paths without case, so `RAW/x` counts as `raw/x`. If `keel.yaml` does not load, the guard blocks every write until you fix it. It tells the agent why, so the agent uses `keel ingest` or `keel index` instead.
+
+The guard is a guardrail, not a sandbox. It reads file tool paths and common shell writes, such as `>`, `cp`, `mv`, `rm`, `dd of=`, `curl -o`, and `git checkout -- raw/...`. It reads past `sudo`, `env`, and `timeout`. A command that only reads `raw/`, such as `cp raw/x /tmp/`, runs. It does not expand variables, so `echo x > $R/x` gets past it. A script that builds its paths while it runs, such as `awk` or Python that joins a path, also gets past it. `keel lint` catches a changed original in `raw/` by its SHA-256 hash, and CI runs lint in `git` mode.
 
 Start your agent in the team folder that `keel workspace` set up, or in the KB folder for a personal KB. Each agent reads these files from the folder you start it in. See [Organize your KB](organize-your-kb.md).
 
@@ -65,7 +67,7 @@ keel init my-kb --agents claude,antigravity
 agents: [claude, codex, antigravity]
 ```
 
-`keel upgrade` does not delete the files of an agent you remove. Delete them yourself, for example `.codex/` or `.agents/hooks.json`.
+`keel upgrade` deletes the files keel wrote for an agent you remove, such as `.codex/hooks.json`, and lists each one as `removed:`. In `local` mode, it also deletes `.github/workflows/keel.yml`. It keeps a file that keel did not write.
 
 ## Trust the hook once
 
@@ -86,7 +88,7 @@ After a `keel upgrade` that changes a hook, the agent can ask again.
 | Codex | `~/.codex/config.toml` or `~/.codex/hooks.json` |
 | Antigravity | `~/.gemini/config/hooks.json`, or a `.agents/rules/*.md` file for rules |
 
-The guard blocks the agent from writing agent settings: `.claude/*.json`, `.codex/`, `.agents/*.json`, and `.mcp.json`. These files can switch hooks off or add MCP servers, so a document that tricks the agent cannot change them. You edit them yourself.
+The guard blocks the agent from writing agent settings: `.claude/*.json`, `.codex/`, `.agents/*.json`, and `.mcp.json`. These files can switch hooks off or add MCP servers, so a document that tricks the agent cannot change them. The guard also blocks `keel.yaml`, the KB's configuration. You edit these files yourself.
 
 If a teammate does not have `keel` installed, the hook command fails. Claude Code, Codex, and Antigravity then let the tool call run, so nobody is locked out, but that teammate has no guard. Install keel to turn it on.
 

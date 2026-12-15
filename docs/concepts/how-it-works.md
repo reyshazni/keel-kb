@@ -14,7 +14,7 @@ flowchart LR
 
 | Layer | Path | In git | Who writes it |
 |---|---|---|---|
-| Originals | `raw/` | Yes | `keel ingest` and `capture` only. A sha256 in `raw/MANIFEST.csv` proves nothing changed |
+| Originals | `raw/` | Yes | `keel ingest`, `capture`, and `import` only. A sha256 in `raw/MANIFEST.csv` proves nothing changed |
 | Notes | `kb/` | Yes | Your agent proposes, you approve |
 | Generated | `kb/index.md`, `INDEX.md` per folder, `registry.yaml`, `.index/`, `data/` | Indexes yes, caches no | `keel index`. Never edited by hand |
 
@@ -43,7 +43,7 @@ keel-kb holds no LLM. Your agent runs `keel` in a loop: search, read one section
 
 ## Search
 
-`keel search` scores notes on matches in the title, aliases, summary, id, and body. The glossary adds synonyms in every configured language. Each term counts by how rare it is in the KB (BM25 IDF), so "refund" outweighs "the". `keel index` builds a BM25 index in `.index/search.sqlite` (SQLite FTS5), and search reads only the top 200 candidates from it. Without a fresh index, search scans the files instead. Ties break on the note id, so the ranking is the same on every run. Chinese and Japanese text, which has no spaces, is split into overlapping 2-character pieces, the usual approach for these scripts. There are no embeddings. See [the benchmark](benchmark.md) for what this costs on paraphrased questions.
+`keel search` scores notes on matches in the title, aliases, summary, id, and body. The glossary adds synonyms in every configured language. Each term counts by how rare it is in the KB (BM25 IDF), so "refund" outweighs "the". `keel index` builds a BM25 index in `.index/search.sqlite` (SQLite FTS5), and search reads only the top 200 candidates from it. When a note is newer than the index, or a note was added, removed, or renamed after it, search scans the files instead. Accents on Latin letters do not count, so `garantia` finds `garantía`. Ties break on the note id, so the ranking is the same on every run. Chinese and Japanese text, which has no spaces, is split into overlapping 2-character pieces, the usual approach for these scripts. There are no embeddings. See [the benchmark](benchmark.md) for what this costs on paraphrased questions.
 
 ## Tables and git
 

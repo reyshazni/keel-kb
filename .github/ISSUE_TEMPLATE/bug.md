@@ -1,6 +1,6 @@
 ---
 name: Bug
-about: Something in bin/keel or the docs does not work
+about: Something in keel or the docs does not work
 labels: bug
 ---
 
@@ -12,10 +12,12 @@ paste the command and the full output
 
 ## Expected
 
-## Environment
+## keel doctor
 
-- OS:
-- `python3 --version`:
-- keel-kb commit:
+Run `keel doctor --copy` in your KB folder and paste the result. It leaves out names, paths, and note content.
+
+```text
+paste the keel doctor output
+```
 
 Do not paste real personal data or secrets. Use fake values.

@@ -5,27 +5,27 @@
  "k": 10,
  "systems": {
   "keel": {
-   "build_seconds": 0.4,
-   "seconds_per_query": 0.361,
+   "build_seconds": 5.7,
+   "seconds_per_query": 1.831,
    "ndcg10": [
-    0.626,
-    0.568,
-    0.688
+    0.667,
+    0.607,
+    0.725
    ],
    "recall10": [
-    0.716,
-    0.657,
-    0.776
+    0.762,
+    0.701,
+    0.817
    ],
    "mrr10": [
-    0.71,
-    0.638,
-    0.784
+    0.736,
+    0.662,
+    0.806
    ]
   },
   "bm25": {
-   "build_seconds": 0.6,
-   "seconds_per_query": 0.013,
+   "build_seconds": 0.7,
+   "seconds_per_query": 0.021,
    "ndcg10": [
     0.636,
     0.573,
@@ -41,11 +41,11 @@
     0.644,
     0.797
    ],
-   "p_vs_keel_ndcg10": 0.7109
+   "p_vs_keel_ndcg10": 0.19
   },
   "dense": {
-   "build_seconds": 290.5,
-   "seconds_per_query": 0.015,
+   "build_seconds": 347.8,
+   "seconds_per_query": 0.02,
    "ndcg10": [
     0.706,
     0.65,
@@ -61,11 +61,11 @@
     0.706,
     0.843
    ],
-   "p_vs_keel_ndcg10": 0.0438
+   "p_vs_keel_ndcg10": 0.3355
   },
   "qmd-search": {
-   "build_seconds": 6.7,
-   "seconds_per_query": 0.101,
+   "build_seconds": 8.3,
+   "seconds_per_query": 0.124,
    "ndcg10": [
     0.057,
     0.029,
@@ -84,8 +84,8 @@
    "p_vs_keel_ndcg10": 0.0002
   },
   "qmd-query": {
-   "build_seconds": 1274.6,
-   "seconds_per_query": 0.125,
+   "build_seconds": 2368.7,
+   "seconds_per_query": 0.147,
    "ndcg10": [
     0.0,
     0.0,

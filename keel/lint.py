@@ -1,5 +1,6 @@
 """KB checks: frontmatter, references, links, metrics, connectors, raw immutability, and PII."""
 
+import contextlib
 import csv
 import datetime as dt
 import re
@@ -14,6 +15,7 @@ from keel.ingest import sha256
 from keel.kb import CLASSIFICATIONS, DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, today
 from keel.metrics import ENGINES, metric_query
 from keel.pii import KEYCHAIN_HINT, Level
+from keel.text import conflict_marker_lines
 
 TYPES = frozenset(
     {
@@ -48,12 +50,13 @@ REQUIRED = (
 )
 MAX_WORDS = 1500
 MAX_INDEX_BYTES = 25 * 1024
-MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
+MD_LINK = re.compile(r"\]\(([^)#]+\.md)(?:#[^)]*)?\)")
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 TODO = re.compile(r"\bTODO\b")
 FOOTNOTE_DEF = re.compile(r"^\[\^([^\]]+)\]:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 FOOTNOTE_REF = re.compile(r"\[\^([^\]]+)\](?!:)")
 CODE_BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
+INLINE_CODE = re.compile(r"`[^`\n]*`")
 RAW_SKIP = frozenset({"MANIFEST.csv", ".gitkeep"})
 
 Issue = tuple[Level, str]
@@ -112,6 +115,7 @@ def _check_doc(kb: Kb, doc: Doc, ids: set[str], duplicate_of: str | None) -> Ite
     yield from _check_dates(doc)
     yield from _check_references(kb, doc, ids)
     yield from _check_footnotes(doc)
+    yield from _check_conflict_markers(doc)
     if doc.status == "active" and doc.items("contradicts"):
         others = ", ".join(doc.items("contradicts"))
         yield (
@@ -176,14 +180,23 @@ def _check_metric(doc: Doc) -> Iterator[Issue]:
         yield "error", "keel-sql metric query must filter on {start} and {end}"
 
 
+def _date(value: str) -> dt.date | None:
+    """Return the day a YYYY-MM-DD value names, or None when it is not a real day."""
+    if DATE.match(value):
+        with contextlib.suppress(ValueError):
+            return dt.date.fromisoformat(value)
+    return None
+
+
 def _check_dates(doc: Doc) -> Iterator[Issue]:
     for key in ("last_reviewed", "review_by"):
         value = doc.field(key)
         if value and not DATE.match(value):
             yield "error", f"{key} must be YYYY-MM-DD"
-    review_by = doc.field("review_by")
-    overdue = DATE.match(review_by) and dt.date.fromisoformat(review_by) < today()
-    if overdue and doc.status == "active":
+        elif value and _date(value) is None:
+            yield "error", f"{key} {value} must be a real date"
+    review_by = _date(doc.field("review_by"))
+    if review_by and review_by < today() and doc.status == "active":
         yield "warn", f"STALE, review_by {review_by} passed (owner: {doc.field('owner')})"
 
 
@@ -198,7 +211,7 @@ def _check_references(kb: Kb, doc: Doc, ids: set[str]) -> Iterator[Issue]:
         if source.startswith("repo:") and not PINNED_REPO.match(source):
             yield (
                 "error",
-                f"source '{source}' must pin a commit: repo:<remote>@<40-char sha>:<path>",
+                f"source '{source}' must pin a commit: repo:<remote>@<full commit sha>:<path>",
             )
             continue
         if EXTERNAL_SOURCE.match(source):
@@ -211,24 +224,35 @@ def _check_references(kb: Kb, doc: Doc, ids: set[str]) -> Iterator[Issue]:
     yield from _check_links(doc, ids)
 
 
+def _prose(body: str) -> str:
+    """Return the body without code, where links and footnotes are only examples."""
+    return INLINE_CODE.sub("", CODE_BLOCK.sub("", body))
+
+
 def _check_links(doc: Doc, ids: set[str]) -> Iterator[Issue]:
-    for link in MD_LINK.findall(doc.body):
-        if not link.startswith(("http://", "https://")) and not (doc.path.parent / link).exists():
+    body = _prose(doc.body)
+    for link in MD_LINK.findall(body):
+        if link.startswith(("http://", "https://")):
+            continue
+        if any(c.isspace() for c in link):
+            yield "error", f"broken link {link}: a space breaks a Markdown link, rename the file"
+        elif not (doc.path.parent / link).exists():
             yield "error", f"broken link {link}"
     for relation in RELATIONS:
         for ref in doc.items(relation):
             if ref and ref not in ids:
                 yield "error", f"{relation} -> unknown id '{ref}'"
-    for ref in WIKILINK.findall(doc.body):
+    for ref in WIKILINK.findall(body):
         if ref not in ids:
             yield "error", f"unknown [[{ref}]]"
 
 
 def _check_footnotes(doc: Doc) -> Iterator[Issue]:
     """Each claim can name its source with a footnote [^n] whose definition is one of `sources`."""
-    defined = dict(FOOTNOTE_DEF.findall(doc.body))
+    body = _prose(doc.body)
+    defined = dict(FOOTNOTE_DEF.findall(body))
     sources = set(doc.items("sources"))
-    for label in sorted(set(FOOTNOTE_REF.findall(doc.body)) - set(defined)):
+    for label in sorted(set(FOOTNOTE_REF.findall(body)) - set(defined)):
         yield "error", f"footnote [^{label}] has no definition"
     for label, target in sorted(defined.items()):
         # A path may hold spaces, and a note may follow the path: "raw/x.md, page 3".
@@ -237,6 +261,11 @@ def _check_footnotes(doc: Doc) -> Iterator[Issue]:
             yield "error", f"footnote [^{label}] cites '{target}', which is not in sources"
     if doc.status == "active" and len(sources) > 1 and not defined:
         yield "warn", "several sources but no footnotes: mark which claim comes from which [^1]"
+
+
+def _check_conflict_markers(doc: Doc) -> Iterator[Issue]:
+    if lines := conflict_marker_lines(doc.text):
+        yield "error", f"conflict markers left from a merge (line {lines[0]})"
 
 
 def _check_verbatim(kb: Kb, doc: Doc) -> Iterator[Issue]:
@@ -248,7 +277,7 @@ def _check_verbatim(kb: Kb, doc: Doc) -> Iterator[Issue]:
     for block in CODE_BLOCK.findall(doc.body):
         if block.strip() and not any(block.strip() in text for text in texts):
             first = block.strip().splitlines()[0][:60]
-            yield "warn", f"code block '{first}' is not in any raw source: copy it exactly"
+            yield "warn", f"code block `{first}` is not in any raw source: copy it exactly"
 
 
 def _check_pii(kb: Kb, text: str, rel: str, *, fixable: bool = True) -> Iterator[Issue]:
@@ -280,7 +309,7 @@ def fix_pii(kb: Kb) -> list[Path]:
 def read_manifest(path: Path) -> list[dict[str, str]]:
     if not path.exists():
         return []
-    with path.open(newline="", encoding="utf-8") as f:
+    with path.open(newline="", encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
 
 
@@ -288,23 +317,37 @@ def _check_raw(kb: Kb) -> Iterator[Issue]:
     cited = {s for d in kb.docs(include_archive=True) for s in d.items("sources")}
     listed = set()
     imported = 0
-    for row in read_manifest(kb.manifest):
-        path = kb.root / row["path"]
+    rows = read_manifest(kb.manifest)
+    if rows and "path" not in rows[0]:
+        yield "error", "raw/MANIFEST.csv has no path column"
+        return
+    for row in rows:
+        path = kb.root / (row["path"] or "")
         listed.add(row["path"])
         if not path.exists():
             yield "error", f"{row['path']} listed in MANIFEST but missing"
-        elif sha256(path) != row["sha256"]:
+        elif not path.is_file():
+            yield "error", f"{row['path']} in MANIFEST is not a file"
+        elif sha256(path) != row.get("sha256"):
             yield "error", f"{row['path']} was MODIFIED (raw/ is immutable; add a new file instead)"
-        elif kb.rel(path) not in cited and row["origin"].startswith("import:"):
+        elif kb.rel(path) not in cited and (row.get("origin") or "").startswith("import:"):
             imported += 1
         elif kb.rel(path) not in cited:
             yield "warn", f"{row['path']} is captured but no doc cites it: file it with kb-add"
     if imported:
         yield "warn", f"{imported} files from keel import are not cited yet. Cite them as you edit"
+    yield from _check_unlisted(kb, listed)
+
+
+def _check_unlisted(kb: Kb, listed: set[str]) -> Iterator[Issue]:
     files = kb.raw.rglob("*") if kb.raw.exists() else []
-    for path in files:
-        if path.is_file() and path.name not in RAW_SKIP and kb.rel(path) not in listed:
-            yield "warn", f"{kb.rel(path)} not in MANIFEST (use keel ingest / keel capture)"
+    unlisted = [
+        p for p in files if p.is_file() and p.name not in RAW_SKIP and kb.rel(p) not in listed
+    ]
+    if unlisted and not kb.manifest.exists():
+        yield "error", "raw/ has files but raw/MANIFEST.csv is missing. Add files with keel ingest"
+    for path in unlisted:
+        yield "warn", f"{kb.rel(path)} not in MANIFEST (use keel ingest / keel capture)"
 
 
 def _check_index_size(kb: Kb) -> Iterator[Issue]:
@@ -313,16 +356,16 @@ def _check_index_size(kb: Kb) -> Iterator[Issue]:
     for path in (p for p in indexes if p.is_file()):
         size = path.stat().st_size
         if size > MAX_INDEX_BYTES:
-            yield "warn", f"{kb.rel(path)} is {size // 1024} KB. Agents should use keel search"
+            yield "warn", f"{kb.rel(path)} is {size // 1024} KB. Agents use keel search first"
 
 
 def stale(kb: Kb, within_days: int) -> list[tuple[int, str, str, str]]:
     """(days left, owner, id, path) for active docs due for review within the window."""
     rows = []
     for doc in kb.docs():
-        review_by = doc.field("review_by")
-        if doc.status == "active" and DATE.match(review_by):
-            days = (dt.date.fromisoformat(review_by) - today()).days
+        review_by = _date(doc.field("review_by"))
+        if doc.status == "active" and review_by:
+            days = (review_by - today()).days
             if days <= within_days:
                 rows.append((days, doc.field("owner", "None"), doc.id, kb.rel(doc.path)))
     return sorted(rows)

@@ -1,0 +1,8 @@
+{"type":"indonesian","q":"berapa harga servis sepeda","gold":["operations-do-a-tune-up"],"answer":"79 USD"}
+{"type":"indonesian","q":"berapa lama batas waktu refund","gold":["sales-process-a-refund"],"answer":"30 days"}
+{"type":"indonesian","q":"berapa uang modal yang ditinggal di laci kasir","gold":["finance-close-the-day"],"answer":"150 USD"}
+{"type":"indonesian","q":"garansi rangka sepeda berapa tahun","gold":["sales-handle-a-warranty-claim"],"answer":"5 years"}
+{"type":"indonesian","q":"jam buka toko","gold":["company-about-acme-bikes"],"answer":"09:00 to 18:00, Monday to Saturday"}
+{"type":"indonesian","q":"diskon karyawan untuk belanja sendiri berapa","gold":["finance-approval-limits"],"answer":"20%"}
+{"type":"indonesian","q":"rantai sepeda harus diganti kalau sudah molor berapa persen","gold":["operations-do-a-tune-up"],"answer":"0.5% stretch"}
+{"type":"indonesian","q":"apakah kita jual skuter","gold":[],"answer":"Not in the KB"}

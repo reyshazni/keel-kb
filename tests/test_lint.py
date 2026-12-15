@@ -94,7 +94,7 @@ class ProvenanceTest(unittest.TestCase):
         self.note("retyped", "```sh\nsudo systemctl restart my-app\n```", self.raw_a, kind="sop")
         out = self.lint()
         self.assertNotIn("ops-copied.md: code block", out)
-        retyped = "ops-retyped.md: code block 'sudo systemctl restart my-app'"
+        retyped = "ops-retyped.md: code block `sudo systemctl restart my-app`"
         self.assertIn(f"{retyped} is not in any raw source", out)
 
 

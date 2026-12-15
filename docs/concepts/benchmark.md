@@ -1,28 +1,28 @@
 # Benchmark
 
-Retrieval only, no LLM, on public datasets the keel-kb authors did not write. Run on GitHub Actions on 2026-12-14, with keel before the BM25 index of [ADR 0008](../adr/0008-bm25-index-in-sqlite.md).
+Retrieval only, no LLM, on public datasets the keel-kb authors did not write. Run on GitHub Actions on 2026-12-14, with the BM25 index of [ADR 0008](../adr/0008-bm25-index-in-sqlite.md).
 
 ## Results in short
 
-- keel-kb ties BM25 on most datasets, and the 95% intervals overlap.
-- keel-kb beats BM25 on Chinese (MIRACL zh): 0.536 vs 0.368 nDCG@10, p = 0.0002.
-- keel-kb loses to BM25 on the two science datasets, SciFact and NFCorpus. keel-kb has no IDF weighting, so common words count as much as rare ones.
-- Embeddings win on English questions that are worded unlike the doc (MIRACL en, SciFact). They lose on Kubernetes and on Indonesian and Japanese.
-- keel-kb gets slow and less accurate past about 10,000 docs. At 57,638 docs a query takes 13.6 s (p50). See [Scale](#scale).
+- keel-kb ties or beats BM25 on 7 of 8 datasets. A tie means no significant difference (p of 0.05 or more).
+- keel-kb beats BM25 on MIRACL en, ja, and zh, with p below 0.05. On Chinese: 0.559 vs 0.368 nDCG@10, p = 0.0002.
+- keel-kb loses to BM25 on SciFact: 0.588 vs 0.652, p = 0.0002. Before the IDF weighting of ADR 0008, it scored 0.481.
+- Embeddings win on English questions that are worded unlike the doc (MIRACL en, SciFact), and on NFCorpus. They lose on Kubernetes, Indonesian, and Japanese.
+- keel-kb gets slow and less accurate past about 10,000 docs. At 57,638 docs a query takes 8.3 s (p50). See [Scale](#scale).
 - qmd results are not valid yet. See [Known issues](#known-issues).
 
 ## Independent results: nDCG@10 [95% CI]
 
 | Dataset | Docs | Questions | keel-kb | BM25 | Dense |
 |---|---|---|---|---|---|
-| Kubernetes docs + Stack Overflow | 999 | 255 | 0.286 [0.245, 0.329] | 0.284 [0.243, 0.326] | 0.213 [0.175, 0.253] |
-| BEIR SciFact | 5,183 | 300 | 0.481 [0.431, 0.530] | 0.652 [0.608, 0.697] | 0.720 [0.676, 0.763] |
-| BEIR NFCorpus | 3,633 | 323 | 0.272 [0.241, 0.304] | 0.307 [0.275, 0.343] | 0.341 [0.307, 0.377] |
-| MIRACL en | 10,000 | 100 | 0.709 [0.658, 0.760] | 0.706 [0.654, 0.759] | 0.866 [0.823, 0.900] |
-| MIRACL es | 10,000 | 100 | 0.626 [0.568, 0.688] | 0.636 [0.573, 0.695] | 0.706 [0.650, 0.762] |
-| MIRACL id | 10,000 | 100 | 0.740 [0.683, 0.801] | 0.765 [0.712, 0.817] | 0.662 [0.600, 0.722] |
-| MIRACL ja | 10,000 | 100 | 0.747 [0.684, 0.805] | 0.701 [0.638, 0.762] | 0.560 [0.480, 0.637] |
-| MIRACL zh | 10,000 | 100 | 0.536 [0.474, 0.597] | 0.368 [0.303, 0.435] | 0.580 [0.512, 0.648] |
+| Kubernetes docs + Stack Overflow | 999 | 255 | 0.281 [0.241, 0.324] | 0.284 [0.243, 0.326] | 0.213 [0.175, 0.253] |
+| BEIR SciFact | 5,183 | 300 | 0.588 [0.541, 0.636] | 0.652 [0.608, 0.697] | 0.720 [0.676, 0.763] |
+| BEIR NFCorpus | 3,633 | 323 | 0.299 [0.267, 0.334] | 0.307 [0.275, 0.343] | 0.342 [0.308, 0.378] |
+| MIRACL en | 10,000 | 100 | 0.757 [0.709, 0.805] | 0.706 [0.654, 0.759] | 0.866 [0.823, 0.900] |
+| MIRACL es | 10,000 | 100 | 0.667 [0.607, 0.725] | 0.636 [0.573, 0.695] | 0.706 [0.650, 0.762] |
+| MIRACL id | 10,000 | 100 | 0.794 [0.742, 0.845] | 0.765 [0.712, 0.817] | 0.662 [0.600, 0.722] |
+| MIRACL ja | 10,000 | 100 | 0.784 [0.726, 0.838] | 0.701 [0.638, 0.762] | 0.560 [0.480, 0.637] |
+| MIRACL zh | 10,000 | 100 | 0.559 [0.495, 0.621] | 0.368 [0.303, 0.435] | 0.580 [0.512, 0.648] |
 
 - Dense is `BAAI/bge-small-en-v1.5` for English and `paraphrase-multilingual-MiniLM-L12-v2` for es, id, ja, zh, through fastembed 0.9.1. BM25 is rank_bm25 0.2.2 with the same CJK bigrams as keel-kb.
 - MIRACL is the dev set, MTEB hard-negatives subset: 100 random questions, their gold docs, and random distractors up to 10,000 docs.
@@ -34,50 +34,51 @@ p is a paired randomization test of nDCG@10 against keel-kb. Below 0.05 means th
 
 | Dataset | System | recall@10 | MRR@10 | p vs keel-kb | s/query |
 |---|---|---|---|---|---|
-| Kubernetes | keel-kb | 0.458 | 0.254 | | 1.608 |
-| | BM25 | 0.454 | 0.250 | 0.88 | 0.001 |
-| | Dense | 0.342 | 0.189 | 0.001 | 0.005 |
-| SciFact | keel-kb | 0.581 | 0.457 | | 1.971 |
-| | BM25 | 0.774 | 0.619 | 0.0002 | 0.017 |
+| Kubernetes | keel-kb | 0.456 | 0.249 | | 0.794 |
+| | BM25 | 0.454 | 0.250 | 0.87 | 0.001 |
+| | Dense | 0.342 | 0.189 | 0.002 | 0.005 |
+| SciFact | keel-kb | 0.730 | 0.551 | | 1.458 |
+| | BM25 | 0.774 | 0.619 | 0.0002 | 0.016 |
 | | Dense | 0.845 | 0.685 | 0.0002 | 0.034 |
-| NFCorpus | keel-kb | 0.130 | 0.454 | | 0.279 |
-| | BM25 | 0.152 | 0.509 | 0.0002 | 0.004 |
-| | Dense | 0.162 | 0.529 | 0.0002 | 0.015 |
-| MIRACL en | keel-kb | 0.838 | 0.755 | | 0.830 |
-| | BM25 | 0.853 | 0.725 | 0.93 | 0.022 |
-| | Dense | 0.932 | 0.902 | 0.0002 | 0.015 |
-| MIRACL es | keel-kb | 0.716 | 0.710 | | 0.361 |
-| | BM25 | 0.711 | 0.723 | 0.71 | 0.013 |
-| | Dense | 0.792 | 0.774 | 0.04 | 0.015 |
-| MIRACL id | keel-kb | 0.833 | 0.793 | | 0.487 |
-| | BM25 | 0.870 | 0.787 | 0.41 | 0.011 |
-| | Dense | 0.753 | 0.715 | 0.04 | 0.014 |
-| MIRACL ja | keel-kb | 0.885 | 0.728 | | 0.485 |
-| | BM25 | 0.864 | 0.697 | 0.14 | 0.022 |
-| | Dense | 0.659 | 0.585 | 0.0008 | 0.010 |
-| MIRACL zh | keel-kb | 0.697 | 0.581 | | 0.197 |
-| | BM25 | 0.488 | 0.414 | 0.0002 | 0.011 |
-| | Dense | 0.735 | 0.582 | 0.33 | 0.006 |
+| NFCorpus | keel-kb | 0.140 | 0.497 | | 1.007 |
+| | BM25 | 0.152 | 0.509 | 0.23 | 0.003 |
+| | Dense | 0.163 | 0.531 | 0.0004 | 0.017 |
+| MIRACL en | keel-kb | 0.884 | 0.789 | | 1.835 |
+| | BM25 | 0.853 | 0.725 | 0.02 | 0.021 |
+| | Dense | 0.932 | 0.902 | 0.0004 | 0.017 |
+| MIRACL es | keel-kb | 0.762 | 0.736 | | 1.831 |
+| | BM25 | 0.711 | 0.723 | 0.19 | 0.021 |
+| | Dense | 0.792 | 0.774 | 0.34 | 0.020 |
+| MIRACL id | keel-kb | 0.890 | 0.832 | | 1.511 |
+| | BM25 | 0.870 | 0.787 | 0.19 | 0.012 |
+| | Dense | 0.753 | 0.715 | 0.0002 | 0.010 |
+| MIRACL ja | keel-kb | 0.914 | 0.771 | | 1.615 |
+| | BM25 | 0.864 | 0.697 | 0.003 | 0.018 |
+| | Dense | 0.659 | 0.585 | 0.0002 | 0.008 |
+| MIRACL zh | keel-kb | 0.719 | 0.597 | | 1.746 |
+| | BM25 | 0.488 | 0.414 | 0.0002 | 0.017 |
+| | Dense | 0.735 | 0.582 | 0.67 | 0.010 |
 
-- keel-kb seconds per query include starting `bin/keel` as a new process for every question and reading the docs from disk. BM25 and Dense keep an index in memory. Building the Dense index took 107 to 1,268 s per dataset. keel-kb needs no index build.
+- keel-kb seconds per query include starting `keel` as a new process for every question. BM25 and Dense keep their index in memory.
+- `keel index` took 1.4 to 6.6 s per dataset. Building the Dense index took 135 to 1,275 s.
 - Raw data: `bench/results/<dataset>.json`.
 
 ## Scale
 
-FiQA, 50 fixed questions with their 132 gold docs, plus random FiQA docs as distractors.
+FiQA, 50 fixed questions with their 132 gold docs, plus random FiQA docs as distractors. keel-kb runs `keel index` first.
 
 | Docs | keel-kb nDCG@10 | keel-kb p50 s | keel-kb p95 s | BM25 nDCG@10 | BM25 p50 s | keel-kb index s | Peak MB |
 |---|---|---|---|---|---|---|---|
-| 1,000 | 0.345 | 0.33 | 0.52 | 0.571 | 0.002 | 0.5 | 82 |
-| 10,000 | 0.174 | 2.45 | 4.20 | 0.338 | 0.038 | 4.6 | 112 |
-| 57,638 | 0.084 | 13.65 | 23.90 | 0.165 | 0.336 | 26.7 | 301 |
+| 1,000 | 0.474 | 0.26 | 0.28 | 0.571 | 0.002 | 0.6 | 108 |
+| 10,000 | 0.255 | 1.52 | 1.58 | 0.338 | 0.030 | 4.0 | 126 |
+| 57,638 | 0.137 | 8.25 | 8.44 | 0.165 | 0.285 | 24.1 | 365 |
 
-- keel-kb scans every candidate file on each query. Query time grows with the KB.
-- A personal or team KB of a few thousand notes stays under a few seconds. Past about 10,000 docs, keel-kb needs a real index. That work is open.
+- Query time still grows with the KB, also with the index built.
+- A personal or team KB of a few thousand notes answers in about 1 s or less. Past about 10,000 docs, keel-kb is slow. That work is open.
 
 ## Known issues
 
-- qmd 2.9.0 scored 0.000 in `query` mode on every dataset, at about 0.1 s per query. That speed means the call returned no results, not that qmd ranked badly. `search` mode scored 0.164 on Kubernetes but near 0 on the other sets. We think the harness maps qmd result paths to doc ids wrongly. qmd is left out of the tables until this is fixed. Raw numbers are in the JSON files.
+- qmd 2.9.0 scored 0.000 in `query` mode on every dataset, at about 0.1 s per query. That speed means the call returned no results, not that qmd ranked badly. `search` mode scored 0.164 on Kubernetes and 0.203 on NFCorpus, but 0.078 or less on the other sets. We think the harness maps qmd result paths to doc ids wrongly. qmd is left out of the tables until this is fixed. Raw numbers are in the JSON files.
 
 ## Setup
 
@@ -133,7 +134,7 @@ This run checks that keel-kb's own features work. It cannot rank the systems: th
 | Basic Memory 1.1.0, hybrid | 0.91 [0.81, 1.00] | 0.66 | 0.77 [0.65, 0.89] | 75% | 88% | 81% | 12% |
 
 What the demo does show:
-- keel-kb returns no result for 4 of 8 unanswerable questions and marks every result `[weak]` for the other 4. So the tool itself signals all 8. Embedding search always returns 5 notes.
+- keel-kb returns no result for 4 of 8 unanswerable questions, and marks every result `[weak]` for 3 of the other 4. "what was revenue in 2024" matches the net sales metric at full strength, so the agent must see that the data has no 2024. Embedding search always returns 5 notes.
 - Metrics, connector cards, and the glossary work as designed. Their checks live in `tests/test_cli.py`.
 
 The independent results are at the top of this page.
