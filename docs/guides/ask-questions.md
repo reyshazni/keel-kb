@@ -23,7 +23,7 @@ A metric note fixes what a word such as "sales" means.
 keel metric sales --from 2026-11-01 --to 2026-12-01
 ```
 
-It prints a total, then one row per channel, category, or other dimension. `--to` is exclusive. If several metrics match, such as gross and net sales, keel runs each one. The agent answers with the best fit and labels the others.
+It prints a total, then one row per channel, category, or other dimension. `--to` is exclusive. If several metrics match, such as gross and net sales, keel runs each one. A word that is not a metric name but a value of a dimension, such as `store` in `keel metric store sales`, is read as a filter. keel then lists each reading with its number. If the readings differ, the agent answers the one that matches your words first, lists the others, and asks one short question to confirm.
 
 If no metric fits, the agent queries the table and says which definition it used:
 
