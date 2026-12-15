@@ -9,7 +9,7 @@ from pathlib import Path
 
 from keel.errors import KeelError
 from keel.kb import Kb
-from keel.project import ASSETS, Change, keel_wrote, managed_files, refuse_foreign
+from keel.project import ASSETS, Change, foreign_paths, managed_files, refuse_foreign
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 MARKER = "<!-- Managed by keel. `keel workspace` writes this file from {kb}/keel.yaml. -->"
@@ -61,32 +61,41 @@ def _json(text: str, fix: Callable[[str], str], deny: tuple[str, ...] = ()) -> s
 
 def workspace_files(kb: Kb) -> dict[str, str]:
     """Return the agent files for the KB's parent folder, by path relative to it."""
-    name, agents = kb.home.name, kb.config.agents
-    kb_files = managed_files(kb.config.mode, agents)
+    name = kb.home.name
+    kb_files = managed_files(kb.config.mode, kb.config.agents)
     hook = f"keel -C {name} hook pre-tool"
-    root = kb.home.parent
-    repos = sorted(
-        p.parent.name for p in root.glob("*/.git") if p.parent != kb.home and p.parent.is_dir()
-    )
     files = {
         rel: text
         for rel, text in kb_files.items()
         if rel.startswith((".claude/skills/", ".agents/skills/"))
     }
-    files["AGENTS.md"] = _agents_md(kb, repos)
+    files["AGENTS.md"] = _agents_md(kb, _code_repos(kb))
     for rel in (".codex/hooks.json", ".agents/hooks.json"):
         if rel in kb_files:
             files[rel] = _json(kb_files[rel], lambda s: hook if s == HOOK else s)
-    if "claude" in agents:
-        files["CLAUDE.md"] = (
-            f"{MARKER.format(kb=name)}\n@AGENTS.md\n@{name}/AGENTS.md\n@{name}/AGENTS.local.md\n"
-        )
-
-        def fix(s: str) -> str:
-            return hook if s == HOOK else s.replace("Edit(/", f"Edit(/{name}/", 1)
-
-        files[".claude/settings.json"] = _json(kb_files[".claude/settings.json"], fix, AGENT_CONFIG)
+    if "claude" in kb.config.agents:
+        files |= _claude_files(name, kb_files[".claude/settings.json"], hook)
     return files
+
+
+def _code_repos(kb: Kb) -> list[str]:
+    """Return the git repositories next to the KB folder, by folder name."""
+    root = kb.home.parent
+    return sorted(
+        p.parent.name for p in root.glob("*/.git") if p.parent != kb.home and p.parent.is_dir()
+    )
+
+
+def _claude_files(name: str, settings: str, hook: str) -> dict[str, str]:
+    """Return CLAUDE.md and Claude Code settings that point into the KB folder."""
+
+    def fix(s: str) -> str:
+        return hook if s == HOOK else s.replace("Edit(/", f"Edit(/{name}/", 1)
+
+    claude_md = (
+        f"{MARKER.format(kb=name)}\n@AGENTS.md\n@{name}/AGENTS.md\n@{name}/AGENTS.local.md\n"
+    )
+    return {"CLAUDE.md": claude_md, ".claude/settings.json": _json(settings, fix, AGENT_CONFIG)}
 
 
 def _clone(root: Path, url: str) -> str:
@@ -148,6 +157,21 @@ def _repos(kb: Kb, *, check: bool) -> tuple[list[str], list[str]]:
 
 def workspace(kb: Kb, *, check: bool) -> tuple[list[str], list[Change], list[str]]:
     """Clone missing repositories from keel.yaml, then write the workspace's agent files."""
+    _check_workspace(kb)
+    cloned, skipped = _repos(kb, check=check)
+    changes = pending(kb)
+    root = kb.home.parent
+    refuse_foreign(root, foreign_paths(changes))
+    if not check:
+        for change in changes:
+            path = root / change.path
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(change.new, encoding="utf-8")
+    return cloned, changes, skipped
+
+
+def _check_workspace(kb: Kb) -> None:
+    """Refuse a home or root parent folder, a folder name hooks cannot use, or another KB's."""
     root, name = kb.home.parent, kb.home.name
     if root == Path(root.anchor) or root == Path.home().resolve():
         msg = f"{kb.home} sits in your home folder or the disk root. Move it into a team folder"
@@ -162,12 +186,3 @@ def workspace(kb: Kb, *, check: bool) -> tuple[list[str], list[Change], list[str
     if other not in {None, name}:
         msg = f"{root} is the workspace of {other}/. One folder holds one KB's workspace"
         raise KeelError(msg)
-    cloned, skipped = _repos(kb, check=check)
-    changes = pending(kb)
-    refuse_foreign(root, [c.path for c in changes if c.old and not keel_wrote(c.old)])
-    if not check:
-        for change in changes:
-            path = root / change.path
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(change.new, encoding="utf-8")
-    return cloned, changes, skipped
