@@ -103,6 +103,17 @@ class GuardTest(unittest.TestCase):
         for command in ('echo "a > raw/x"', 'git commit -m "fix > raw/x"', "cp a b 2>/dev/null"):
             self.assertFalse(self.blocked("Bash", command=command), command)
 
+    def test_heredoc_text_is_text_unless_it_runs(self) -> None:
+        text = "cat <<'EOF' | pbcopy\nthe guard keeps > raw/x and rm AGENTS.md\nEOF\necho done"
+        self.assertFalse(self.blocked("Bash", command=text))
+        for command in (
+            "bash <<'EOF'\nrm raw/x\nEOF",
+            "cat <<EOF | sh\nrm raw/x\nEOF",
+            "cat <<'EOF' | pbcopy\nnote\nEOF\nrm raw/x",
+            "cat > raw/x <<'EOF'\nnew text\nEOF",
+        ):
+            self.assertTrue(self.blocked("Bash", command=command), command)
+
     def test_wrappers_and_other_writers(self) -> None:
         for command in (
             "sudo rm raw/x",
