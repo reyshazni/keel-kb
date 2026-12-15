@@ -6,11 +6,10 @@ import sys
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
 
 from keel import __version__, db, graph, guard, project, ui, workspace
 from keel.connectors import is_connector
-from keel.doctor import copy_to_clipboard, doctor
+from keel.doctor import BLOCKED, copy_to_clipboard, doctor
 from keel.errors import KeelError
 from keel.evals import run_eval
 from keel.importer import Importer
@@ -21,10 +20,12 @@ from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_period, find_metrics, metric_query
 from keel.propose import propose, switch_mode, sync, sync_abort, sync_continue
 from keel.scaffold import new_doc
-from keel.search import search
+from keel.search import Hit, search
 
 Command = Callable[[Kb, argparse.Namespace], int]
 Standalone = Callable[[argparse.Namespace], int]
+AddCommand = Callable[[str, Command, str], argparse.ArgumentParser]
+AddStandalone = Callable[[str, Standalone, str], argparse.ArgumentParser]
 SQL_LIMIT = 200
 CHARS_PER_TOKEN = 4
 AMBIGUOUS = 2
@@ -45,16 +46,20 @@ def _search(kb: Kb, args: argparse.Namespace) -> int:
         )
         return 0
     for hit in hits:
-        flag = "" if hit.status in {"active", ""} else f"  [{hit.status.upper()}]"
-        flag += "  [weak]" if hit.weak else ""
-        print(f"[{hit.score}] {hit.id}  {hit.path}{flag}")
-        print(f"    {hit.title} : {hit.summary}")
-        for snippet in hit.snippets:
-            under = f" [{snippet.heading}]" if snippet.heading else ""
-            print(f"    L{snippet.line}{under}: {snippet.text}")
+        _print_hit(hit)
     if all(hit.weak for hit in hits):
         print("All matches are weak. If no snippet answers the question, answer 'Not in the KB'.")
     return 0
+
+
+def _print_hit(hit: Hit) -> None:
+    flag = "" if hit.status in {"active", ""} else f"  [{hit.status.upper()}]"
+    flag += "  [weak]" if hit.weak else ""
+    print(f"[{hit.score}] {hit.id}  {hit.path}{flag}")
+    print(f"    {hit.title} : {hit.summary}")
+    for snippet in hit.snippets:
+        under = f" [{snippet.heading}]" if snippet.heading else ""
+        print(f"    L{snippet.line}{under}: {snippet.text}")
 
 
 def _line_range(lines: list[str], span: str | None) -> tuple[int, int]:
@@ -80,10 +85,12 @@ def _sections(lines: list[str], section: str) -> list[tuple[int, int]]:
     if not found:
         msg = "section not found. Headings: " + " | ".join(h.strip() for _, _, h in headings)
         raise KeelError(msg)
-    return [
-        (start, next((i - 1 for i, lv, _ in headings if i > start and lv <= level), len(lines)))
-        for start, level in found
-    ]
+    return [(start, _section_end(headings, start, level, len(lines))) for start, level in found]
+
+
+def _section_end(headings: list[tuple[int, int, str]], start: int, level: int, last: int) -> int:
+    """Return the line before the next heading of the same or a higher level, else the last."""
+    return next((i - 1 for i, lv, _ in headings if i > start and lv <= level), last)
 
 
 def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
@@ -135,28 +142,35 @@ def _load(kb: Kb, ref: str) -> Doc:
 
 def _get(kb: Kb, args: argparse.Namespace) -> int:
     doc = _load(kb, args.ref)
-    path, lines = doc.path, doc.text.splitlines()
+    lines = doc.text.splitlines()
     if args.toc:
-        words = len(doc.body.split())
-        print(
-            f"# {kb.show(path)}  ({len(lines)} lines, {words} words, ~{_tokens(doc.text)} tokens)"
-        )
-        print("\n".join(_toc(lines)))
+        _print_toc(kb, doc, lines)
         return 0
     sections = _sections(lines, args.section) if args.section else []
     start, end = sections[0] if sections else _line_range(lines, args.lines)
-    shown = "\n".join(lines[start - 1 : end])
-    print(f"# {kb.show(path)}  (lines {start}-{end} of {len(lines)}, ~{_tokens(shown)} tokens)")
+    shown = lines[start - 1 : end]
+    tokens = _tokens("\n".join(shown))
+    print(f"# {kb.show(doc.path)}  (lines {start}-{end} of {len(lines)}, ~{tokens} tokens)")
     if len(sections) > 1:
         others = ", ".join(f"--lines {s}:{e}" for s, e in sections[1:])
         print(f"# note: {len(sections)} headings match, this is the first. Others: {others}")
+    _print_sources(kb, doc)
+    for line in shown:
+        print(line)
+    return 0
+
+
+def _print_toc(kb: Kb, doc: Doc, lines: list[str]) -> None:
+    words, tokens = len(doc.body.split()), _tokens(doc.text)
+    print(f"# {kb.show(doc.path)}  ({len(lines)} lines, {words} words, ~{tokens} tokens)")
+    print("\n".join(_toc(lines)))
+
+
+def _print_sources(kb: Kb, doc: Doc) -> None:
     sources = doc.items("sources")
     if sources:
         cited = (s if EXTERNAL_SOURCE.match(s) else kb.show(kb.root / s) for s in sources)
         print("# sources: " + ", ".join(cited))
-    for line in lines[start - 1 : end]:
-        print(line)
-    return 0
 
 
 def _glossary(kb: Kb, args: argparse.Namespace) -> int:
@@ -174,19 +188,7 @@ def _glossary(kb: Kb, args: argparse.Namespace) -> int:
 def _source(kb: Kb, args: argparse.Namespace) -> int:
     cards = [d for d in kb.docs() if d.type == "source"]
     if args.tool:
-        wanted = args.tool.lower()
-        hits = [d for d in cards if is_connector(d.meta) and wanted in d.field("tool").lower()]
-        if not hits:
-            print(
-                f"No connector card for '{args.tool}'. Before you use this connector, run the "
-                "kb-connect skill (.agents/skills/kb-connect/SKILL.md) to probe it and write "
-                "its card."
-            )
-            return 1
-        for doc in hits:
-            print(f"# {kb.show(doc.path)}")
-            print(doc.text)
-        return 0
+        return _print_connector(kb, cards, args.tool)
     if args.ref:
         path = kb.resolve(args.ref)
         if path is None:
@@ -194,6 +196,27 @@ def _source(kb: Kb, args: argparse.Namespace) -> int:
             raise KeelError(msg)
         print(path.read_text(encoding="utf-8"))
         return 0
+    _print_cards(cards)
+    return 0
+
+
+def _print_connector(kb: Kb, cards: list[Doc], tool: str) -> int:
+    """Print the connector cards for a tool; exit 1 and point to kb-connect when none exists."""
+    hits = [d for d in cards if is_connector(d.meta) and tool.lower() in d.field("tool").lower()]
+    if not hits:
+        print(
+            f"No connector card for '{tool}'. Before you use this connector, run the "
+            "kb-connect skill (.agents/skills/kb-connect/SKILL.md) to probe it and write "
+            "its card."
+        )
+        return 1
+    for doc in hits:
+        print(f"# {kb.show(doc.path)}")
+        print(doc.text)
+    return 0
+
+
+def _print_cards(cards: list[Doc]) -> None:
     if not cards:
         print("No source cards yet (kb/sources/).")
     for doc in cards:
@@ -203,7 +226,6 @@ def _source(kb: Kb, args: argparse.Namespace) -> int:
             f"{doc.field('title')} : {doc.field('summary')}"
             f" | system: {doc.field('system', '?')} | where: {doc.field('location', '?')}{tool}"
         )
-    return 0
 
 
 def _schema(kb: Kb, args: argparse.Namespace) -> int:
@@ -241,7 +263,12 @@ def _metric(kb: Kb, args: argparse.Namespace) -> int:
         for doc in found:
             print(f"  {doc.id}  : {doc.field('summary')}")
         return AMBIGUOUS
-    doc = found[0]
+    _print_metric(kb, found[0], args.start, args.end)
+    return 0
+
+
+def _print_metric(kb: Kb, doc: Doc, start: str | None, end: str | None) -> None:
+    """Print the metric's header, then its query, or its rows when the period is complete."""
     engine, query = doc.field("engine"), metric_query(doc.body)
     print(f"# metric {doc.id} ({doc.field('title')}), unit: {doc.field('unit')}, engine: {engine}")
     print(f"# {doc.field('summary')}")
@@ -250,17 +277,16 @@ def _metric(kb: Kb, args: argparse.Namespace) -> int:
         print("# This metric is answered outside the KB. Run the query below there:")
         for card in doc.items("uses"):
             print(f"#   see pointer card: keel source {card}")
-        print(bind_period(query, args.start, args.end) if args.start else query)
-        return 0
-    if not (args.start and args.end):
+        print(bind_period(query, start, end) if start and end else query)
+        return
+    if not (start and end):
         print(query)
         print(
             "# Add --from YYYY-MM-DD --to YYYY-MM-DD to run it. --to is exclusive.", file=sys.stderr
         )
-        return 0
-    print(f"# period: {args.start} to {args.end} (end exclusive)")
-    _print_select(kb, bind_period(query, args.start, args.end), SQL_LIMIT)
-    return 0
+        return
+    print(f"# period: {start} to {end} (end exclusive)")
+    _print_select(kb, bind_period(query, start, end), SQL_LIMIT)
 
 
 def _graph(kb: Kb, args: argparse.Namespace) -> int:
@@ -270,19 +296,8 @@ def _graph(kb: Kb, args: argparse.Namespace) -> int:
         print(f"graph: {len(built['nodes'])} nodes, {len(built['edges'])} edges")
         return 0
     loaded = graph.load_graph(kb)
-    if args.action in {"neighbors", "path"} and not args.ref:
-        msg = "usage: keel graph neighbors <id|term> [--depth 2] [--rel depends_on]"
-        raise KeelError(msg)
-    if args.action == "neighbors":
-        start = graph.find_node(kb, loaded, args.ref)
-        print("\n".join(graph.neighbors(loaded, start, args.depth, args.rel, args.limit)))
-    elif args.action == "path":
-        if not args.to:
-            msg = "usage: keel graph path <from> --to <to>"
-            raise KeelError(msg)
-        start, goal = graph.find_node(kb, loaded, args.ref), graph.find_node(kb, loaded, args.to)
-        steps = graph.shortest_path(loaded, start, goal)
-        print("\n".join(steps) if steps else f"No path between {start} and {goal}.")
+    if args.action in {"neighbors", "path"}:
+        print(_graph_walk(kb, loaded, args))
     elif args.action == "orphans":
         print("\n".join(graph.orphans(loaded)) or "No orphan docs.")
     elif args.format == "json":
@@ -291,6 +306,22 @@ def _graph(kb: Kb, args: argparse.Namespace) -> int:
         export = graph.to_mermaid if args.format == "mermaid" else graph.to_dot
         print("\n".join(export(loaded)))
     return 0
+
+
+def _graph_walk(kb: Kb, loaded: graph.Graph, args: argparse.Namespace) -> str:
+    """Answer `neighbors` or `path` from a start node."""
+    if not args.ref:
+        msg = "usage: keel graph neighbors <id|term> [--depth 2] [--rel depends_on]"
+        raise KeelError(msg)
+    if args.action == "path" and not args.to:
+        msg = "usage: keel graph path <from> --to <to>"
+        raise KeelError(msg)
+    start = graph.find_node(kb, loaded, args.ref)
+    if args.action == "neighbors":
+        return "\n".join(graph.neighbors(loaded, start, args.depth, args.rel, args.limit))
+    goal = graph.find_node(kb, loaded, args.to)
+    steps = graph.shortest_path(loaded, start, goal)
+    return "\n".join(steps) if steps else f"No path between {start} and {goal}."
 
 
 def _index(kb: Kb, _: argparse.Namespace) -> int:
@@ -450,17 +481,24 @@ def _init_choices(args: argparse.Namespace) -> tuple[str, tuple[str, ...]]:
         if mode is None:
             mode = ui.choose("Mode? git: shared, reviewed. local: personal", MODES, "git")
         if agents is None:
-            if mode == "git":
-                ui.info(
-                    "Shared KB: keep every agent your team uses, so each teammate's agent works"
-                )
-            agents = ",".join(ui.choose_many("Agents?", AGENTS, AGENTS))
+            agents = _ask_agents(mode)
+    return mode or "git", _agent_names(agents)
+
+
+def _ask_agents(mode: str) -> str:
+    if mode == "git":
+        ui.info("Shared KB: keep every agent your team uses, so each teammate's agent works")
+    return ",".join(ui.choose_many("Agents?", AGENTS, AGENTS))
+
+
+def _agent_names(agents: str | None) -> tuple[str, ...]:
+    """Parse a comma list of agents without blanks or repeats; None means every agent."""
     names = (",".join(AGENTS) if agents is None else agents).split(",")
     unique = tuple(dict.fromkeys(a.strip() for a in names if a.strip()))
     if not unique:
         msg = f"--agents: name at least one of {', '.join(AGENTS)}"
         raise KeelError(msg)
-    return mode or "git", unique
+    return unique
 
 
 def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
@@ -471,11 +509,7 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
             for c in workspace.workspace(kb, check=args.check)[1]
         ]
     for change in changes:
-        print(
-            (change.diff() or f"new file: {change.path}")
-            if change.new
-            else f"removed: {change.path}"
-        )
+        print(_diff(change) if change.new else f"removed: {change.path}")
     if not changes:
         print(f"Files keel manages are current for keel {__version__}.")
         return 0
@@ -488,6 +522,10 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _diff(change: project.Change) -> str:
+    return change.diff() or f"new file: {change.path}"
+
+
 def _workspace(kb: Kb, args: argparse.Namespace) -> int:
     cloned, changes, skipped = workspace.workspace(kb, check=args.check)
     root = kb.home.parent
@@ -496,17 +534,19 @@ def _workspace(kb: Kb, args: argparse.Namespace) -> int:
     for name in cloned:
         ui.ok(f"cloned {name}")
     if args.check:
-        for change in changes:
-            if args.diff:
-                print(change.diff() or f"new file: {change.path}")
-            else:
-                print(f"{'change' if change.old else 'new'}: {change.path}")
-        if not changes:
-            ui.ok(f"workspace is set up: {root}", "nothing to change")
-        return 1 if changes else 0
+        return _workspace_check(root, changes, diff=args.diff)
     ui.ok(f"workspace ready: {root}", f"{len(changes)} files written")
     ui.info(f"Start your agent in {root}: cd {root} && claude (or codex, or agy)")
     return 0
+
+
+def _workspace_check(root: Path, changes: list[project.Change], *, diff: bool) -> int:
+    """List the files the workspace would write; exit 1 if there is any."""
+    for change in changes:
+        print(_diff(change) if diff else f"{'change' if change.old else 'new'}: {change.path}")
+    if not changes:
+        ui.ok(f"workspace is set up: {root}", "nothing to change")
+    return 1 if changes else 0
 
 
 def _hook(args: argparse.Namespace) -> int:
@@ -521,13 +561,17 @@ def _hook(args: argparse.Namespace) -> int:
     except (TypeError, ValueError):
         print("keel hook: unexpected input", file=sys.stderr)
         return 1
-    if reason is None:
-        return 0
+    return 0 if reason is None else _block(reason, antigravity=antigravity)
+
+
+def _block(reason: str, *, antigravity: bool) -> int:
+    """Block the call: a deny JSON for Antigravity, else the reason on stderr and exit 2."""
+    blocked = f"keel blocked this: {reason}"
     if antigravity:
-        print(json.dumps({"decision": "deny", "reason": f"keel blocked this: {reason}"}))
+        print(json.dumps({"decision": "deny", "reason": blocked}))
         return 0
-    print(f"keel blocked this: {reason}", file=sys.stderr)
-    return 2
+    print(blocked, file=sys.stderr)
+    return BLOCKED
 
 
 def _hook_event(event: object, folder: Path | None) -> tuple[str | None, bool]:
@@ -536,15 +580,23 @@ def _hook_event(event: object, folder: Path | None) -> tuple[str | None, bool]:
         raise TypeError(event)
     # Antigravity sends toolCall and ignores exit codes, so it gets a JSON decision.
     antigravity = "toolCall" in event
-    call = event["toolCall"] if antigravity else event
+    if antigravity:
+        tool, tool_input = _tool_call(event["toolCall"], "name", "args")
+    else:
+        tool, tool_input = _tool_call(event, "tool_name", "tool_input")
+    cwd = Path(event.get("cwd") or Path.cwd())
+    return _hook_reason(_hook_folder(folder, cwd), cwd, tool, tool_input), antigravity
+
+
+def _tool_call(call: object, name_key: str, input_key: str) -> tuple[str, dict[str, object]]:
+    """Return the tool name and its input, or raise TypeError for any other shape."""
     if not isinstance(call, dict):
         raise TypeError(call)
-    tool = call.get("name" if antigravity else "tool_name") or ""
-    tool_input = call.get("args" if antigravity else "tool_input") or {}
-    cwd = Path(event.get("cwd") or Path.cwd())
+    tool = call.get(name_key) or ""
+    tool_input = call.get(input_key) or {}
     if not isinstance(tool, str) or not isinstance(tool_input, dict):
         raise TypeError(tool_input)
-    return _hook_reason(_hook_folder(folder, cwd), cwd, tool, tool_input), antigravity
+    return tool, tool_input
 
 
 def _hook_folder(folder: Path | None, cwd: Path) -> Path | None:
@@ -559,7 +611,7 @@ def _hook_folder(folder: Path | None, cwd: Path) -> Path | None:
 
 
 def _hook_reason(
-    folder: Path | None, cwd: Path, tool: str, tool_input: dict[str, Any]
+    folder: Path | None, cwd: Path, tool: str, tool_input: dict[str, object]
 ) -> str | None:
     try:
         home = find_home(folder or cwd)
@@ -605,7 +657,28 @@ def _parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="cmd", required=True)
 
-    sub = commands.add_parser("init", help="make a new KB folder")
+    def standalone(name: str, run: Standalone, help_text: str) -> argparse.ArgumentParser:
+        sub = commands.add_parser(name, help=help_text)
+        sub.set_defaults(standalone=run)
+        return sub
+
+    def command(name: str, run: Command, help_text: str) -> argparse.ArgumentParser:
+        sub = commands.add_parser(name, help=help_text)
+        sub.set_defaults(run=run)
+        return sub
+
+    _add_setup_commands(standalone)
+    _add_read_commands(command)
+    _add_data_commands(command)
+    _add_upkeep_commands(command)
+    _add_intake_commands(command)
+    _add_git_commands(command)
+    _add_doc_commands(command)
+    return parser
+
+
+def _add_setup_commands(standalone: AddStandalone) -> None:
+    sub = standalone("init", _init, "make a new KB folder")
     sub.add_argument("folder", nargs="?", default=".")
     sub.add_argument("--mode", choices=MODES, help="git (default) or local; asks in a terminal")
     sub.add_argument("--name", help="KB name, default the folder name")
@@ -614,33 +687,18 @@ def _parser() -> argparse.ArgumentParser:
         "--agents",
         help="comma list of claude, codex, antigravity (default all); asks in a terminal",
     )
-    sub.set_defaults(standalone=_init)
 
-    sub = commands.add_parser(
-        "hook", help="write guard hook for Claude Code, Codex, and Antigravity"
-    )
+    sub = standalone("hook", _hook, "write guard hook for Claude Code, Codex, and Antigravity")
     sub.add_argument("event", choices=["pre-tool"])
-    sub.set_defaults(standalone=_hook)
 
-    sub = commands.add_parser("doctor", help="offline health report to paste when you ask for help")
+    sub = standalone("doctor", _doctor, "offline health report to paste when you ask for help")
     sub.add_argument("--copy", action="store_true", help="also copy the report to the clipboard")
-    sub.set_defaults(standalone=_doctor)
 
-    sub = commands.add_parser("hints", help="probe hints for connector cards")
+    sub = standalone("hints", _hints, "probe hints for connector cards")
     sub.add_argument("kind", nargs="?", help="postgres, bigquery, grafana, kubernetes, secrets")
-    sub.set_defaults(standalone=_hints)
-
-    def command(name: str, run: Command, help_text: str) -> argparse.ArgumentParser:
-        sub = commands.add_parser(name, help=help_text)
-        sub.set_defaults(run=run)
-        return sub
-
-    _add_query_commands(command)
-    _add_upkeep_commands(command)
-    return parser
 
 
-def _add_query_commands(command: Callable[[str, Command, str], argparse.ArgumentParser]) -> None:
+def _add_read_commands(command: AddCommand) -> None:
     sub = command("search", _search, "find docs (snippets first, cheap)")
     sub.add_argument("query", nargs="+")
     sub.add_argument("-n", type=_positive, default=5)
@@ -665,6 +723,8 @@ def _add_query_commands(command: Callable[[str, Command, str], argparse.Argument
         "--tool", help="find the connector card for a tool, e.g. postgres; exit 1 if none"
     )
 
+
+def _add_data_commands(command: AddCommand) -> None:
     sub = command("schema", _schema, "list data tables and their columns")
     sub.add_argument("table", nargs="?")
 
@@ -689,7 +749,7 @@ def _add_query_commands(command: Callable[[str, Command, str], argparse.Argument
     sub.add_argument("--format", choices=["mermaid", "dot", "json"], default="mermaid")
 
 
-def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.ArgumentParser]) -> None:
+def _add_upkeep_commands(command: AddCommand) -> None:
     command("index", _index, "regenerate INDEX.md files, kb/index.md, registry.yaml")
     sub = command("lint", _lint, "validate frontmatter, links, raw immutability, PII")
     sub.add_argument(
@@ -710,6 +770,8 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub = command("stale", _stale, "docs due for review")
     sub.add_argument("--within", type=int, default=30)
 
+
+def _add_intake_commands(command: AddCommand) -> None:
     sub = command(
         "ingest", _ingest, "store original in raw/, convert to an inbox draft or a DuckDB table"
     )
@@ -750,6 +812,8 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub.add_argument("--classification", default="internal", choices=sorted(CLASSES))
     sub.add_argument("--domain", help="put every page in this domain, instead of one per folder")
 
+
+def _add_git_commands(command: AddCommand) -> None:
     sub = command("mode", _mode, "show the mode, or switch between local and git safely")
     sub.add_argument("to", nargs="?", choices=MODES, help="the mode to switch to")
     sub.add_argument(
@@ -770,6 +834,8 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
         help="one plain line per change for the reviewer, repeatable. Goes in the commit body",
     )
 
+
+def _add_doc_commands(command: AddCommand) -> None:
     sub = command("new", _new, "create a doc from a template with a stable id")
     sub.add_argument("type", help=DOC_TYPES)
     sub.add_argument("--domain", help="the doc's domain. Without it, keel lists the domains")
