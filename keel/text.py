@@ -80,6 +80,20 @@ def word_pattern(word: str, flags: int = 0) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w){re.escape(word)}(?!\w)", flags)
 
 
+_FENCE = re.compile(r"^ {0,3}(```|~~~)")
+
+
+def conflict_marker_lines(text: str) -> list[int]:
+    """Line numbers of git conflict markers outside fenced code blocks."""
+    found, fence = [], None
+    for number, line in enumerate(text.splitlines(), 1):
+        if match := _FENCE.match(line):
+            fence = None if fence == match[1] else fence or match[1]
+        elif fence is None and (line.startswith(("<<<<<<< ", ">>>>>>> ")) or line == "======="):
+            found.append(number)
+    return found
+
+
 def slugify(text: str) -> str:
     slug = re.sub(r"[^a-zA-Z0-9]+", "-", text.lower()).strip("-")
     return slug[:_SLUG_CHARS] or "untitled"
