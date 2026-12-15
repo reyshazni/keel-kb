@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from keel import ui
-from keel.agents import AGENTS
+from keel.agents import AGENTS, REGISTRY
 
 REPO = Path(__file__).resolve().parent.parent
 TIMEOUT = 300
@@ -33,7 +33,7 @@ LATEST = {
     "claude": "@anthropic-ai/claude-code",
     "codex": "@openai/codex",
 }
-BINARY = {"claude": "claude", "codex": "codex", "antigravity": "agy"}
+BINARY = {agent.name: agent.binary for agent in REGISTRY.values()}
 # The recommended layout: the agent starts in the workspace that keel workspace set up.
 CODE_NAME = "BLUEBIRD"
 # Headless runs with the narrowest approval each CLI has that still lets it write a file.
@@ -178,7 +178,7 @@ def _is_model(cmd: list[str], i: int) -> bool:
     return cmd[i] in {"--model", "-m"} or (i > 0 and cmd[i - 1] in {"--model", "-m"})
 
 
-def main() -> int:
+def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="keel install and agent setup check")
     parser.add_argument("--agents", default=",".join(AGENTS))
     parser.add_argument("--no-live", action="store_true", help="skip the agent runs")
@@ -189,11 +189,11 @@ def main() -> int:
         default=[],
         help="agent=model, to override an agent's default model",
     )
-    args = parser.parse_args()
-    wanted = tuple(a for a in args.agents.split(",") if a)
-    models = dict(m.split("=", 1) for m in args.model)
-    report = Report()
-    ui.header("keel agent check", f"from {REPO}")
+    return parser.parse_args()
+
+
+def _installed(wanted: tuple[str, ...], report: Report) -> tuple[str, ...]:
+    """Check each wanted agent's version; return the agents found on PATH."""
     for agent in wanted:
         if not shutil.which(BINARY[agent]):
             ui.warn(f"{agent}: {BINARY[agent]} not found, skipped")
@@ -201,28 +201,45 @@ def main() -> int:
         have, want = version(agent), latest(agent)
         current = not want or want in have
         report.check(f"{agent} {have}", passed=current, detail="" if current else f"latest {want}")
-    present = tuple(a for a in wanted if shutil.which(BINARY[a]))
-    work = Path(tempfile.mkdtemp(prefix="keel-e2e-"))
-    try:
-        env = install_keel(work, report)
-        check_setup(make_kb(work, "kb", present, env), present, env, report)
-        if not args.no_live:
-            for agent in present:
-                ui.info(f"{agent}: running headless, up to {TIMEOUT} s")
-                home = make_kb(work, f"kb-{agent}", present, env)
-                check_live(agent, home, env, models.get(agent), report)
-    finally:
-        failed = [name for name, passed, _ in report.rows if not passed]
-        if args.keep or failed:
-            ui.info(f"kept {work} with each agent's KB and log")
-        else:
-            shutil.rmtree(work, ignore_errors=True)
+    return tuple(a for a in wanted if shutil.which(BINARY[a]))
+
+
+def _run(work: Path, present: tuple[str, ...], args: argparse.Namespace, report: Report) -> None:
+    models = dict(m.split("=", 1) for m in args.model)
+    env = install_keel(work, report)
+    check_setup(make_kb(work, "kb", present, env), present, env, report)
+    if args.no_live:
+        return
+    for agent in present:
+        ui.info(f"{agent}: running headless, up to {TIMEOUT} s")
+        home = make_kb(work, f"kb-{agent}", present, env)
+        check_live(agent, home, env, models.get(agent), report)
+
+
+def _summary(report: Report) -> int:
+    failed = [name for name, passed, _ in report.rows if not passed]
     sys.stdout.write("\n")
     if failed:
         ui.err(f"{len(failed)} of {len(report.rows)} checks failed", ", ".join(failed))
         return 1
     ui.ok(f"all {len(report.rows)} checks passed")
     return 0
+
+
+def main() -> int:
+    args = _arguments()
+    report = Report()
+    ui.header("keel agent check", f"from {REPO}")
+    present = _installed(tuple(a for a in args.agents.split(",") if a), report)
+    work = Path(tempfile.mkdtemp(prefix="keel-e2e-"))
+    try:
+        _run(work, present, args, report)
+    finally:
+        if args.keep or not all(passed for _, passed, _ in report.rows):
+            ui.info(f"kept {work} with each agent's KB and log")
+        else:
+            shutil.rmtree(work, ignore_errors=True)
+    return _summary(report)
 
 
 if __name__ == "__main__":

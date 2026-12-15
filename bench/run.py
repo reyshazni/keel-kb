@@ -36,6 +36,15 @@ class Question(TypedDict):
     gold: list[str]
 
 
+class SystemResult(TypedDict):
+    index_seconds: float
+    p50_ms_per_query: float
+    llm_tokens: int
+    summary: dict[str, dict[str, float]]
+    ci95: dict[str, list[float]]
+    per_question: list["Answer"]
+
+
 class Answer(TypedDict):
     type: str
     q: str
@@ -190,10 +199,8 @@ def summarize(answers: list[Answer]) -> dict[str, dict[str, float]]:
     return rows
 
 
-def main() -> None:
-    ids = build_corpus()
-    questions = load_questions()
-    systems: dict[str, Callable[[], System]] = {
+def _systems(ids: dict[str, str]) -> dict[str, Callable[[], System]]:
+    return {
         "keel-kb": keel_system,
         "BM25 (rank_bm25)": lambda: bm25_system(ids),
         "Dense bge-small-en": lambda: dense_system(ids, "BAAI/bge-small-en-v1.5"),
@@ -203,6 +210,42 @@ def main() -> None:
         "Basic Memory text": lambda: basic_memory_system(ids, "text"),
         "Basic Memory hybrid": lambda: basic_memory_system(ids, "hybrid"),
     }
+
+
+def _system_result(make: Callable[[], System], questions: list[Question]) -> SystemResult:
+    """Run one system on every question and summarize its scores."""
+    search, index_s = make()
+    answers, p50 = score(search, questions)
+    answerable = [a for a in answers if a["type"] != "unanswerable"]
+    return SystemResult(
+        index_seconds=index_s,
+        p50_ms_per_query=p50,
+        llm_tokens=0,
+        summary=summarize(answers),
+        ci95={
+            m: [round(x, 3) for x in mean_ci([METRICS[m](a) for a in answerable])]
+            for m in ("hit1", "hit5", "rr")
+        },
+        per_question=answers,
+    )
+
+
+def _print_table(systems: dict[str, SystemResult]) -> None:
+    columns = [f"{t} hit@5" for t in TYPES] + ["answerable MRR", "unanswerable abstain", "p50 ms"]
+    print("| system | " + " | ".join(columns) + " |")
+    print("|---" * (len(TYPES) + 4) + "|")
+    for name, result in systems.items():
+        summary = result["summary"]
+        hits = " | ".join(f"{summary[t]['hit5']:.0%}" for t in TYPES)
+        print(
+            f"| {name} | {hits} | {summary['answerable']['rr']:.2f} | "
+            f"{summary['unanswerable']['abstain']:.0%} | {result['p50_ms_per_query']} |"
+        )
+
+
+def main() -> None:
+    ids = build_corpus()
+    questions = load_questions()
     only = sys.argv[1:]
     report = {
         "date": time.strftime("%Y-%m-%d"),
@@ -212,36 +255,14 @@ def main() -> None:
         "python": platform.python_version(),
         "systems": json.loads(OUT.read_text())["systems"] if only and OUT.exists() else {},
     }
-    for name, make in systems.items():
+    for name, make in _systems(ids).items():
         if only and name not in only:
             continue
-        search, index_s = make()
-        answers, p50 = score(search, questions)
-        answerable = [a for a in answers if a["type"] != "unanswerable"]
-        report["systems"][name] = {
-            "index_seconds": index_s,
-            "p50_ms_per_query": p50,
-            "llm_tokens": 0,
-            "summary": summarize(answers),
-            "ci95": {
-                m: [round(x, 3) for x in mean_ci([METRICS[m](a) for a in answerable])]
-                for m in ("hit1", "hit5", "rr")
-            },
-            "per_question": answers,
-        }
+        report["systems"][name] = _system_result(make, questions)
         print("done:", name, file=sys.stderr)
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps(report, indent=1, ensure_ascii=False))
-    columns = [f"{t} hit@5" for t in TYPES] + ["answerable MRR", "unanswerable abstain", "p50 ms"]
-    print("| system | " + " | ".join(columns) + " |")
-    print("|---" * (len(TYPES) + 4) + "|")
-    for name, result in report["systems"].items():
-        summary = result["summary"]
-        hits = " | ".join(f"{summary[t]['hit5']:.0%}" for t in TYPES)
-        print(
-            f"| {name} | {hits} | {summary['answerable']['rr']:.2f} | "
-            f"{summary['unanswerable']['abstain']:.0%} | {result['p50_ms_per_query']} |"
-        )
+    _print_table(report["systems"])
 
 
 if __name__ == "__main__":
