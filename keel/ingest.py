@@ -342,6 +342,16 @@ def _check_card(kb: Kb, card: Path, original: Original, table: str) -> None:
         raise KeelError(msg)
 
 
+def _point_card(kb: Kb, card: Path, raw: Path) -> None:
+    """Point an existing card at the raw/ file the table now holds, not its older version."""
+    new = kb.rel(raw)
+    text = card.read_text(encoding="utf-8")
+    for old in Doc.load(card).items("sources"):
+        if old != new and _DATED.sub("", old) == _DATED.sub("", new):
+            text = text.replace(old, new)
+    card.write_text(text, encoding="utf-8")
+
+
 def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> list[str]:
     src = original.path
     card = kb.kb / "data-dictionary" / f"data-{table.replace('_', '-')}.md"
@@ -355,6 +365,7 @@ def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> 
     columns, rows = db.load_table(kb, src, table, sheet)
     output.append(_store_raw(kb, original, raw))
     if card.exists():
+        _point_card(kb, card, raw)
         return [*output, f"table {table} reloaded ({rows} rows); card exists: {kb.rel(card)}"]
     card.parent.mkdir(parents=True, exist_ok=True)
     meta = _card_meta(kb, original, table, sheet, raw)

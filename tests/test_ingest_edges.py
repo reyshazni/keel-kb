@@ -116,6 +116,10 @@ class IngestEdgeTest(unittest.TestCase):
         orders.write_text("id,total\n1,10\n2,20\n")
         self.assertEqual(self.ingest(orders, "--domain", "sales")[0], 0)
         self.assertEqual(run_select(kb, 'select count(*) from "order"', 5)[1], [(2,)])
+        card = (self.home / "kb" / "data-dictionary" / "data-order.md").read_text()
+        dated = f"raw/sales/order-{today().isoformat()}.csv"
+        self.assertIn(f"sources: [{dated}]", card)
+        self.assertIn(f"Loaded from `{dated}`", card)
         code, out = self.ingest(orders, "--domain", "sales", "--table", "123")
         self.assertEqual(code, 1)
         self.assertIn("must start with a letter", out)
