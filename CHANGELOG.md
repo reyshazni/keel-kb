@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.0.5 (2026-12-15)
 
 - `keel mode git` and `keel mode local` switch the mode safely. To git: it makes the repository and a first commit if needed, lists what local mode left uncommitted, and reports notes that miss the fields git mode needs. To local: it stops while commits or a proposal branch are not pushed (`--force` to switch anyway), then goes back to `main`. `keel mode` alone prints the mode. See "Switch between local and git" in the docs.
+- README and docs home: what keel-kb does, what you can rely on, and its trade-offs, in place of the sales list.
 - `keel doctor` warns when `domains:` is empty or misses folders in `kb/docs/`, and in git mode when KB files are changed but not committed or proposed.
 
 ## 0.0.4 (2026-12-15)
