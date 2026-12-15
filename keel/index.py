@@ -51,7 +51,9 @@ def build_index(kb: Kb) -> IndexReport:
             by_domain.setdefault(doc.field("domain", "unsorted"), []).append(doc)
     kb.index_dir.mkdir(exist_ok=True)
     ids = {d.id: kb.rel(d.path) for d in docs if d.id}
-    (kb.index_dir / "ids.json").write_text(json.dumps(ids, indent=1, ensure_ascii=False))
+    (kb.index_dir / "ids.json").write_text(
+        json.dumps(ids, indent=1, ensure_ascii=False), encoding="utf-8"
+    )
     graph = build_graph(kb, docs)
     save_graph(kb, graph)
     for domain, domain_docs in by_domain.items():
