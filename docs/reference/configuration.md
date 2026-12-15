@@ -29,15 +29,12 @@ flowchart LR
 | `masking.keep` | whole number, 0 or more | 3 | Characters `keep-ends` leaves at each end |
 | `masking.allow` | list of `path` or `path#rule` | `[]` | Accepts a false positive in one file, for one rule or all rules. Paths are relative to `keel.yaml`. `keel ingest`, `keel capture`, `keel import`, and `keel lint` read it. Import and lint print the path to add. The matched value never goes here |
 | `search.results` | whole number, 1 or more | 5 | Hits `keel search` shows when `-n` is not given |
-| `search.weak_score` | number, 0 or more | 6 | A hit below this score is marked `[weak]`, and the agent checks `kb/index.md` before it answers "Not in the KB" |
+| `search.weak_score` | number, 0 or more | 5 | A hit below this BM25F score is marked `[weak]`, and the agent checks `kb/index.md` before it answers "Not in the KB". The default is the lowest whole number above the best score of every unanswerable demo question |
 | `search.rrf_k` | whole number, 1 or more | 60 | Merges the lists of `--also` queries by reciprocal rank fusion: a hit at rank r in one list adds 1 / (k + r). A lower k gives the top hits of each list more weight |
-| `search.candidates` | whole number, 1 or more | 200 | Docs the search index hands to the scorer per query |
-| `search.title_weight` | number, 0 or more | 5 | Weight of a query word in the title |
-| `search.alias_weight` | number, 0 or more | 4 | Weight of a query word in `aliases` |
-| `search.summary_weight` | number, 0 or more | 3 | Weight of a query word in the summary |
-| `search.id_weight` | number, 0 or more | 3 | Weight of a query word in the id |
-| `search.body_hit_cap` | whole number, 1 or more | 5 | Body matches per query word that count, each with weight 1. The cap stops a long doc from winning by size |
-| `search.coverage_weight` | number, 0 or more | 4 | Bonus for a doc that matches every part of the question |
+| `search.title_weight` | number, 0 or more | 5 | BM25F weight of the title: a match there counts as this many matches in the body |
+| `search.alias_weight` | number, 0 or more | 4 | BM25F weight of `aliases` |
+| `search.summary_weight` | number, 0 or more | 3 | BM25F weight of the summary |
+| `search.id_weight` | number, 0 or more | 3 | BM25F weight of the id |
 | `search.inactive_factor` | number, 0 or more | 0.3 | Score multiplier for `deprecated` and `superseded` docs |
 
 `search.<name>` is a key inside the `search:` block, indented under it:
@@ -45,7 +42,7 @@ flowchart LR
 ```yaml
 search:
   results: 5
-  weak_score: 6
+  weak_score: 5
 ```
 
 Change a `search` value only after `keel eval` shows that it helps your KB.

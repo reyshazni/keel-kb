@@ -13,10 +13,9 @@ A question in one language can find a note in another in two ways:
 To add a language:
 
 1. Add the code to `keel.yaml`: `languages: [en, es, fr]`.
-2. Built-in stopword lists: `en`, `es`, `id`. For another language, search still works. To add its list, open a pull request that adds one line to `STOPWORDS_BY_LANG` in `keel/text.py`.
-3. Add words in the new language to the `Aliases` column of `kb/glossary.md`, and to the `aliases` of the notes people ask about most.
-4. Add example phrases in the new language to `AGENTS.local.md`, for example: "Treat 'note ça' as a kb-add request." Do not edit the `kb-*` skills, because `keel upgrade` replaces them.
-5. Add 2 or 3 questions in the new language to `evals/golden.jsonl`, then run `keel eval`.
+2. Add words in the new language to the `Aliases` column of `kb/glossary.md`, and to the `aliases` of the notes people ask about most.
+3. Add example phrases in the new language to `AGENTS.local.md`, for example: "Treat 'note ça' as a kb-add request." Do not edit the `kb-*` skills, because `keel upgrade` replaces them.
+4. Add 2 or 3 questions in the new language to `evals/golden.jsonl`, then run `keel eval`.
 
 The agent answers in the language of the question. Notes do not need translations.
 

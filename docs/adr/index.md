@@ -16,3 +16,4 @@ Each record states one technical decision, why it was made, and what it costs. A
 | 10 | [An offline, redacted doctor report](0010-offline-redacted-doctor.md) |
 | 11 | [Code built to change, add to, and delete](0011-code-built-to-change.md) |
 | 12 | [Agent-written queries over one lexical index](0012-agent-written-queries-over-one-index.md) |
+| 13 | [BM25F ranking in FTS5, with no language settings](0013-bm25f-ranking-in-fts5.md) |
