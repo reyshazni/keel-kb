@@ -23,6 +23,7 @@ from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, by_dimension, check_period, match_metrics, metric_query
 from keel.migrate import migrate
 from keel.mode import switch_mode
+from keel.move import move
 from keel.propose import propose
 from keel.scaffold import new_doc
 from keel.search import Hit, search_many
@@ -533,6 +534,17 @@ def _new(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _move(kb: Kb, args: argparse.Namespace) -> int:
+    try:
+        for ref in args.ref:
+            old, new = move(kb, ref, args.domain)
+            print(f"moved {kb.rel(old)} to {kb.rel(new)}")
+    finally:  # docs moved before an error still need fresh indexes
+        build_index(kb)
+    print("Indexes rebuilt. The ids did not change, so every link still works.")
+    return 0
+
+
 def _eval(kb: Kb, args: argparse.Namespace) -> int:
     report = run_eval(kb, args.k)
     if report is None:
@@ -561,13 +573,37 @@ def _eval(kb: Kb, args: argparse.Namespace) -> int:
 def _init(args: argparse.Namespace) -> int:
     target = Path(args.folder)
     mode, agents = _init_choices(args)
+    kept = project.kept_files(target)
+    replace = _ask_replace(kept)
     written = project.init(target, mode, args.name, demo=args.demo, agents=agents)
+    written += project.replace_starters(target, replace)
     # Build the index now, so search, graph, and sql answer the first question.
     build_index(Kb.load(target))
     ui.ok(f"made {target}", f"{len(written)} files, mode {mode}, agents {', '.join(agents)}")
+    for rel in (r for r in kept if r not in replace):
+        again = " To use keel's, delete it and run keel upgrade." if _is_starter(rel) else ""
+        ui.warn(f"kept your {rel}: it existed, so keel did not write its own.{again}")
     ui.info(f"Next: cd {target}, start your agent there, and ask a question")
     ui.info("Check with: keel lint")
     return 0
+
+
+def _is_starter(rel: str) -> bool:
+    """Tell README.md and AGENTS.local.md, which keel can write again, from user content."""
+    return rel in project.WRITE_ONCE
+
+
+def _ask_replace(kept: list[str]) -> tuple[str, ...]:
+    """In a terminal, ask for each kept README.md or AGENTS.local.md: keep it, or use keel's."""
+    if not ui.interactive():
+        return ()
+    question = "{} exists. Keep yours, or replace it with keel's starter?"
+    return tuple(
+        rel
+        for rel in kept
+        if _is_starter(rel)
+        and ui.choose(question.format(rel), ("keep", "replace"), "keep") == "replace"
+    )
 
 
 def _init_choices(args: argparse.Namespace) -> tuple[str, tuple[str, ...]]:
@@ -912,6 +948,10 @@ def _add_doc_commands(command: AddCommand) -> None:
     sub.add_argument("type", help=DOC_TYPES)
     sub.add_argument("--domain", help="the doc's domain. Without it, keel lists the domains")
     sub.add_argument("--slug", required=True)
+
+    sub = command("move", _move, "move docs to another domain; ids and links stay")
+    sub.add_argument("ref", nargs="+", help="doc ids or paths")
+    sub.add_argument("--domain", required=True, help="the new domain, listed in keel.yaml")
 
     sub = command("eval", _eval, "retrieval regression test on evals/golden.jsonl (no LLM tokens)")
     sub.add_argument("-k", type=_positive, default=5)

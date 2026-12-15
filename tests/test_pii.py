@@ -45,6 +45,19 @@ class DefaultPackTest(unittest.TestCase):
         self.assertEqual(scanner.scan("a\nPasscode: Ab3xYz9")[0].lines, (2,))
 
 
+class IndonesiaPackTest(unittest.TestCase):
+    def test_a_nik_needs_a_real_province_and_birth_date(self) -> None:
+        scanner = load_pii((Path(__file__).parent.parent / "keel" / "pii",), ("indonesia",))
+
+        def labels(text: str) -> list[str]:
+            return [f.label for f in scanner.scan(text)]
+
+        self.assertEqual(labels("NIK 3201015505900001"), ["NIK (16 digits)"])  # woman, day 15
+        self.assertEqual(labels("NIK 3201011205900001"), ["NIK (16 digits)"])
+        for account in ("1234567890123456", "3201013505900001", "3201011213900001"):
+            self.assertEqual(labels(f"account {account}"), [], account)
+
+
 class PackRulesTest(unittest.TestCase):
     folder = Path(__file__).parent.parent / "keel" / "pii"
 
@@ -90,7 +103,7 @@ class PackRulesTest(unittest.TestCase):
                 ('{"errors": {}}', '"errors" must be a list'),
                 ('{"errors": [["only label"]]}', "each rule must be"),
                 ('{"errors": [["x", "("]]}', "invalid regex"),
-                ('{"errors": [["x", "a", "luhnn"]]}', "check must be luhn or iban"),
+                ('{"errors": [["x", "a", "luhnn"]]}', "check must be luhn or iban or nik"),
             ):
                 pack.write_text(content)
                 with self.assertRaises(KeelError) as caught:

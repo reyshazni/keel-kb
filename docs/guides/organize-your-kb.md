@@ -67,6 +67,7 @@ chmod -R a-w old-wiki          # make the old wiki read-only
 | `sources keel cannot pin` | Nothing. keel keeps them in `x_unresolved_sources` |
 | `domains, from the wiki's top folders` | If the folders are page types, such as `runbooks`, pass `--domain <name>` |
 | `links with no target` | Fix them after the import, or leave them |
+| `files the wiki's git ignores, skipped` | Nothing. The old wiki kept them private, so keel leaves them out. The `IGNORED` lines name the folders |
 
 ```yaml
 masking:
@@ -108,6 +109,12 @@ A domain is a folder under `kb/docs/` and the value of the `domain` field.
 - Start with 3 to 5, and stay at 10 or fewer.
 - List them in `domains:` so lint rejects a typo.
 - Never nest domains.
+
+An import gives domains by the wiki's folders, which are often doc types. To move docs to a domain by owner, run `keel move`. Ids stay the same, so no link breaks, and keel rebuilds the indexes:
+
+```sh
+keel move payments-api ledger --domain payments
+```
 
 ### Doc types
 

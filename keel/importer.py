@@ -5,7 +5,7 @@ import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
-from functools import cache
+from functools import cache, cached_property
 from pathlib import Path
 
 from keel.frontmatter import Meta, as_list, parse_frontmatter
@@ -72,6 +72,8 @@ class Plan:
     unresolved_sources: dict[str, set[str]] = field(default_factory=dict)
     anchors_dropped: int = 0
     outside: list[Path] = field(default_factory=list)
+    # Files the wiki's own git ignores, such as private contracts: never copied.
+    ignored: list[Path] = field(default_factory=list)
     blocked_raw: dict[Path, tuple[str, list[str], bool]] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     domains: list[str] = field(default_factory=list)
@@ -89,12 +91,17 @@ class Plan:
             *self._counts(),
             *self._blocked_rows(),
             *(f"SKIPPED {path}" for path in self.outside[:MAX_REPORT_ROWS]),
+            *(f"IGNORED {folder}" for folder in self.ignored_folders()[:MAX_REPORT_ROWS]),
             *(
                 f"ID {page}: {wanted} is taken, the doc gets id {got}"
                 for page, wanted, got in self.renamed[:MAX_REPORT_ROWS]
             ),
             *self._unresolved_rows(),
         ]
+
+    def ignored_folders(self) -> list[str]:
+        """Return the folders that hold ignored files, so the report stays short."""
+        return sorted({str(path.parent) for path in self.ignored})
 
     def _counts(self) -> list[str]:
         unpinned = sum(len(v) for v in self.unresolved_sources.values())
@@ -106,6 +113,10 @@ class Plan:
                 f" {len(self.blocked_raw)} raw files"
             ),
             f"symlinks or files outside the wiki, skipped: {len(self.outside)}",
+            (
+                f"files the wiki's git ignores, skipped: {len(self.ignored)}"
+                " (the wiki keeps them private. Copy one in only if the team may read it)"
+            ),
             f"links with no target: {sum(len(v) for v in self.unresolved_links.values())}",
             (
                 f"sources keel cannot pin: {unpinned} (free text or missing files, kept in"
@@ -212,12 +223,21 @@ class Importer:
         self.ids: dict[str, str] = {}
         self.page_ids: dict[Path, str] = {}
 
+    @cached_property
+    def _ignored(self) -> frozenset[Path]:
+        """Files in the wiki that its git ignores, or none when the wiki is not a git repo."""
+        out = _git_out(self.wiki, "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
+        return frozenset((self.wiki / rel).resolve() for rel in out.split("\0") if rel)
+
     def raw_target(self, source: Path) -> Path:
         return self.import_dir / source.relative_to(self.raw_dir)
 
     def _inside(self, path: Path) -> bool:
-        """Refuse symlinks and paths that leave the wiki, so no outside file enters the KB."""
+        """Refuse symlinks, paths that leave the wiki, and files the wiki's git ignores."""
         if path.resolve().is_relative_to(self.kb.home):
+            return False
+        if path.resolve() in self._ignored:
+            self.plan.ignored.append(path.relative_to(self.wiki))
             return False
         if path.is_symlink() or not path.resolve().is_relative_to(self.wiki):
             self.plan.outside.append(path)

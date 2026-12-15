@@ -14,9 +14,9 @@ To stay on one minor version, install with a range: `uv tool install "keel-kb>=0
 
 ## What keel upgrade changes
 
-It rewrites `AGENTS.md`, the `kb-*` skills, each agent's hook file, `CLAUDE.md`, and `.github/workflows/keel.yml` in git mode. It adds missing lines to `.gitignore` and `.gitattributes`. If `keel workspace` set up the team folder, it refreshes those files too.
+It rewrites `AGENTS.md`, the `kb-*` skills, each agent's hook file, `CLAUDE.md`, and `.github/workflows/keel.yml` in git mode. It adds missing lines to `.gitignore` and `.gitattributes`, and replaces the lines an older keel wrote there. If `keel workspace` set up the team folder, it refreshes those files too.
 
-It never changes `kb/`, `raw/`, `evals/`, `keel.yaml`, `AGENTS.local.md`, `README.md`, or `.claude/settings.local.json`.
+It never changes `kb/`, `raw/`, `evals/`, `keel.yaml`, or `.claude/settings.local.json`. It writes `AGENTS.local.md` and `README.md` only when they are missing.
 
 - It deletes its files for an agent no longer in `agents:`, also in the team folder, and prints each as `removed:`.
 - In local mode, it deletes the workflow.
@@ -32,6 +32,11 @@ In git mode, commit the upgrade. CI fails when `keel upgrade --check` finds a di
 - `pii_*` keys become a `masking:` block, for example `pii_mask` becomes `masking.style`.
 - The `languages` key goes away. Search needs no language configuration.
 - The `pii/` folder moves to `masking/`.
+
+Then check these by hand:
+
+- `owner:`: keel 0.0.x could write your login name there. Replace it with the team or person who owns the doc.
+- In git mode, run `keel lint`. It names each note or original that git ignores, for example through a global `*.log` rule. An ignored file is never committed.
 
 ## Versions
 
@@ -67,3 +72,5 @@ To read the report, see [Move an earlier wiki in](organize-your-kb.md#move-an-ea
 4. Copy `domains`, the masking keys, and `review_months` into the new `keel.yaml`.
 5. Move your rules from the old `AGENTS.md` into `AGENTS.local.md`.
 6. Run `keel migrate`, then `keel index && keel lint && keel eval`.
+
+To retire the old KB, you delete its folder yourself, in a terminal. The old KB's guard blocks an agent from deleting it, on purpose. Until you do, `keel workspace` asks which KB to use: run `keel -C new-kb workspace`.

@@ -1,8 +1,11 @@
-# Rebuilt by keel index, never committed.
-data/
-.index/
-inbox/*.md
-inbox/.docling/
+# Rebuilt by keel index, never committed. The leading / keeps kb/docs/data/ committed.
+/data/
+/.index/
+/inbox/*.md
+/inbox/.docling/
 .claude/settings.local.json
 .env
 .env.*
+
+# Originals are always committed, also when a global gitignore matches them, such as *.log.
+!/raw/**

@@ -2,6 +2,7 @@
 
 import difflib
 import os
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,8 +38,10 @@ INIT_FILES = (
     "inbox/.gitkeep",
     "kb/docs/.gitkeep",
 )
-# Written once and owned by the user from then on; keel upgrade never touches them.
+# Written once and owned by the user from then on; keel upgrade writes one only when it is missing.
 WRITE_ONCE = ("README.md", "AGENTS.local.md")
+# Files keel init keeps when they exist; keel init reports each one it kept.
+KEEPS = (*WRITE_ONCE, "kb/glossary.md", "evals/golden.jsonl")
 # Files where keel adds its lines and keeps the user's.
 MERGED_FILES = (".gitignore", ".gitattributes")
 # Text only keel writes. Settings files from before the hook existed carry only keel's allow rules.
@@ -143,6 +146,8 @@ def upgrade(kb: Kb, *, check: bool) -> list[Change]:
     if not check:
         apply_changes(kb.home, changes)
         _merge_git_files(kb.home)
+        # A README.md or AGENTS.local.md the user deleted comes back as keel's starter.
+        changes += [Change(rel, "", _read(kb.home / rel)) for rel in _write_once(kb.home)]
     return changes
 
 
@@ -220,12 +225,22 @@ def _foreign(path: Path) -> bool:
     return path.is_file() and not keel_wrote(_read(path))
 
 
-def _write_once(target: Path) -> list[str]:
-    """Write the files the user owns from then on, unless they exist; keel upgrade skips them."""
+def kept_files(target: Path) -> list[str]:
+    """Return the files keel init will keep instead of writing its own, because they exist."""
+    return [rel for rel in KEEPS if (target / rel).is_file()]
+
+
+def replace_starters(target: Path, rels: tuple[str, ...]) -> list[str]:
+    """Write keel's starter over each of these README.md or AGENTS.local.md files."""
+    return _write_once(target, rels)
+
+
+def _write_once(target: Path, replace: tuple[str, ...] = ()) -> list[str]:
+    """Write the files the user owns from then on: missing ones, and the ones to replace."""
     values = {"name": Kb.load(target).config.name}
     written = []
     for rel in WRITE_ONCE:
-        if not (target / rel).exists():
+        if rel in replace or not (target / rel).exists():
             _write(target, rel, _fill((ASSETS / rel).read_text(encoding="utf-8"), values))
             written.append(rel)
     return written
@@ -270,17 +285,48 @@ def _merge_git_files(target: Path) -> list[str]:
 
 
 def _merge_lines(target: Path, name: str) -> bool:
-    """Add keel's lines that an existing .gitignore or .gitattributes lacks; never remove one."""
+    """Add keel's lines that an existing file lacks, and replace keel's own older lines."""
     path = target / name
     # Bytes that are not UTF-8 pass through unchanged, and a CRLF file stays CRLF.
     have = path.read_bytes().decode("utf-8", "surrogateescape") if path.exists() else ""
-    lines = (ASSETS / name.removeprefix(".")).read_text(encoding="utf-8").splitlines()
-    present = set(have.splitlines())
+    template = (ASSETS / name.removeprefix(".")).read_text(encoding="utf-8").splitlines()
+    lines = _anchored(target, template)
+    now = dict(zip(template, lines, strict=True))
+    old = {line: now[new] for line, new in _OLD_LINES.items() if new in now}
+    kept = "".join(_replaced(line, old) for line in have.splitlines(keepends=True))
+    present = set(kept.splitlines())
     missing = [line for line in lines if line.strip() and line not in present]
-    if not missing:
+    if not missing and kept == have:
         return False
-    path.write_bytes(_append_lines(have, missing).encode("utf-8", "surrogateescape"))
+    new = _append_lines(kept, missing) if missing else kept
+    path.write_bytes(new.encode("utf-8", "surrogateescape"))
     return True
+
+
+# Lines keel 1.1.0 and older wrote, unanchored so data/ hid kb/docs/data/, and their new form.
+_OLD_LINES = {
+    "# Rebuilt by keel index, never committed.": (
+        "# Rebuilt by keel index, never committed. The leading / keeps kb/docs/data/ committed."
+    ),
+    "data/": "/data/",
+    ".index/": "/.index/",
+    "inbox/*.md": "/inbox/*.md",
+    "inbox/.docling/": "/inbox/.docling/",
+}
+
+
+def _replaced(line: str, new: dict[str, str]) -> str:
+    """Return a line of the user's file, with keel's own old line swapped for its new form."""
+    body = line.rstrip("\r\n")
+    return line.replace(body, new[body], 1) if body in new else line
+
+
+def _anchored(target: Path, lines: list[str]) -> list[str]:
+    """Return the template lines, with /data/ and the like below kb_root when it is not the KB."""
+    root = Kb.load(target).config.kb_root.strip("/") if (target / CONFIG).exists() else "."
+    if root in {"", "."}:
+        return lines
+    return [re.sub(r"^(!?)/", rf"\1/{root}/", line) for line in lines]
 
 
 def _append_lines(have: str, lines: list[str]) -> str:

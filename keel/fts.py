@@ -12,7 +12,7 @@ from keel.text import tokenize
 
 FILE = "search.sqlite"
 # Raised when the table changes, so keel reads no index file in an older layout.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 _TOKENIZER = "unicode61 remove_diacritics 0 tokenchars '-./_'"
 _SCHEMA = (
     "CREATE VIRTUAL TABLE notes USING fts5(id, title, aliases, summary, body, path UNINDEXED, "
@@ -80,8 +80,12 @@ def _fill(con: sqlite3.Connection, rows: list[tuple[str, ...]]) -> None:
 
 
 def _averages(rows: list[tuple[str, ...]]) -> list[tuple[str, float]]:
-    count = max(len(rows), 1)
-    return [(f, sum(len(r[i].split()) for r in rows) / count) for i, f in enumerate(FIELDS)]
+    """Average length per field over the docs that have the field, as Lucene does (ADR 0015)."""
+    averages = []
+    for i, name in enumerate(FIELDS):
+        lengths = [n for r in rows if (n := len(r[i].split()))]
+        averages.append((name, sum(lengths) / len(lengths) if lengths else 0.0))
+    return averages
 
 
 def build(kb: Kb, docs: list[Doc]) -> None:

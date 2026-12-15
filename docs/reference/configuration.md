@@ -120,6 +120,6 @@ keel refuses a pack with invalid JSON, an invalid regex, an unknown check, or an
 | `payment` | Card number (Luhn check), IBAN (mod-97 check) | | Yes |
 | `contact` | | Phone number with country code, email address | No |
 | `infra` | | Private IP address, home folder path | No |
-| `indonesia` | NIK (16 digits), NPWP | Indonesian phone number, passport-like number | No |
+| `indonesia` | NIK (16 digits with a real province code and birth date), NPWP | Indonesian phone number, passport-like number | No |
 
 Packs for other countries are your own files, see [Customize](../guides/customize.md#mask-more-kinds-of-data). `keel hints secrets` shows the keychain commands for macOS (`security`) and Linux (`secret-tool`).

@@ -109,12 +109,69 @@ class InitTest(unittest.TestCase):
             (home / "kb").mkdir(parents=True)
             (home / "kb" / "glossary.md").write_text("my terms\n")
             (home / ".gitignore").write_text("node_modules/")
-            self.assertEqual(keel("init", str(home), "--agents", "codex")[0], 0)
+            code, out = keel("init", str(home), "--agents", "codex")
+            self.assertEqual(code, 0, out)
+            self.assertIn("kept your kb/glossary.md", out)
             self.assertEqual((home / "kb" / "glossary.md").read_text(), "my terms\n")
             ignore = (home / ".gitignore").read_text().splitlines()
             self.assertEqual(ignore[0], "node_modules/")
             self.assertIn(".env", ignore)
-            self.assertIn(".index/", ignore)
+            self.assertIn("/.index/", ignore)
+
+    def test_init_says_it_kept_a_readme_and_upgrade_restores_a_deleted_one(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "repo"
+            home.mkdir()
+            (home / "README.md").write_text("# ours\n")
+            _, out = keel("init", str(home), "--agents", "codex")
+            self.assertIn("kept your README.md", out)
+            self.assertIn("delete it and run keel upgrade", out)
+            (home / "README.md").unlink()
+            keel("-C", str(home), "upgrade")
+            self.assertTrue((home / "README.md").read_text().startswith("# repo\n"))
+
+    def test_upgrade_anchors_the_ignore_lines_of_older_keel(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "kb"
+            git = git_kb(home)
+            old = "# Rebuilt by keel index, never committed.\ndata/\n.index/\ninbox/*.md\nmine/\n"
+            (home / ".gitignore").write_text(old)
+            keel("-C", str(home), "upgrade")
+            lines = (home / ".gitignore").read_text().splitlines()
+            self.assertIn("/data/", lines)
+            self.assertNotIn("data/", lines)
+            self.assertIn("mine/", lines)
+            self.assertEqual(lines.count("/.index/"), 1)
+            check = [*git, "check-ignore", "kb/docs/data/a.md", "raw/a.log"]
+            self.assertEqual(subprocess.run(check, capture_output=True, check=False).returncode, 1)
+
+    def test_lint_names_notes_git_ignores(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "kb"
+            git_kb(home)
+            with (home / ".gitignore").open("a") as f:
+                f.write("private/\n")
+            (home / "raw" / "private").mkdir(parents=True)
+            (home / "raw" / "private" / "c.txt").write_text("x\n")
+            code, out = keel("-C", str(home), "lint")
+            self.assertEqual(code, 1, out)
+            self.assertIn("raw/private/c.txt is ignored by git", out)
+
+    def test_move_keeps_the_id_and_rebuilds_the_index(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "acme"
+            keel("init", str(home), "--demo")
+            code, out = keel(
+                "-C", str(home), "move", "sales-process-a-refund", "--domain", "finance"
+            )
+            self.assertEqual(code, 0, out)
+            moved = home / "kb" / "docs" / "finance" / "sales-process-a-refund.md"
+            self.assertIn("\ndomain: finance\n", moved.read_text())
+            self.assertEqual(keel("-C", str(home), "lint")[0], 0)
+            self.assertIn(
+                "finance/sales-process-a-refund", keel("-C", str(home), "search", "refund")[1]
+            )
+            self.assertEqual(keel("-C", str(home), "move", "x", "--domain", "nowhere")[0], 1)
 
     def test_init_refuses_the_home_folder(self) -> None:
         with (

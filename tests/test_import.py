@@ -135,6 +135,17 @@ class ImportTest(unittest.TestCase):
         copied = [p for p in (self.home / "raw").rglob("*") if p.is_file()]
         self.assertFalse(any("private key" in p.read_text(errors="ignore") for p in copied))
 
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_files_the_wiki_git_ignores_stay_out(self) -> None:
+        (self.wiki / ".gitignore").write_text("raw/contracts/\n")
+        (self.wiki / "raw" / "contracts").mkdir()
+        (self.wiki / "raw" / "contracts" / "offer.md").write_text("salary 100\n")
+        subprocess.run([str(shutil.which("git")), "init", "-q", str(self.wiki)], check=True)
+        importer = self.importer()
+        self.assertIn("IGNORED raw/contracts", importer.plan.report())
+        importer.apply(skip_blocked=False)
+        self.assertFalse(list((self.home / "raw").rglob("offer.md")))
+
     def test_secrets_in_raw_files_block_apply(self) -> None:
         (self.wiki / "raw" / "creds.txt").write_text(KEY_PAGE)
         importer = self.importer()

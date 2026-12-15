@@ -40,6 +40,9 @@ SHELLS = frozenset({"sh", "bash", "zsh"})
 INTERPRETERS = frozenset({"python", "python3", "perl", "ruby", "node", *SHELLS})
 _PUNCTUATION = "();<>|&\n"
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# A heredoc start, such as <<EOF, <<'EOF', or <<-EOF. Group 2 is the end word.
+_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+_WORD = re.compile(r"[\w./-]+")
 _WRITE_HINT = re.compile(
     r"""['"][wa]b?\+?['"]|['"]\+?>|open\([^)]*,\s*(?:mode\s*=\s*)?['"][^'"]*[wax+]"""
     r"|write|unlink|remove|rmtree|rename|replace|mkdir|touch|copy|move|truncate|chmod|symlink"
@@ -256,9 +259,26 @@ TARGET_FINDERS: dict[str, Callable[[list[str]], list[str]]] = {
 }
 
 
+def _without_heredoc_text(command: str) -> str:
+    """Drop heredoc bodies, which are text, unless a shell or interpreter on that line runs them."""
+    lines, kept = command.split("\n"), []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        kept.append(line)
+        i += 1
+        if any(Path(w).name in INTERPRETERS for w in _WORD.findall(line)):
+            continue
+        for _, end in _HEREDOC.findall(line):
+            while i < len(lines) and lines[i].strip() != end:
+                i += 1
+            i += 1
+    return "\n".join(kept)
+
+
 def _bash_reason(kb: Kb, command: str, cwd: Path) -> str | None:
     """Best-effort check of a shell command; lint's raw hash check is the backstop."""
-    for segment, redirects in _segments(command):
+    for segment, redirects in _segments(_without_heredoc_text(command)):
         words = _unwrap(segment)
         program = Path(words[0]).name if words else "keel"
         if program == "cd" and len(words) > 1:

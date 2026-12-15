@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Fixes from moving a 130-note team KB from keel 0.0.4 to 1.1.0. Run `keel upgrade` and `keel index` in each KB.
+
+- `keel init` no longer keeps your `README.md`, `AGENTS.local.md`, `kb/glossary.md`, or `evals/golden.jsonl` in silence. It prints each file it kept. In a terminal, it asks whether to keep your `README.md` and `AGENTS.local.md` or use keel's. If you delete one of those two later, `keel upgrade` writes keel's starter.
+- `.gitignore` lines are anchored: `/data/`, `/.index/`, `/inbox/*.md`. Before, `data/` also hid a domain folder named `kb/docs/data/`, so its notes were never committed. `keel upgrade` replaces the old lines. A new `!/raw/**` line keeps every original committed, also when a global gitignore matches it, such as `*.log`.
+- In git mode, `keel lint` names each note or original that git ignores. Before, the gap showed only in CI, as an index diff. The CI message for that diff now points to `keel lint`.
+- `keel move <id>... --domain <d>` moves docs or source cards to another domain and sets `domain:`. Ids stay, so no link breaks. It rebuilds the indexes.
+- `keel import` skips the files that the old wiki's own git ignores, such as private contracts, and lists their folders as `IGNORED`.
+- An exact alias match ranks as one again. keel averages each field's length over the docs that have the field, as Lucene does, so a note with several aliases is not marked weak when most notes have none. See ADR 0015.
+- The write guard no longer reads heredoc text as commands. A heredoc piped to `pbcopy` that mentions a managed file passes. A heredoc fed to a shell or interpreter is still checked.
+- The `indonesia` masking pack matches a NIK only with a real province code, birth day, and month. 16-digit account ids no longer match.
+- Docs: how to retire an old KB, how to check `owner:` values written by keel 0.0.x, and the new `keel move`.
+
 ## 1.1.0 (2026-12-15)
 
 The first stable release. From here on, a patch holds bug fixes only and a breaking change needs a major version. The agent now searches with several queries in its own words, and every ranking setting lives in `keel.yaml`. Run `keel upgrade` in each KB to get the new protocol and skills.

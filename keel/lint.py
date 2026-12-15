@@ -3,6 +3,7 @@
 import contextlib
 import csv
 import datetime as dt
+import os
 import re
 from collections import Counter
 from collections.abc import Callable, Iterator
@@ -10,6 +11,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
+from keel import git
 from keel.connectors import connector_problems, is_connector
 from keel.frontmatter import Meta
 from keel.graph import RELATIONS, WIKILINK
@@ -113,7 +115,27 @@ def lint(kb: Kb) -> Findings:
     findings.add("raw", _check_raw(kb, cited))
     findings.add("index", _check_index_size(kb))
     findings.add("keel.yaml", _check_config(kb))
+    findings.add("git", _check_ignored(kb))
     return findings
+
+
+def _check_ignored(kb: Kb) -> Iterator[Issue]:
+    """In git mode, name notes and originals that git ignores, so they would never be committed."""
+    if kb.config.mode != "git":
+        return
+    folders = [os.path.relpath(p, kb.home) for p in (kb.kb, kb.raw) if p.is_dir()]
+    args = ("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", *folders)
+    out = git.run(kb.home, *args) if folders else None
+    if out is None or out.returncode != 0:  # not a git repository yet
+        return
+    for rel in (p for p in out.stdout.split("\0") if p and not Path(p).name.startswith(".")):
+        yield (
+            "error",
+            (
+                f"{rel} is ignored by git, so it is never committed. "
+                f"Find the rule with: git check-ignore -v {rel}"
+            ),
+        )
 
 
 def _check_config(kb: Kb) -> Iterator[Issue]:
