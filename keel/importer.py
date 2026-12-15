@@ -9,7 +9,7 @@ from functools import cache
 from pathlib import Path
 
 from keel.frontmatter import Meta, as_list, parse_frontmatter
-from keel.ingest import manifest_add, sha256
+from keel.ingest import check_domain, manifest_add, sha256, upgrade_manifest
 from keel.kb import Kb, today
 from keel.pii import KEYCHAIN_HINT, Finding
 from keel.text import slugify
@@ -66,6 +66,8 @@ class Plan:
     notes: list[str] = field(default_factory=list)
     domains: list[str] = field(default_factory=list)
     page_sources: int = 0
+    # (wiki page, id it wanted, id it got) when another page or KB doc holds that id.
+    renamed: list[tuple[str, str, str]] = field(default_factory=list)
 
     def report(self) -> list[str]:
         blocked = [p for p in self.pages if p.blocked]
@@ -83,6 +85,7 @@ class Plan:
             ),
             f"sources that named another page, moved to related: {self.page_sources}",
             f"[[page#section]] anchors dropped: {self.anchors_dropped}",
+            f"ids taken by another page or KB doc, given a -2 suffix: {len(self.renamed)}",
             (
                 f"domains, from the wiki's top folders: {', '.join(self.domains) or 'none'}"
                 " (use --domain <name> to put every page in one domain)"
@@ -96,6 +99,10 @@ class Plan:
                 lines.append(f"  a real secret: remove it from the old wiki. {KEYCHAIN_HINT}")
             lines.append(f"  not a secret: add to pii_allow in keel.yaml: {rel}")
         lines += [f"SKIPPED {path}" for path in self.outside[:MAX_REPORT_ROWS]]
+        lines += [
+            f"ID {page}: {wanted} is taken, the doc gets id {got}"
+            for page, wanted, got in self.renamed[:MAX_REPORT_ROWS]
+        ]
         for kind, items in (("LINK", self.unresolved_links), ("SOURCE", self.unresolved_sources)):
             for doc_id, targets in sorted(items.items())[:MAX_REPORT_ROWS]:
                 lines.append(f"{kind} {doc_id}: {', '.join(sorted(targets))}")
@@ -161,7 +168,7 @@ class Importer:
             owner,
             classification,
         )
-        self.domain = slugify(domain) if domain else None
+        self.domain = check_domain(kb, domain) if domain is not None else None
         self.pages_dir, self.raw_dir = _layout(self.wiki)
         self.plan = Plan()
         sibling = self.wiki.parent / "raw"
@@ -171,6 +178,7 @@ class Importer:
                 f" sources too, pass the parent folder: keel import {self.wiki.parent}"
             )
         self.ids: dict[str, str] = {}
+        self.page_ids: dict[Path, str] = {}
 
     def raw_target(self, source: Path) -> Path:
         return self.kb.raw / "import" / slugify(self.wiki.name) / source.relative_to(self.raw_dir)
@@ -203,7 +211,7 @@ class Importer:
         ]
         self.plan.history = [p for p in paths if p.parent == self.pages_dir and p.name in HISTORY]
         pages = [p for p in paths if p not in self.plan.history]
-        self.ids = {p.stem.lower(): slugify(p.stem) for p in pages}
+        self._assign_ids(pages)
         if self.raw_dir.is_dir():
             self.plan.raw_files = [
                 p
@@ -215,6 +223,24 @@ class Importer:
         self.plan.pages = [self._page(p) for p in pages]
         self.plan.domains = sorted({p.domain for p in self.plan.pages})
         return self.plan
+
+    def _assign_ids(self, pages: list[Path]) -> None:
+        """Give each page its wiki id if valid, else its file name, with -2 when that is taken."""
+        existing = {doc_id: doc.path for doc_id, doc in self.kb.by_id().items()}
+        claimed: set[str] = set()
+        for page in pages:
+            own = str(_read(page)[1].get("id", ""))
+            wanted = own if own and slugify(own) == own else slugify(page.stem)
+            doc_id, n = wanted, 2
+            dest = self._dest(page, doc_id)
+            while doc_id in claimed or existing.get(doc_id, dest) != dest:
+                doc_id, n = f"{wanted}-{n}", n + 1
+                dest = self._dest(page, doc_id)
+            if doc_id != wanted:
+                self.plan.renamed.append((page.relative_to(self.wiki).as_posix(), wanted, doc_id))
+            claimed.add(doc_id)
+            self.page_ids[page] = doc_id
+            self.ids.setdefault(page.stem.lower(), doc_id)
 
     def _source(self, value: str, doc_id: str) -> str | None:
         value = value.strip().strip("[]")
@@ -244,7 +270,7 @@ class Importer:
                 if found is None:
                     self.plan.unresolved_links.setdefault(doc_id, set()).add(target)
                     return match.group(0)
-                image = _relative(self.raw_target(found), self._dest(page))
+                image = _relative(self.raw_target(found), self._dest(page, doc_id))
                 return f"![{alias or found.name}]({image})"
             if stem not in self.ids:
                 self.plan.unresolved_links.setdefault(doc_id, set()).add(target)
@@ -276,19 +302,18 @@ class Importer:
             body += "\n\n" + "\n".join(f"[^{label}]: {src}" for src, label in notes.items()) + "\n"
         return body
 
-    def _dest(self, page: Path) -> Path:
+    def _dest(self, page: Path, doc_id: str) -> Path:
         domain = self.domain or (
             slugify(page.relative_to(self.pages_dir).parts[0])
             if page.parent != self.pages_dir
             else "general"
         )
-        return self.kb.kb / "docs" / domain / f"{slugify(page.stem)}.md"
+        return self.kb.kb / "docs" / domain / f"{doc_id}.md"
 
     def _page(self, path: Path) -> Page:
-        text = path.read_text(encoding="utf-8", errors="replace").lstrip("﻿")
-        meta, body, _ = parse_frontmatter(text[text.find("---") :] if "---" in text[:200] else text)
-        doc_id = slugify(path.stem)
-        dest = self._dest(path)
+        text, meta, body = _read(path)
+        doc_id = self.page_ids[path]
+        dest = self._dest(path, doc_id)
         raw_sources, linked = [], []
         for item in as_list(meta.get("sources")):
             names = [m.group(2).strip() for m in WIKILINK.finditer(item)]
@@ -332,9 +357,9 @@ class Importer:
         rel = self.kb.rel(dest)
         hits = [f for f in self.kb.pii_scan(text, rel) if f.action == "block"]
         blocked, secret = [_found(f) for f in hits], any(f.secret for f in hits)
-        return Page(
-            path, doc_id, dest.parent.name, new, self.kb.pii.mask(body), blocked, rel, secret
-        )
+        mask = self.kb.pii.mask
+        new = {k: [mask(i) for i in v] if isinstance(v, list) else mask(v) for k, v in new.items()}
+        return Page(path, doc_id, dest.parent.name, new, mask(body), blocked, rel, secret)
 
     def _id(self, value: str) -> str | None:
         """Return the new id for a page name or [[link]], or None if no page has that name."""
@@ -349,6 +374,9 @@ class Importer:
             raw = len(self.plan.blocked_raw)
             msg = f"refused: {len(blocked)} pages and {raw} raw files hold secrets or PII. "
             return [msg + "Fix them or use --skip-blocked"]
+        upgrade_manifest(
+            self.kb
+        )  # before raw/ changes, so it never holds a file the manifest lacks
         written, skipped, kept = 0, [], []
         raw_ok = [p for p in self.plan.raw_files if p not in self.plan.blocked_raw]
         for source in [*raw_ok, *self.plan.history]:
@@ -385,6 +413,13 @@ class Importer:
                 "changes: " + ", ".join(kept[:MAX_REPORT_ROWS])
             )
         return [*lines, "Next: keel index && keel lint"]
+
+
+def _read(path: Path) -> tuple[str, Meta, str]:
+    """Return a wiki page's text, frontmatter, and body."""
+    text = path.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff")
+    meta, body, _ = parse_frontmatter(text[text.find("---") :] if "---" in text[:200] else text)
+    return text, meta, body
 
 
 def _relative(target: Path, doc: Path) -> str:

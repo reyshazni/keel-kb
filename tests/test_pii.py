@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -41,6 +42,60 @@ class DefaultPackTest(unittest.TestCase):
         for placeholder in ("[REDACTED]", "<passcode>", "****", "REDACTED", "xxxxxx"):
             self.assertEqual(labels(f"Passcode: {placeholder}"), [], placeholder)
         self.assertEqual(scanner.scan("a\nPasscode: Ab3xYz9")[0].lines, (2,))
+
+
+class PackRulesTest(unittest.TestCase):
+    folder = Path(__file__).parent.parent / "keel" / "pii"
+
+    def labels(self, text: str) -> list[str]:
+        return [f.label for f in load_pii((self.folder,), ("default",)).scan(text)]
+
+    def test_code_timestamps_and_skus_do_not_block(self) -> None:
+        for text in (
+            'api_key=os.getenv("K1")',
+            'secret = config.get("s3cret")',
+            "password = settings.db_pass1",
+            "created 1734567890127",
+            "SKU AB12CDEF GHIJ KLMN",
+            "hash DE12ABCD1234EFGH5678",
+        ):
+            self.assertEqual(self.labels(text), [], text)
+        for text, label in (
+            ("password=Hunter2abc", "credential-looking string"),
+            ('api_key: "sk_live_abc123def"', "credential-looking string"),
+            ("GB82 WEST 1234 5698 7654 32", "IBAN"),
+            ("DE89370400440532013000", "IBAN"),
+            ("5555555555554444", "card number"),
+            ("2223003122003222", "card number"),
+            ("6011111111111117", "card number"),
+        ):
+            self.assertEqual(self.labels(text), [label], text)
+
+    def test_adversarial_input_scans_fast(self) -> None:
+        seeds = ("token=", "a.", "a-", "zoom.us/", "passcode=", "-----BEGIN A ", "4111 ", "1")
+        text = "".join(seed * (125_000 // len(seed)) for seed in seeds)
+        for pack in sorted(p.stem for p in self.folder.glob("*.json")):
+            scanner = load_pii((self.folder,), (pack,))
+            start = time.perf_counter()
+            scanner.scan(text)
+            self.assertLess(time.perf_counter() - start, 2, pack)
+
+    def test_a_bad_pack_names_its_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / "mine.json"
+            for content, problem in (
+                ("{not json", "invalid JSON"),
+                ("[]", "must be a JSON object"),
+                ('{"errors": {}}', '"errors" must be a list'),
+                ('{"errors": [["only label"]]}', "each rule must be"),
+                ('{"errors": [["x", "("]]}', "invalid regex"),
+                ('{"errors": [["x", "a", "luhnn"]]}', "check must be luhn or iban"),
+            ):
+                pack.write_text(content)
+                with self.assertRaises(KeelError) as caught:
+                    load_pii((Path(tmp),), ("mine",))
+                self.assertIn(str(pack), str(caught.exception))
+                self.assertIn(problem, str(caught.exception))
 
 
 class MaskingTest(unittest.TestCase):

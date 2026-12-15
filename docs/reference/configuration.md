@@ -19,17 +19,17 @@ flowchart LR
 | `mode` | `git` or `local` | `git` | `git`: changes are diffs you approve and commit, and all frontmatter fields are required. `local`: the agent saves directly with no git, and only `id`, `title`, `summary`, `type`, `status` are required |
 | `agents` | list of `claude`, `codex`, `antigravity` | all 3 | Agents keel writes instructions, skills, and a write guard for. `keel upgrade` writes only these. See [Choose your agents](../guides/agents.md) |
 | `repos` | list of git URLs | `[]` | The team's code repositories. `keel workspace` clones each one next to the KB, in a folder named after the repository |
-| `pii_allow` | list of `path` or `path#rule` | `[]` | Accepts a PII false positive in one file, for one rule or all rules. Paths are relative to `keel.yaml`. `keel import` and `keel lint` print the path to add. The matched value never goes here |
+| `pii_allow` | list of `path` or `path#rule` | `[]` | Accepts a PII false positive in one file, for one rule or all rules. Paths are relative to `keel.yaml`. `keel ingest`, `keel capture`, `keel import`, and `keel lint` read it. Import and lint print the path to add. The matched value never goes here |
 | `kb_root` | path | `.` | Folder that holds `kb/`, `raw/`, `evals/`, `inbox/`, relative to `keel.yaml`. Leave it at `.` unless the KB sits in a subfolder |
 | `languages` | list | `[en]` | Stopword lists to load. Built in: `en`, `es`, `id` |
-| `domains` | list | any | Allowed `domain` values. Lint fails on others. Empty means any |
+| `domains` | list | any | Allowed `domain` values. Lint fails on others, and `keel ingest` and `keel import --domain` refuse them. Empty means any |
 | `pii_packs` | list | `[default]` | Packs from `pii/<name>.json` next to `keel.yaml`, else the packs in keel. `[]` turns PII checks off |
 | `pii_errors` | `block`, `mask`, `warn`, `off` | `block` | What an error rule (secrets, card numbers) does on a match |
 | `pii_warnings` | `block`, `mask`, `warn`, `off` | `warn` | What a warning rule (IPs, emails, home paths) does on a match |
 | `pii_mask` | `label`, `stars`, `keep-ends`, `redact` | `label` | How a masked value looks |
-| `pii_mask_keep` | int | 3 | Characters `keep-ends` leaves at each end |
+| `pii_mask_keep` | whole number, 0 or more | 3 | Characters `keep-ends` leaves at each end |
 | `max_classification` | `public`, `internal`, or `confidential` | `confidential` | Highest `classification` a doc can carry. Lint fails on a doc above it. Set `internal` for a KB that people outside the core team can read |
-| `review_months` | int | 6 | Months from today for `review_by` in new docs and ingest cards |
+| `review_months` | whole number, 1 or more | 6 | Months from today for `review_by` in new docs and ingest cards |
 
 ## Example
 
@@ -78,13 +78,15 @@ Masking never changes a file in `raw/`.
 }
 ```
 
-Each rule is `[label, regex, check, action]`. `check` is `"luhn"` for card numbers, or `null`. `action` is optional and overrides `pii_errors` or `pii_warnings` for that one rule.
+Each rule is `[label, regex, check, action]`. `check` is `"luhn"` for card numbers, `"iban"` for the IBAN mod-97 checksum, or `null`. `action` is optional and overrides `pii_errors` or `pii_warnings` for that one rule.
 
 | Pack | Errors | Warnings | On by default |
 |---|---|---|---|
-| `default` | card number, IBAN. Secrets: credential-looking string, cloud access key ID (AWS, Alibaba Cloud), private key, service account key, GitHub, GitLab, and Slack tokens, meeting passcodes in text and in Teams, Zoom, and Webex links | | Yes |
+| `default` | card number (known card prefixes), IBAN. Secrets: credential-looking string, cloud access key ID (AWS, Alibaba Cloud), private key, service account key, GitHub, GitLab, and Slack tokens, meeting passcodes in text and in Teams, Zoom, and Webex links | | Yes |
 | `contact` | | phone with country code, email | No |
 | `infra` | | private IP address, home folder path (`/Users/<name>`, `/home/<name>`) | No |
 | `id` (Indonesia) | NIK (16 digits), NPWP | Indonesian phone number, passport-like number | No |
+
+keel refuses a pack with invalid JSON, an invalid regex, or an unknown check, and names the file. Keep each regex linear: a rule that backtracks on long input slows every scan.
 
 Turn packs on in `keel.yaml`, for example `pii_packs: [default, contact, id]`. When keel finds a secret, it tells you to store it in your keychain. `keel hints secrets` shows the commands for macOS (`security`) and Linux (`secret-tool`). Windows is not supported yet.

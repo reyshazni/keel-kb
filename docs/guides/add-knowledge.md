@@ -39,7 +39,9 @@ keel ingest ~/Downloads/returns-policy.pdf --domain sales
 | PDF, Word, PowerPoint (needs `uv tool install "keel-kb[ingest]"`), text | Original kept in `raw/`. A markdown draft goes to `inbox/`, then becomes notes |
 | CSV, Excel | Original kept in `raw/`. Loaded as a table you can query. A card describes its columns |
 
-If the file holds a secret or a card number, ingest blocks it and stores nothing. Other PII rules give a warning. See [Customize](customize.md).
+If the file holds a secret or a card number, ingest blocks it and stores nothing. Other PII rules give a warning. Ingest scans every row and the header of a table. It also scans the original of a text file (HTML, Markdown, CSV, JSON, XML, YAML, and any file that reads as UTF-8), so a comment the converter drops still counts. A binary file such as PDF or Word is scanned only through its converted text.
+
+If a table of the same name already holds another file, ingest stops. Pass `--table <name>` to load the file under another name. A blocked file never changes the table that is already there. See [Customize](customize.md).
 
 ## Rules the agent follows
 

@@ -30,7 +30,7 @@ def has_duckdb() -> bool:
 
 def _require_duckdb() -> None:
     if not has_duckdb():
-        msg = "duckdb not installed. Run: bin/setup"
+        msg = "duckdb not installed. Run: uv tool install --force keel-kb"
         raise KeelError(msg)
 
 
@@ -47,10 +47,14 @@ def _as_keel_errors() -> Iterator[None]:
 
 
 def _identifier(name: str) -> str:
+    """Return the table name quoted, so names like order or group work too."""
     if not _IDENTIFIER.match(name):
-        msg = f"table name '{name}' must be letters, digits, and underscores"
+        msg = (
+            f"table name '{name}' must start with a letter or underscore,"
+            " then letters, digits, and underscores"
+        )
         raise KeelError(msg)
-    return name
+    return f'"{name}"'
 
 
 def _quote(text: str) -> str:
@@ -106,30 +110,35 @@ def tables(kb: Kb) -> list[tuple[str, Columns]]:
         return [(name, con.execute(_COLUMNS, [name]).fetchall()) for (name,) in names.fetchall()]
 
 
+def _source(con: "duckdb.DuckDBPyConnection", path: Path, sheet: str | None) -> str:
+    if path.suffix.lower() == ".xlsx":
+        con.execute("INSTALL excel; LOAD excel;")
+        sheet_arg = f", sheet={_quote(sheet)}" if sheet else ""
+        return f"read_xlsx({_quote(str(path))}, header=true{sheet_arg})"
+    return f"read_csv_auto({_quote(str(path))})"
+
+
 def load_table(kb: Kb, path: Path, table: str, sheet: str | None = None) -> tuple[Columns, int]:
     """Replace `table` with the rows of a CSV or Excel file."""
-    table = _identifier(table)
-    if path.suffix.lower() == ".xlsx":
-        sheet_arg = f", sheet={_quote(sheet)}" if sheet else ""
-        source = f"read_xlsx({_quote(str(path))}, header=true{sheet_arg})"
-    else:
-        source = f"read_csv_auto({_quote(str(path))})"
+    name = _identifier(table)
     with _as_keel_errors(), connect(kb, read_only=False) as con:
-        if path.suffix.lower() == ".xlsx":
-            con.execute("INSTALL excel; LOAD excel;")
-        con.execute(f"CREATE OR REPLACE TABLE {table} AS SELECT * FROM {source}")  # noqa: S608
+        source = _source(con, path, sheet)
+        con.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM {source}")  # noqa: S608
         columns = con.execute(_COLUMNS, [table]).fetchall()
-        count = con.execute(f"select count(*) from {table}").fetchone()  # noqa: S608
+        count = con.execute(f"select count(*) from {name}").fetchone()  # noqa: S608
         return columns, count[0] if count else 0
 
 
-def table_text(kb: Kb, table: str, rows: int) -> str:
-    """Return the first rows of a table as plain text, for the PII scan."""
-    with _as_keel_errors(), connect(kb, read_only=False) as con:
-        result = con.execute(f"select * from {_identifier(table)} limit {int(rows)}")  # noqa: S608
-        return "\n".join(
-            " ".join("" if v is None else str(v) for v in r) for r in result.fetchall()
-        )
+def file_text(path: Path, sheet: str | None, rows: int) -> Iterator[str]:
+    """Yield the column names, then every row of a CSV or Excel file, `rows` at a time, as text."""
+    _require_duckdb()
+    import duckdb
+
+    with _as_keel_errors(), duckdb.connect() as con:
+        result = con.execute(f"select * from {_source(con, path, sheet)}")  # noqa: S608
+        yield " ".join(c[0] for c in result.description)
+        while batch := result.fetchmany(rows):
+            yield "\n".join(" ".join("" if v is None else str(v) for v in r) for r in batch)
 
 
 def drop_table(kb: Kb, table: str) -> None:
@@ -143,7 +152,7 @@ def load_tables(kb: Kb, docs: list[Doc]) -> str:
     if not cards:
         return "tables: none"
     if not has_duckdb():
-        return "tables: skipped, duckdb not installed (run bin/setup)"
+        return "tables: skipped, duckdb not installed (run: uv tool install --force keel-kb)"
     loaded = []
     for card in cards:
         table = card.field("table")
