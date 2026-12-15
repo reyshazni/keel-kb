@@ -404,7 +404,7 @@ def _card_body(table: str, source: str, columns: db.Columns, rows: int) -> list[
 
 
 def _sql_example(table: str) -> str:
-    return f'keel sql "select ... from {table}"'  # noqa: S608
+    return f'keel sql "select ... from {table}"'  # noqa: S608 - a hint shown to the user, never run
 
 
 def _convert(kb: Kb, original: Original) -> Converted:

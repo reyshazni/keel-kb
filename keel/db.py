@@ -98,7 +98,7 @@ def run_select(kb: Kb, query: str, limit: int) -> tuple[list[str], Rows]:
             raise KeelError(msg)
         with connect(kb) as con:
             # Newlines keep a trailing -- comment in the query from hiding the closing parenthesis.
-            cur = con.execute(f"select * from (\n{query}\n) as q limit {int(limit)}")  # noqa: S608
+            cur = con.execute(f"select * from (\n{query}\n) as q limit {int(limit)}")  # noqa: S608 - run only after the one-SELECT check above
             return [c[0] for c in cur.description], cur.fetchall()
 
 
@@ -123,9 +123,9 @@ def load_table(kb: Kb, path: Path, table: str, sheet: str | None = None) -> tupl
     name = _identifier(table)
     with _as_keel_errors(), connect(kb, read_only=False) as con:
         source = _source(con, path, sheet)
-        con.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM {source}")  # noqa: S608
+        con.execute(f"CREATE OR REPLACE TABLE {name} AS SELECT * FROM {source}")  # noqa: S608 - quoted identifier and path
         columns = con.execute(_COLUMNS, [table]).fetchall()
-        count = con.execute(f"select count(*) from {name}").fetchone()  # noqa: S608
+        count = con.execute(f"select count(*) from {name}").fetchone()  # noqa: S608 - name is a quoted identifier
         return columns, count[0] if count else 0
 
 
@@ -135,7 +135,7 @@ def file_text(path: Path, sheet: str | None, rows: int) -> Iterator[str]:
     import duckdb
 
     with _as_keel_errors(), duckdb.connect() as con:
-        result = con.execute(f"select * from {_source(con, path, sheet)}")  # noqa: S608
+        result = con.execute(f"select * from {_source(con, path, sheet)}")  # noqa: S608 - path and sheet are quoted
         yield " ".join(c[0] for c in result.description)
         while batch := result.fetchmany(rows):
             yield "\n".join(" ".join("" if v is None else str(v) for v in r) for r in batch)
