@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.6 (2026-12-15)
+
+- Fix: when `keel sync` leaves a merged proposal branch and then stops on a conflict, it still says that it switched to `main`.
+- Fix: `keel upgrade` and `keel workspace` delete the workspace files that keel wrote for an agent no longer in `agents:`, such as the parent folder's `CLAUDE.md` and `.claude/`.
+- `keel lint` warns when `raw/MANIFEST.csv` lists one file twice, or repeats its header. A union merge of two captures of the same file can leave these rows.
+- The answer protocol in `AGENTS.md` answers with the metric that fits best and labels the others, in place of asking back. For a question over several periods or groups, the agent gives the combined figure first. Run `keel upgrade` to get it.
+- When all search matches are weak, `keel search` tells the agent to read `kb/index.md` before it answers "Not in the KB", because a note can use other words than the question.
+- Fix: when `keel ingest` reloads a table from a new version of its file, the data-dictionary card's `sources` and text point at the new file in `raw/`.
+
 ## 0.0.5 (2026-12-15)
 
 - `keel mode git` and `keel mode local` switch the mode safely. To git: it makes the repository and a first commit if needed, lists what local mode left uncommitted, and reports notes that miss the fields git mode needs. To local: it stops while commits or a proposal branch are not pushed (`--force` to switch anyway), then goes back to `main`. `keel mode` alone prints the mode. See "Switch between local and git" in the docs.
