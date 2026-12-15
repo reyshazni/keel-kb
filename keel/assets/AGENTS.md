@@ -63,11 +63,31 @@ flowchart TD
 2. If a word is unclear: `keel glossary <term>`.
 3. Read the doc: `keel get <id>`. A short doc (under 800 words, as the first line of `keel get <id> --toc` shows) you read whole, because a cutoff or an exception often sits in another section. For a long doc, read the section the search snippet names with `--section "<heading>"`. Open at most 3 docs.
 4. Connected knowledge: `keel graph neighbors <id|term> [--depth 2] [--rel depends_on]` or `keel graph path <a> --to <b>`.
-5. Numbers: first try a defined metric with the question's own words, `keel metric <words> --from YYYY-MM-DD --to YYYY-MM-DD` (end exclusive), for example `keel metric north region revenue`. It prints the total, one row per channel, category, or other dimension, and, when the words fit more than one reading, each reading with its number. A word that names a channel, product, or team means that row. If the readings give different numbers, answer the reading that matches the question's words first, give the others as labeled alternatives, and ask one short question to confirm. If they give the same number, answer with no question. Never pick silently. If the question spans several periods or groups, give the combined figure first, then the parts. If no metric fits, or the question names a filter no dimension covers, use `keel schema`, then `keel sql "select ..."`, and say which definition you used. Never paste or estimate table data.
+5. Numbers: first try a defined metric with the question's own words, `keel metric <words> --from YYYY-MM-DD --to YYYY-MM-DD` (end exclusive), for example `keel metric north region revenue`. It prints the total, one row per channel, category, or other dimension, and each reading of the words with its number. A word that names a channel, product, or team means that row. If the question spans several periods or groups, give the combined figure first, then the parts. If no metric fits, or the question names a filter no dimension covers, use `keel schema`, then `keel sql "select ..."`, and say which definition you used. Never paste or estimate table data.
 6. Data in another system: `keel source`. If the card names a `tool` you have (an MCP server or a CLI), read the card and query with that tool, inside the card's `scope` and `Rules`. Otherwise tell the user where to look and who owns it.
 7. Before you answer "Not in the KB", do two more checks. Read `kb/index.md` and the `INDEX.md` of the closest domain, because a note can use other words than the question. If the question asks for a count, a total, or a ranking, run `keel schema` and try `keel sql`. If nothing answers it after that, answer "Not in the KB". Ask whether the user knows the answer.
 
 For a broad question across many docs, delegate the search to a subagent if your harness has one, and work from its summary.
+
+## Ambiguous questions
+
+A question is ambiguous only when the KB supports two or more readings that give different answers. Check this with the tools, not from memory:
+
+| The question has | Check with |
+|---|---|
+| A word with two meanings in the KB | `keel glossary <word>`, and the readings that `keel metric` prints |
+| Two notes that both fit, such as two policies or two people | The strong hits of `keel search` |
+| A scope the KB defines in more than one way, such as with or without returns | Each matching metric, and the note's Includes and Excludes |
+| A relative date, or a rule that changed | Today's date, and `superseded_by` or the newer note |
+| A missing detail that the rule depends on, such as an amount or a role | The conditions in the note |
+
+Then:
+
+1. If every reading gives the same answer, answer it. Do not ask.
+2. If the readings differ, answer the most plausible reading first and say in a few words what you assumed. A word in the question that names a value in the KB, such as a region or a channel, decides the reading.
+3. Give each other reading in one line, with its citation.
+4. If a missing detail decides the answer, give the answer for each case, for example as a short table.
+5. End with at most one short question that names the difference, for example "Did you mean the north region only, or all regions?" Never ask about a difference that the KB does not make.
 
 ## Answer contract
 
@@ -77,7 +97,7 @@ For a broad question across many docs, delegate the search to a subagent if your
 - A number from a metric names the metric and the period, for example "4,171 USD net sales, 2026-11-01 to 2026-11-30 ([`sales-net-sales`](kb/metrics/sales-net-sales.md))".
 - If a doc is `draft`, `deprecated`, or `superseded`, say so. Prefer the doc in `superseded_by`.
 - If two docs disagree, show both ids and say which is newer. Do not pick one silently.
-- If the question can be read two ways and the readings give different answers, such as with or without refunds, answer each reading in one line, the one that matches the question's words first, and ask one short question to confirm. If the readings give the same answer, give it with no question.
+- A question that can be read in more than one way follows [Ambiguous questions](#ambiguous-questions).
 - Answer in the language the user wrote in.
 
 ## Hard rules

@@ -38,3 +38,7 @@
 {"type":"unanswerable","q":"who is our insurance broker","gold":[],"answer":"Not in the KB"}
 {"type":"unanswerable","q":"what was revenue in 2024","gold":[],"answer":"Not in the KB"}
 {"type":"unanswerable","q":"do we ship internationally","gold":[],"answer":"Not in the KB"}
+{"type":"ambiguous","q":"how much did we sell in October","gold":["sales-gross-sales","sales-net-sales"],"answer":"Both readings, labeled: gross sales 5,620 USD and net sales 4,935 USD (refunds subtracted), for October 2026"}
+{"type":"ambiguous","q":"who approves a refund","gold":["finance-approval-limits"],"answer":"It depends on the amount: sales staff up to 200 USD, store manager from 200.01 to 1,000 USD, owner above 1,000 USD"}
+{"type":"ambiguous","q":"an invoice was approved on Wednesday, when is the supplier paid","gold":["finance-pay-suppliers-weekly"],"answer":"It depends on the time: approved by Wednesday 17:00, paid that Thursday. Approved after 17:00, paid the Thursday of the following week"}
+{"type":"ambiguous","q":"how long is the warranty","gold":["sales-handle-a-warranty-claim"],"answer":"It depends on the part: frame 5 years, components 1 year, labor on a repair 30 days"}
