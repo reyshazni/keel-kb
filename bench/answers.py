@@ -68,6 +68,7 @@ class Question(TypedDict):
     answer: str
     sql: NotRequired[str]  # the gold query of a table question
     sql_net: NotRequired[str]  # the same query without refunded orders, the other fair reading
+    cite: NotRequired[list[str]]  # one entry per fact, "a|b" when either doc states it
 
 
 class Row(TypedDict):
@@ -154,16 +155,21 @@ def grade(row: Row, question: Question, cwd: Path) -> Row:
     return row | {"correct": verdict == "CORRECT", "asked": asked, "grade": text}
 
 
+def cites(reply: str, question: Question) -> bool:
+    """Check that the reply cites a doc for each fact, or every gold doc without cite."""
+    facts = question.get("cite", question["gold"])
+    return all(any(doc in reply for doc in fact.split("|")) for fact in facts)
+
+
 def ask(setup: str, home: Path, question: Question) -> Row:
     result = claude(question["q"], home, TOOLS[setup])
     reply = str(result.get("result", ""))
-    gold = question["gold"]
     row = Row(
         setup=setup,
         type=question["type"],
         q=question["q"],
         correct=False,
-        cited=all(g in reply for g in gold) if gold else True,
+        cited=cites(reply, question),
         tokens=_tokens(result),
         cost_usd=float(str(result.get("total_cost_usd", 0) or 0)),
         turns=int(str(result.get("num_turns", 0) or 0)),
