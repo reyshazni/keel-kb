@@ -101,13 +101,34 @@ cd payments-team
 claude          # or codex, or agy
 ```
 
-Ask questions, add knowledge, and change code in one session. To send knowledge changes for review:
+Ask questions, add knowledge, and change code in one session. Your agent follows these steps, and you can run them yourself:
 
-```sh
-keel propose --branch kb/<topic> --summary "<what changed>, source: <source>"
-```
+| When | Command | What it does |
+|---|---|---|
+| Start of the session | `keel sync` | Merges the team's latest KB into your branch. If your last proposal is merged, it switches back to `main` first |
+| You changed knowledge | `keel propose --branch kb/<topic> --summary "<what changed>, source: <source>"` | Commits only the KB's files on a new branch. Your summary becomes the pull request text |
+| After propose | `git -C team-kb push -u origin kb/<topic>`, then `gh pr create --fill` inside `team-kb` | Sends the branch for review. The agent asks you before it pushes |
+| The pull request shows a conflict | `keel sync` on that branch, then `git -C team-kb push` | Brings the branch up to date |
 
-It commits only the KB's files on a new branch, with your summary as the pull request text. Then, inside `team-kb`, run `git push -u origin kb/<topic>` and `gh pr create --fill`. Your agent writes the summary for you. When a teammate adds a repository to `repos:`, run `git -C team-kb pull`, then `keel workspace`.
+When a teammate adds a repository to `repos:`, run `keel sync`, then `keel workspace`.
+
+### When keel sync finds a conflict
+
+Two people changed the same knowledge. keel never picks one silently.
+
+- Files that keel generates, such as `kb/index.md`, are rebuilt with `keel index`. You do nothing.
+- `raw/MANIFEST.csv` keeps the rows of both people, because `.gitattributes` marks it `merge=union`.
+- A note that both people changed stops the sync. The note holds both versions between `<<<<<<<` and `>>>>>>>`. Your agent shows you both, you pick the right one with its owner, and the agent runs `keel sync --continue`. To go back instead, run `keel sync --abort`.
+
+### Protect main
+
+On GitHub, open the repository settings, then Branches, and add a rule for `main`:
+
+- Require a pull request before merging.
+- Require status checks to pass, and pick the `kb` check from `.github/workflows/keel.yml`.
+- Require branches to be up to date before merging.
+
+Then nothing reaches `main` without review and a passing `keel lint`.
 
 See [Organize your KB](organize-your-kb.md) for the layout, the reasons behind it, and how to pick domains.
 

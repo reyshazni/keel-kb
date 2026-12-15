@@ -30,7 +30,7 @@ repos: [git@github.com:org/payments-service.git, git@github.com:org/platform-inf
 | The KB owner, once | [Create: team](start-your-own-kb.md#create-team) |
 | Each teammate, once | [Join](start-your-own-kb.md#join) |
 | A folder that already has code or a wiki | [Set up in a folder you already use](#set-up-in-a-folder-you-already-use) |
-| After a new repository is added to `repos:` | `git -C team-kb pull`, then `keel workspace`, in `payments-team/` |
+| After a new repository is added to `repos:` | `keel sync`, then `keel workspace`, in `payments-team/` |
 
 `keel workspace` clones the repositories that are missing. It then writes the agent files into `payments-team/`. It never changes a file that keel did not write, and `keel upgrade` keeps those files current.
 

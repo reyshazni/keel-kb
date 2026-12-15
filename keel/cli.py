@@ -18,7 +18,7 @@ from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import AGENTS, EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_date, find_metrics, metric_query
-from keel.propose import propose
+from keel.propose import propose, sync, sync_abort, sync_continue
 from keel.scaffold import new_doc
 from keel.search import search
 
@@ -337,11 +337,24 @@ def _import(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _sync(kb: Kb, args: argparse.Namespace) -> int:
+    if args.abort:
+        print(sync_abort(kb))
+        return 0
+    if args.resume:
+        print(sync_continue(kb))
+        return 0
+    lines = sync(kb)
+    print("\n".join(lines))
+    return 1 if lines[0].startswith("conflict") else 0
+
+
 def _propose(kb: Kb, args: argparse.Namespace) -> int:
     print(propose(kb, args.branch, args.message, args.summary))
     print(
         f"Next: git push -u origin {args.branch}, then open a pull request (gh pr create --fill)."
     )
+    print("If the pull request shows a conflict: run keel sync on this branch, then git push.")
     return 0
 
 
@@ -628,6 +641,11 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     )
     sub.add_argument("--classification", default="internal", choices=sorted(CLASSES))
     sub.add_argument("--domain", help="put every page in this domain, instead of one per folder")
+
+    sub = command("sync", _sync, "git mode: merge the team's latest KB into this branch")
+    stop = sub.add_mutually_exclusive_group()
+    stop.add_argument("--continue", dest="resume", action="store_true", help="after a conflict")
+    stop.add_argument("--abort", action="store_true", help="undo a sync that stopped")
 
     sub = command("propose", _propose, "git mode: commit KB changes on a new branch for review")
     sub.add_argument("--branch", required=True, help="new branch name, for example kb/refund-limit")

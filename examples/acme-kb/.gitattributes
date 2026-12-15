@@ -1,0 +1,2 @@
+# keel: two people who add a file both append a row. Keep both rows, no conflict.
+raw/MANIFEST.csv merge=union

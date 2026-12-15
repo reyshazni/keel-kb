@@ -107,6 +107,7 @@ def upgrade(kb: Kb, *, check: bool) -> list[Change]:
     if not check:
         for change in changes:
             _write(kb.home, change.path, change.new)
+        _merge_lines(kb.home, ".gitattributes")
     return changes
 
 
@@ -170,8 +171,7 @@ def init(
         if not (target / rel).exists():
             _write(target, rel, _fill((ASSETS / asset).read_text(encoding="utf-8"), values))
             written.append(rel)
-    if _merge_gitignore(target):
-        written.append(".gitignore")
+    written += [name for name in (".gitignore", ".gitattributes") if _merge_lines(target, name)]
     effective_mode = "git" if demo else mode
     for rel, text in managed_files(effective_mode, agents).items():
         _write(target, rel, text)
@@ -179,11 +179,11 @@ def init(
     return sorted(set(written))
 
 
-def _merge_gitignore(target: Path) -> bool:
-    """Add keel's ignore lines that an existing .gitignore lacks; never remove a line."""
-    path = target / ".gitignore"
+def _merge_lines(target: Path, name: str) -> bool:
+    """Add keel's lines that an existing .gitignore or .gitattributes lacks; never remove one."""
+    path = target / name
     have = path.read_text(encoding="utf-8") if path.exists() else ""
-    lines = (ASSETS / "gitignore").read_text(encoding="utf-8").splitlines()
+    lines = (ASSETS / name.removeprefix(".")).read_text(encoding="utf-8").splitlines()
     missing = [line for line in lines if line.strip() and line not in have.splitlines()]
     if not missing:
         return False
