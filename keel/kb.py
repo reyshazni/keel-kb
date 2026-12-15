@@ -32,6 +32,8 @@ EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:|repo:)")
 # A file in a git repository at one commit: repo:<remote>@<sha, 40 or 64 hex>:<path>[#L10-L20].
 PINNED_REPO = re.compile(r"^repo:\S+@(?:[0-9a-f]{40}|[0-9a-f]{64}):[^\s#]+(#L\d+(-L\d+)?)?$")
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
+_META_CHARS = re.compile(r"[:#\[\]{},\"'`]")
+_NAME_CHARS = 60
 _GLOSSARY_RULE = re.compile(r"^\|\s*-")
 _GLOSSARY_CELLS = 3
 _LAST_SAFE_DAY = 28
@@ -64,12 +66,13 @@ def user_name(cwd: Path) -> str:
         login = getpass.getuser()
     except (OSError, KeyError):  # no USER or LOGNAME, and no passwd entry
         login = ""
-    return next((n for n in (plain_value(out)[:60], plain_value(login)[:60]) if n), "unknown")
+    names = (plain_value(out)[:_NAME_CHARS], plain_value(login)[:_NAME_CHARS])
+    return next((n for n in names if n), "unknown")
 
 
 def plain_value(text: str) -> str:
     """One line, without the characters that change the meaning of a frontmatter value."""
-    return " ".join(re.sub(r"[:#\[\]{},\"'`]", " ", text).split())
+    return " ".join(_META_CHARS.sub(" ", text).split())
 
 
 def today() -> dt.date:

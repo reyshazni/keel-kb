@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from functools import lru_cache
 
 # To add a language, add a line here (https://reyshazni.github.io/keel-kb/guides/customize/).
 STOPWORDS_BY_LANG: dict[str, frozenset[str]] = {
@@ -37,6 +38,9 @@ _LATIN_MARK = re.compile(
 )
 _BIGRAM = 2
 _SLUG_CHARS = 60
+_NON_SLUG = re.compile(r"[^a-zA-Z0-9]+")
+# Search and graph build the same few patterns for every doc, so compile each once.
+_PATTERN_CACHE = 1024
 
 
 def is_cjk(text: str) -> bool:
@@ -71,11 +75,13 @@ def tokenize(text: str) -> list[str]:
     return tokens
 
 
+@lru_cache(maxsize=_PATTERN_CACHE)
 def term_pattern(term: str) -> re.Pattern[str]:
     """CJK pieces match anywhere, other terms must start at a word boundary."""
     return re.compile(re.escape(term) if is_cjk(term) else rf"(?<!\w){re.escape(term)}")
 
 
+@lru_cache(maxsize=_PATTERN_CACHE)
 def word_pattern(word: str, flags: int = 0) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w){re.escape(word)}(?!\w)", flags)
 
@@ -95,7 +101,7 @@ def conflict_marker_lines(text: str) -> list[int]:
 
 
 def slugify(text: str) -> str:
-    slug = re.sub(r"[^a-zA-Z0-9]+", "-", text.lower()).strip("-")
+    slug = _NON_SLUG.sub("-", text.lower()).strip("-")
     return slug[:_SLUG_CHARS] or "untitled"
 
 
