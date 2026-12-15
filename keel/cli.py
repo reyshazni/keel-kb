@@ -756,7 +756,7 @@ def _add_data_commands(command: AddCommand) -> None:
 
 def _add_upkeep_commands(command: AddCommand) -> None:
     command("index", _index, "regenerate INDEX.md files, kb/index.md, registry.yaml")
-    sub = command("lint", _lint, "validate frontmatter, links, raw immutability, PII")
+    sub = command("lint", _lint, "validate frontmatter, links, raw immutability, masked data")
     sub.add_argument(
         "--mask",
         "--fix-pii",
