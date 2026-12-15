@@ -3,6 +3,7 @@
 import contextlib
 import datetime as dt
 import re
+from dataclasses import dataclass
 
 from keel.errors import KeelError
 from keel.kb import DATE, Doc, Kb
@@ -22,11 +23,24 @@ def metric_query(body: str) -> str:
     return match.group(1).strip() if match else ""
 
 
-def find_metrics(kb: Kb, ref: str) -> list[Doc]:
-    """Return the metric with this id, else each metric whose names cover every term."""
+@dataclass(frozen=True)
+class MetricMatch:
+    """The metrics a reference names, and its other words, which can name a dimension value."""
+
+    docs: list[Doc]
+    extra: list[str]
+
+
+def match_metrics(kb: Kb, ref: str) -> MetricMatch:
+    """Match a metric id, else the metrics whose names cover every word that some metric names."""
     metrics = [d for d in kb.docs() if d.type == "metric"]
     exact = [d for d in metrics if d.id == ref]
-    return exact or _metrics_named_by(metrics, expand_terms(kb, ref))
+    if exact:
+        return MetricMatch(exact, [])
+    groups = expand_terms(kb, ref)
+    named = [g for g in groups if any(_names_every_term(d, [g]) for d in metrics)]
+    extra = [g[0] for g in groups if g not in named]
+    return MetricMatch(_metrics_named_by(metrics, named), extra)
 
 
 def _metrics_named_by(metrics: list[Doc], groups: list[list[str]]) -> list[Doc]:

@@ -345,6 +345,16 @@ class MetricTest(unittest.TestCase):
         self.assertIn("store\t2288.0", out)
         self.assertIn("web\t1883.0", out)
 
+    @unittest.skipUnless(HAS_DB, "needs duckdb and bin/keel index")
+    def test_a_word_that_names_a_dimension_value_is_a_reading(self) -> None:
+        code, out = run("metric", "store", "sales", "--from", "2026-11-01", "--to", "2026-12-01")
+        self.assertEqual(code, 0, out)
+        self.assertIn("sales-net-sales, channel = store: 2288.0", out)
+        self.assertIn("sales-net-sales, everything: 4171.0", out)
+        self.assertIn("The readings give different numbers", out)
+        code, out = run("metric", "net", "sales", "--from", "2026-11-01", "--to", "2026-12-01")
+        self.assertNotIn("Readings of the question", out)
+
     def test_a_dimension_splits_only_a_plain_aggregate(self) -> None:
         query = "select sum(x) as value from t where d >= '2026-11-01'"
         self.assertEqual(

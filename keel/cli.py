@@ -6,6 +6,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
+from typing import NamedTuple
 
 from keel import __version__, db, graph, guard, project, ui, workspace
 from keel.agents import AGENTS, agents_named
@@ -18,13 +19,14 @@ from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
-from keel.metrics import bind_period, by_dimension, check_period, find_metrics, metric_query
+from keel.metrics import bind_period, by_dimension, check_period, match_metrics, metric_query
 from keel.migrate import migrate
 from keel.mode import switch_mode
 from keel.propose import propose
 from keel.scaffold import new_doc
 from keel.search import Hit, search_many
 from keel.sync import sync, sync_abort, sync_continue
+from keel.text import fold
 
 Command = Callable[[Kb, argparse.Namespace], int]
 Standalone = Callable[[argparse.Namespace], int]
@@ -36,6 +38,14 @@ AMBIGUOUS = 2
 MAX_HEADING_LEVEL = 6
 BINARY_PROBE_BYTES = 8192
 DOC_TYPES = "note | metric | sop | policy | guide | faq | reference | decision | source | connector"
+
+
+class Period(NamedTuple):
+    start: str | None
+    end: str | None
+
+
+Reading = tuple[str, str]  # what the question is taken to mean, and the number for it
 
 
 def _search(kb: Kb, args: argparse.Namespace) -> int:
@@ -246,12 +256,13 @@ def _schema(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
-def _print_select(kb: Kb, query: str, limit: int) -> None:
+def _print_select(kb: Kb, query: str, limit: int) -> list[tuple[object, ...]]:
     columns, rows = db.run_select(kb, query, limit)
     print("\t".join(columns))
     for row in rows:
         print("\t".join("" if v is None else str(v) for v in row))
     print(f"({len(rows)} rows, limit {limit})", file=sys.stderr)
+    return rows
 
 
 def _sql(kb: Kb, args: argparse.Namespace) -> int:
@@ -262,7 +273,8 @@ def _sql(kb: Kb, args: argparse.Namespace) -> int:
 def _metric(kb: Kb, args: argparse.Namespace) -> int:
     check_period(args.start, args.end)
     ref = " ".join(args.ref)
-    found = find_metrics(kb, ref)
+    match = match_metrics(kb, ref)
+    found = match.docs
     if not found:
         msg = f"no metric matches '{ref}'. List them with: keel search metric"
         raise KeelError(msg)
@@ -271,18 +283,35 @@ def _metric(kb: Kb, args: argparse.Namespace) -> int:
         for doc in found:
             print(f"  {doc.id}  : {doc.field('summary')}")
         return AMBIGUOUS
-    if len(found) > 1:
-        print(
-            f"# {len(found)} metrics match. Answer with the one that fits the question best, "
-            "name it, and give the others as labeled alternatives."
-        )
+    readings: list[Reading] = []
     for doc in found:
-        _print_metric(kb, doc, args.start, args.end)
+        readings += _print_metric(kb, doc, Period(args.start, args.end), match.extra)
+    _print_readings(readings, match.extra)
     return 0
 
 
-def _print_metric(kb: Kb, doc: Doc, start: str | None, end: str | None) -> None:
+def _print_readings(readings: list[Reading], extra: list[str]) -> None:
+    """List each reading of the question with its number, and say whether they disagree."""
+    if len(readings) <= 1:
+        return
+    print("# Readings of the question:")
+    for label, value in readings:
+        print(f"#   {label}: {value}")
+    if len({value for _, value in readings}) > 1:
+        print(
+            "# The readings give different numbers. Answer the reading that matches the "
+            "question's words first, then the others, then ask the user one short question."
+        )
+    else:
+        print("# Every reading gives the same number. Answer it, with no question.")
+    for word in extra:
+        if not any(f"= {word}" in label.casefold() for label, _ in readings):
+            print(f"# '{word}' names no metric and no value of a dimension.")
+
+
+def _print_metric(kb: Kb, doc: Doc, period: Period, extra: list[str]) -> list[Reading]:
     """Print the metric's header, then its query, or its rows when the period is complete."""
+    start, end = period
     engine, query = doc.field("engine"), metric_query(doc.body)
     print(f"# metric {doc.id} ({doc.field('title')}), unit: {doc.field('unit')}, engine: {engine}")
     print(f"# {doc.field('summary')}")
@@ -292,31 +321,39 @@ def _print_metric(kb: Kb, doc: Doc, start: str | None, end: str | None) -> None:
         for card in doc.items("uses"):
             print(f"#   see pointer card: keel source {card}")
         print(bind_period(query, start, end) if start and end else query)
-        return
+        return []
     if not (start and end):
         print(query)
         print(
             "# Add --from YYYY-MM-DD --to YYYY-MM-DD to run it. --to is exclusive.", file=sys.stderr
         )
-        return
+        return []
     print(f"# period: {start} to {end} (end exclusive)")
     bound = bind_period(query, start, end)
-    _print_select(kb, bound, SQL_LIMIT)
-    _print_breakdowns(kb, doc, bound)
+    rows = _print_select(kb, bound, SQL_LIMIT)
+    total = [(f"{doc.id}, everything", str(rows[0][0]))] if rows else []
+    return total + _print_breakdowns(kb, doc, bound, extra)
 
 
-def _print_breakdowns(kb: Kb, doc: Doc, query: str) -> None:
-    """Print the metric per dimension, so a question about one channel or product has its row."""
+def _print_breakdowns(kb: Kb, doc: Doc, query: str, extra: list[str]) -> list[Reading]:
+    """Print the metric per dimension; return the rows whose value the question names."""
+    named: list[Reading] = []
     for dimension in doc.items("dimensions"):
         grouped = by_dimension(query, dimension)
         if grouped:
             print(f"# by {dimension}:")
-            _print_select(kb, grouped, SQL_LIMIT)
+            rows = _print_select(kb, grouped, SQL_LIMIT)
+            named += [
+                (f"{doc.id}, {dimension} = {row[0]}", str(row[1]))
+                for row in rows
+                if fold(str(row[0])) in extra
+            ]
     print(
         "# If the question names a channel, product, or team, answer with its row above. "
         "If no row fits, add a where clause to this query and run it with keel sql:"
     )
     print(f"# {' '.join(query.split())}")
+    return named
 
 
 def _graph(kb: Kb, args: argparse.Namespace) -> int:
