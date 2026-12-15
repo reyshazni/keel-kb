@@ -124,24 +124,29 @@ def check_domain(kb: Kb, domain: str) -> str:
     return slug
 
 
-def _raw_dest(kb: Kb, original: Original) -> tuple[Path, bool]:
-    """Pick the path in raw/<domain>/ (dated, then -2, -3 when changed), True if already there."""
+def copy_new(source: Path, dest: Path) -> bool:
+    """Copy source to dest unless dest exists, since raw/ never changes; True when it copied."""
+    if dest.exists():
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, dest)
+    return True
+
+
+def _raw_dest(kb: Kb, original: Original) -> Path:
+    """Pick the path in raw/<domain>/: the same file if already there, else dated, then -2, -3."""
     src, digest, n = original.path, sha256(original.path), 1
     dest = kb.raw / original.domain / src.name
-    while dest.exists():
-        if sha256(dest) == digest:
-            return dest, True
+    while dest.exists() and sha256(dest) != digest:
         dated = f"{src.stem}-{today().isoformat()}" + (f"-{n}" if n > 1 else "")
         dest, n = dest.with_name(dated + src.suffix), n + 1
-    return dest, False
+    return dest
 
 
-def _store_raw(kb: Kb, original: Original, dest: Path, *, stored: bool) -> str:
+def _store_raw(kb: Kb, original: Original, dest: Path) -> str:
     """Copy an original into raw/ once, the manifest row with it."""
-    if stored:
+    if not copy_new(original.path, dest):
         return f"already in raw/: {kb.rel(dest)}"
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(original.path, dest)
     manifest_add(kb, dest, f"file:{original.path.name}", original.classification, original)
     return f"stored original: {kb.rel(dest)}"
 
@@ -229,9 +234,7 @@ def _store_images(
     moves = {}
     for image in images:
         dest = assets / image.name
-        if not dest.exists():
-            assets.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(image, dest)
+        if copy_new(image, dest):
             manifest_add(kb, dest, f"image:{raw.name}", original.classification, original)
         moves[os.path.relpath(image, base)] = os.path.relpath(dest, kb.inbox)
     return moves
@@ -318,14 +321,14 @@ def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> 
     src, domain = original.path, original.domain
     card = kb.kb / "data-dictionary" / f"data-{table.replace('_', '-')}.md"
     _check_card(kb, card, original, table)
-    raw, stored = _raw_dest(kb, original)
+    raw = _raw_dest(kb, original)
     # Every row and the header, read before the table changes, so a refusal keeps the old one.
     csv_file = src.suffix.lower() == ".csv"
     rows_text = _text_chunks(src) if csv_file else db.file_text(src, sheet, SCAN_ROWS)
     gate = Gate(keeps_original=True, can_mask=False, rels=(kb.rel(raw), kb.rel(card)))
     _, output = _pii_gate(kb, "", src.name, gate, rows_text)
     columns, rows = db.load_table(kb, src, table, sheet)
-    output.append(_store_raw(kb, original, raw, stored=stored))
+    output.append(_store_raw(kb, original, raw))
     if card.exists():
         return [*output, f"table {table} reloaded ({rows} rows); card exists: {kb.rel(card)}"]
     card.parent.mkdir(parents=True, exist_ok=True)
@@ -377,7 +380,7 @@ def _ingest_document(kb: Kb, original: Original) -> list[str]:
         msg = 'no converter found. Install one: uv tool install "keel-kb[ingest]"'
         raise KeelError(msg)
     markdown, tool, images, base = converted
-    raw, stored = _raw_dest(kb, original)
+    raw = _raw_dest(kb, original)
     draft = kb.inbox / f"{slugify(src.stem)}.md"
     gate = Gate(
         keeps_original=True,
@@ -387,7 +390,7 @@ def _ingest_document(kb: Kb, original: Original) -> list[str]:
     # The converter drops comments and hidden text, but raw/ keeps them.
     original_text = () if tool == "copy" else _text_chunks(src)
     markdown, output = _pii_gate(kb, markdown, src.name, gate, original_text)
-    output.append(_store_raw(kb, original, raw, stored=stored))
+    output.append(_store_raw(kb, original, raw))
     if images and original.images != "drop":
         markdown = relink_images(markdown, _store_images(kb, raw, images, base, original))
         output.append(

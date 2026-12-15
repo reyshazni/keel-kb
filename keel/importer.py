@@ -9,7 +9,7 @@ from functools import cache
 from pathlib import Path
 
 from keel.frontmatter import Meta, as_list, parse_frontmatter
-from keel.ingest import check_domain, manifest_add, sha256, upgrade_manifest
+from keel.ingest import check_domain, copy_new, manifest_add, sha256, upgrade_manifest
 from keel.kb import Kb, today
 from keel.pii import KEYCHAIN_HINT, Finding
 from keel.text import slugify
@@ -385,9 +385,7 @@ class Importer:
                 if source in self.plan.raw_files
                 else self.kb.raw / "import" / slugify(self.wiki.name) / source.name
             )
-            if not target.exists():
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source, target)
+            if copy_new(source, target):
                 manifest_add(self.kb, target, f"import:{self.wiki.name}", self.classification)
             elif sha256(target) != sha256(source):
                 kept.append(self.kb.rel(target))
