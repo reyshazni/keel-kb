@@ -112,10 +112,85 @@ class InitTest(unittest.TestCase):
     def test_init_refuses_an_existing_kb(self) -> None:
         self.assertEqual(keel("init", str(DEMO))[0], 1)
 
+    def test_init_refuses_a_kb_inside_a_kb(self) -> None:
+        code, out = keel("init", str(DEMO / "kb" / "inner"))
+        self.assertEqual(code, 1)
+        self.assertIn(f"inside the KB at {DEMO}", out)
+        self.assertFalse((DEMO / "kb" / "inner").exists())
+
+    def test_agents_list_is_cleaned(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for agents in (" , ", ""):
+                code, out = keel("init", f"{tmp}/kb", "--agents", agents)
+                self.assertEqual(code, 1, agents)
+                self.assertIn("name at least one", out)
+            self.assertEqual(keel("init", f"{tmp}/kb", "--agents", "codex, claude,codex")[0], 0)
+            self.assertIn("agents: [codex, claude]", (Path(tmp) / "kb" / "keel.yaml").read_text())
+
+    def test_name_stays_one_plain_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            keel("init", f"{tmp}/kb", "--name", "Ops\nmode: local {{today}}")
+            config = (Path(tmp) / "kb" / "keel.yaml").read_text()
+            self.assertIn("name: Ops mode local today\n", config)
+            self.assertIn("mode: git", config)
+
+    def test_init_stops_before_writing_when_it_cannot_finish(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "file").write_text("x")
+            folder = Path(tmp) / "dir-agents"
+            (folder / "AGENTS.md").mkdir(parents=True)
+            readonly = Path(tmp) / "readonly"
+            readonly.mkdir(mode=0o555)
+            for target, words in (
+                (Path(tmp) / "file", "is a file"),
+                (Path(tmp) / "file" / "kb", "is a file"),
+                (folder, "AGENTS.md in the way"),
+                (readonly / "kb", "cannot write"),
+            ):
+                code, out = keel("init", str(target))
+                self.assertEqual(code, 1, target)
+                self.assertIn(words, out)
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), ["AGENTS.md"])
+            readonly.chmod(0o755)
+
+    def test_init_keeps_bytes_and_line_ends_it_cannot_read(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "repo"
+            home.mkdir()
+            (home / ".gitignore").write_bytes(b"caf\xe9/\r\nnode_modules/\r\n")
+            (home / "CLAUDE.md").write_bytes(b"\xff\xfe my notes\n")
+            code, out = keel("init", str(home))
+            self.assertEqual(code, 1)
+            self.assertIn("CLAUDE.md, not written by keel", out)
+            (home / "CLAUDE.md").unlink()
+            self.assertEqual(keel("init", str(home))[0], 0)
+            ignore = (home / ".gitignore").read_bytes()
+            self.assertTrue(ignore.startswith(b"caf\xe9/\r\nnode_modules/\r\n\r\n"))
+            self.assertNotIn(b"\n", ignore.replace(b"\r\n", b""))
+
 
 class UpgradeTest(unittest.TestCase):
     def test_demo_managed_files_are_current(self) -> None:
         self.assertEqual(pending_changes(DEMO, "git"), [])
+
+    def test_upgrade_removes_files_of_agents_no_longer_listed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "kb"
+            keel("init", str(home), "--mode", "git")
+            config = home / "keel.yaml"
+            text = config.read_text().replace("mode: git", "mode: local")
+            config.write_text(text.replace("claude, codex, antigravity", "claude"))
+            (home / ".agents" / "mine.json").write_text("{}\n")
+            code, out = keel("-C", str(home), "upgrade", "--check")
+            self.assertEqual(code, 1)
+            self.assertIn("removed: .codex/hooks.json", out)
+            self.assertTrue((home / ".codex" / "hooks.json").exists())
+            keel("-C", str(home), "upgrade")
+            for rel in (".codex", ".agents/hooks.json", ".github"):
+                self.assertFalse((home / rel).exists(), rel)
+            self.assertTrue((home / ".agents" / "mine.json").exists())
+            self.assertTrue((home / ".claude" / "settings.json").exists())
+            self.assertEqual(keel("-C", str(home), "upgrade", "--check")[0], 0)
 
     def test_upgrade_restores_an_edited_file_and_keeps_notes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

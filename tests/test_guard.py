@@ -68,6 +68,82 @@ class GuardTest(unittest.TestCase):
         ):
             self.assertFalse(self.blocked("Bash", command=command), command)
 
+    def test_keel_yaml_and_case_variants(self) -> None:
+        for path in ("keel.yaml", "KEEL.yaml", "RAW/x", "Raw/x", ".CLAUDE/settings.json"):
+            self.assertTrue(self.blocked("Write", file_path=path), path)
+        for command in ("echo 'format: 9' >> keel.yaml", "cp f RAW/x", "echo > .Claude/x.json"):
+            self.assertTrue(self.blocked("Bash", command=command), command)
+        reason = check_tool_call(self.kb, "Write", {"file_path": "keel.yaml"}, self.home)
+        self.assertEqual(reason, "keel.yaml is your KB's configuration. Edit it yourself")
+
+    def test_folders_that_hold_protected_files(self) -> None:
+        for command in (
+            "rm -rf .claude",
+            "mv .claude x",
+            "cp f .claude/",
+            "rsync /tmp/s/ .claude/",
+            "rm -rf .codex",
+            "rm -rf .",
+            "mv raw/x /tmp/y",
+        ):
+            self.assertTrue(self.blocked("Bash", command=command), command)
+
+    def test_shell_redirects_and_quotes(self) -> None:
+        for command in (
+            "echo x >| raw/x",
+            "echo x &> raw/x",
+            "echo x 2> raw/x",
+            "echo x 1>raw/x",
+            'echo x > "raw/x"',
+            "echo x > 'raw/a b'",
+            'echo x > "r"aw/x',
+            "dd if=/dev/zero of=raw/x",
+        ):
+            self.assertTrue(self.blocked("Bash", command=command), command)
+        for command in ('echo "a > raw/x"', 'git commit -m "fix > raw/x"', "cp a b 2>/dev/null"):
+            self.assertFalse(self.blocked("Bash", command=command), command)
+
+    def test_wrappers_and_other_writers(self) -> None:
+        for command in (
+            "sudo rm raw/x",
+            "env A=1 rm raw/x",
+            "timeout 5 rm raw/x",
+            "nice -n 5 rm raw/x",
+            "xargs rm raw/x",
+            "command rm raw/x",
+            "{ rm raw/x; }",
+            "unlink raw/x",
+            "shred raw/x",
+            "truncate -s 0 raw/x",
+            "find raw -name x -delete",
+            "find raw -exec rm {} ;",
+            "curl -o raw/x https://example.com",
+            "curl --output=raw/x https://example.com",
+            "wget -O raw/x https://example.com",
+            "git rm raw/x",
+            "git checkout -- raw/x",
+            "git restore raw/x",
+            "tar xzf a.tgz -C raw",
+            'bash -c "rm raw/x"',
+        ):
+            self.assertTrue(self.blocked("Bash", command=command), command)
+        for command in ("git checkout main", "tar czf /tmp/a.tgz raw", "find raw -name x"):
+            self.assertFalse(self.blocked("Bash", command=command), command)
+
+    def test_reads_of_raw_are_allowed(self) -> None:
+        for command in (
+            "cp raw/x /tmp/y",
+            "cp -r raw /tmp/b",
+            "rsync -a raw/ /tmp/b/",
+            "ln -s raw/x /tmp/l",
+            "python3 -c \"print(open('raw/x').read())\"",
+            "python3 -m json.tool .index/x",
+        ):
+            self.assertFalse(self.blocked("Bash", command=command), command)
+        self.assertTrue(
+            self.blocked("Bash", command="python3 -c \"import os; os.remove('raw/x')\"")
+        )
+
     def test_added_code_repositories_stay_writable(self) -> None:
         for path in ("../repos/svc/data/seed.sql", "../repos/svc/AGENTS.md", "../repos/svc/raw/x"):
             self.assertFalse(self.blocked("Write", file_path=path), path)
@@ -87,6 +163,8 @@ class GuardTest(unittest.TestCase):
         moved = "*** Update File: kb/docs/a.md\n*** Move to: raw/a.md\n"
         self.assertTrue(self.blocked("apply_patch", command=moved))
         self.assertFalse(self.blocked("apply_patch", command=patch("kb/docs/sales/refund.md")))
+        self.assertTrue(self.blocked("apply_patch", command="*** Add File:   raw/a.md\n"))
+        self.assertTrue(self.blocked("apply_patch", command="--- raw/a.md\n+++ raw/a.md\n"))
 
     def test_antigravity_tools(self) -> None:
         self.assertTrue(self.blocked("write_file", Path="raw/x.md", Content="x"))
@@ -132,6 +210,43 @@ class GuardTest(unittest.TestCase):
         stdin, err = io.StringIO(json.dumps(event)), io.StringIO()
         with contextlib.redirect_stderr(err), unittest.mock.patch("sys.stdin", stdin):
             self.assertEqual(cli.main(["-C", "kb", "hook", "pre-tool"]), 2)
+
+    def hook(self, event: object, *argv: str) -> tuple[int, str]:
+        stdin, err = io.StringIO(json.dumps(event)), io.StringIO()
+        with contextlib.redirect_stderr(err), unittest.mock.patch("sys.stdin", stdin):
+            return cli.main([*argv, "hook", "pre-tool"]), err.getvalue()
+
+    def test_hook_blocks_when_keel_yaml_does_not_load(self) -> None:
+        config = self.home / "keel.yaml"
+        config.write_text(config.read_text() + "format: 9\n")
+        event = {"cwd": str(self.home), "tool_name": "Write", "tool_input": {"file_path": "a"}}
+        code, err = self.hook(event)
+        self.assertEqual(code, 2)
+        self.assertIn("keel.yaml does not load", err)
+
+    def test_hook_finds_the_kb_from_a_code_repository(self) -> None:
+        svc = Path(self.tmp.name) / "svc"
+        svc.mkdir()
+        event = {
+            "cwd": str(svc),
+            "tool_name": "Bash",
+            "tool_input": {"command": "rm -rf ../kb/raw"},
+        }
+        self.assertEqual(self.hook(event, "-C", "kb")[0], 2)
+
+    def test_hook_refuses_malformed_input(self) -> None:
+        call = {"cwd": str(self.home), "tool_name": "Write"}
+        events: tuple[object, ...] = (
+            [],
+            "x",
+            None,
+            {**call, "tool_input": "raw/x"},
+            {**call, "cwd": 5, "tool_input": {}},
+            {"cwd": str(self.home), "toolCall": {"name": "write_file", "args": "x"}},
+            {**call, "tool_input": {"file_path": "raw/\0x"}},
+        )
+        for event in events:
+            self.assertEqual(self.hook(event), (1, "keel hook: unexpected input\n"), event)
 
     def test_antigravity_hook_answers_in_json(self) -> None:
         def hook(path: str) -> tuple[int, str]:

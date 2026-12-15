@@ -34,6 +34,10 @@ repos: [git@github.com:org/payments-service.git, git@github.com:org/platform-inf
 
 `keel workspace` clones the repositories that are missing. It then writes the agent files into `payments-team/`. It never changes a file that keel did not write, and `keel upgrade` keeps those files current.
 
+- One team folder holds the workspace of one KB. `keel workspace` stops if the folder is set up for another KB.
+- The KB folder name can use only letters, digits, `.`, `_`, and `-`, because the hooks name it.
+- `keel workspace` prints a warning for each repository it skips, for example when a folder with that name is not a git repository.
+
 ### Work
 
 Start your agent in `payments-team/`, every time:
