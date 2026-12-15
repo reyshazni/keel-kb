@@ -117,7 +117,7 @@ def _environment(report: Report) -> None:
     report.fact("terminal", "yes" if sys.stdout.isatty() else "no")
     report.fact("duckdb", _module_version("duckdb"))
     report.fact("docling (ingest extra)", _module_version("docling"))
-    for binary in ("git", "uv", "rg", "gh"):
+    for binary in ("git", "uv", "gh"):
         report.fact(binary, _version(binary))
     for agent, binary in ((a.name, a.binary) for a in REGISTRY.values()):
         report.fact(f"agent {agent}", _version(binary))

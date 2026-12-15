@@ -24,6 +24,14 @@ def _tokens(text: str) -> str:
     return " ".join(tokenize(text))
 
 
+def _key(kb: Kb, path: Path) -> str:
+    """Return a doc path relative to kb_root, without the filesystem calls of Kb.rel."""
+    try:
+        return str(path.relative_to(kb.root))
+    except ValueError:
+        return kb.rel(path)
+
+
 def _match(terms: Iterable[str]) -> str:
     """Return an FTS5 query that matches any term as a token prefix."""
     return " OR ".join('"{}"*'.format(t.replace('"', '""')) for t in terms)
@@ -52,7 +60,7 @@ def build(kb: Kb, docs: list[Doc]) -> None:
             _tokens(" ".join(d.items("aliases"))),
             _tokens(d.field("summary")),
             _tokens(d.body),
-            kb.rel(d.path),
+            _key(kb, d.path),
             d.field("domain"),
         )
         for d in docs
@@ -89,7 +97,7 @@ class SearchIndex:
         docs = kb.search_paths()
         if any(p.stat().st_mtime > built for p in docs):
             return None
-        current = {kb.rel(p) for p in docs}
+        current = {_key(kb, p) for p in docs}
         return cls(path, kb.root, len(docs)) if _indexed_paths(path) == current else None
 
     def candidates(self, terms: list[str], limit: int, domain: str | None) -> list[Path]:

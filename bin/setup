@@ -34,10 +34,6 @@ if [ "$1" = "--dev" ]; then
   .venv/bin/ruff --version && .venv/bin/mypy --version && .venv/bin/lint-imports --help >/dev/null && .venv/bin/vulture --version
 fi
 
-say "Optional tools"
-command -v rg >/dev/null && echo "ripgrep ok" ||
-  echo "ripgrep not found. Search works without it, only slower. macOS: brew install ripgrep. Ubuntu: sudo apt-get install ripgrep"
-
 say "Demo KB checks"
 chmod +x bin/keel bin/setup
 bin/keel -C examples/acme-kb index

@@ -23,3 +23,4 @@ Date: 2026-12-15. Status: accepted. Amends ADR 0002 and ADR 0008.
 - A search with 3 queries costs 3 index lookups. That is milliseconds with the index.
 - The agent uses more tokens per search call, but fewer calls and reads.
 - The weak flag and `kb/index.md` stay the last checks before "Not in the KB".
+- Without a current index, search reads every doc. The ripgrep prefilter is removed. On FiQA with 50 queries, ripgrep was slower than a full scan at the same nDCG@10: 6.6 s against 5.4 s p50 at 10,000 docs. A question has many words, so ripgrep matched almost every file. The index took 2.0 s.

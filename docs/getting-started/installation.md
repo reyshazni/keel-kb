@@ -83,7 +83,6 @@ In the Antigravity app, use File, then Open Folder, and pick `acme-demo`.
 | You want | Run |
 |---|---|
 | Import PDF, Word, and PowerPoint files. Adds about 400 MB | `uv tool install "keel-kb[ingest]"` |
-| Faster search | macOS: `brew install ripgrep`. Ubuntu: `sudo apt-get install ripgrep` |
 | A KB shared through git | git. macOS: `xcode-select --install`. Ubuntu: `sudo apt-get install git` |
 
 ## Or ask your agent to do it

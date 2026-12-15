@@ -1,23 +1,15 @@
-"""Keyword search: weighted fields, glossary aliases, and an optional ripgrep prefilter."""
+"""Keyword search: weighted fields, glossary aliases, and merged queries."""
 
 import re
-import shutil
-import subprocess
 from dataclasses import dataclass, replace
-from pathlib import Path
 
 from keel.fts import SearchIndex, idf
-from keel.kb import Doc, Kb, SearchSettings, is_skipped
+from keel.kb import Doc, Kb, SearchSettings
 from keel.text import fold, is_cjk, term_pattern, tokenize, word_pattern
 
 INACTIVE = frozenset({"deprecated", "superseded"})
 SNIPPET_CHARS = 180
 SNIPPETS_PER_HIT = 2
-RG_TIMEOUT_SECONDS = 30
-# A Latin letter in a ripgrep pattern also matches its accented forms, precomposed or not.
-_RG_LETTER = "[{}À-ɏ][̀-ͯ]*"
-# ripgrep exits 1 when nothing matches, which is not a failure.
-_RG_OK = frozenset({0, 1})
 
 
 @dataclass(frozen=True)
@@ -68,31 +60,6 @@ def _glossary_groups(kb: Kb, lowered: str) -> list[list[str]]:
     return groups
 
 
-def _rg_pattern(term: str) -> str:
-    letters = (_RG_LETTER.format(c) if c.isascii() and c.isalpha() else re.escape(c) for c in term)
-    return "".join(letters)
-
-
-def _rg_candidates(kb: Kb, terms: list[str]) -> list[Path] | None:
-    """Files that contain any term, or None when ripgrep is missing or fails."""
-    rg = shutil.which("rg")
-    if not rg or not kb.kb.exists():
-        return None
-    cmd = [rg, "-l", "-i", "--glob", "*.md", "--glob", "!archive/**"]
-    for term in terms:
-        cmd += ["-e", _rg_pattern(term)]
-    cmd.append(str(kb.kb))
-    try:
-        out = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=RG_TIMEOUT_SECONDS, check=False
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if out.returncode not in _RG_OK:
-        return None
-    return [p for p in map(Path, out.stdout.splitlines()) if not is_skipped(p.name)]
-
-
 def _weighted_fields(doc: Doc, rank: SearchSettings) -> list[tuple[str, float]]:
     return [
         (fold(doc.field("title")), rank.title_weight),
@@ -130,9 +97,18 @@ def _score(
     return score * rank.inactive_factor if doc.status in INACTIVE else score
 
 
-def _candidates(kb: Kb, terms: list[str], domain: str | None) -> tuple[list[Doc], dict[str, float]]:
+@dataclass(frozen=True)
+class _Scope:
+    """Which docs a search may return."""
+
+    domain: str | None
+    include_inactive: bool
+
+
+def _candidates(
+    kb: Kb, terms: list[str], domain: str | None, index: SearchIndex | None
+) -> tuple[list[Doc], dict[str, float]]:
     """Return the docs worth scoring and an idf weight per term, from the index or a file scan."""
-    index = SearchIndex.open(kb)
     if index is not None:
         docs = [
             Doc.load(p)
@@ -146,13 +122,9 @@ def _candidates(kb: Kb, terms: list[str], domain: str | None) -> tuple[list[Doc]
 
 
 def _scan(kb: Kb, terms: list[str]) -> tuple[list[Doc], dict[str, int], int]:
-    """Load the docs ripgrep finds, else every doc, and count the docs each term is in."""
-    every = kb.search_paths()
-    found = _rg_candidates(kb, terms)
-    glossary = kb.glossary_path.resolve()
-    scanned = every if found is None else [p for p in found if p.resolve() != glossary]
-    docs = [Doc.load(p) for p in scanned]
-    return docs, _doc_freq(docs, terms), len(every)
+    """Load every doc, for a KB without a current search index, and count the docs per term."""
+    docs = [Doc.load(p) for p in kb.search_paths()]
+    return docs, _doc_freq(docs, terms), len(docs)
 
 
 def _doc_freq(docs: list[Doc], terms: list[str]) -> dict[str, int]:
@@ -202,16 +174,22 @@ def search(
     *,
     include_inactive: bool = False,
 ) -> list[Hit]:
+    scope = _Scope(domain, include_inactive)
+    return _search(kb, query, n or kb.config.search.results, scope, SearchIndex.open(kb))
+
+
+def _search(kb: Kb, query: str, n: int, scope: _Scope, index: SearchIndex | None) -> list[Hit]:
+    """Rank the docs for one query; only the top n get snippets, which cost a pass per doc."""
     groups = expand_terms(kb, query)
     if not groups:
         return []
     terms = sorted({t for group in groups for t in group})
-    docs, weights = _candidates(kb, terms, domain)
+    docs, weights = _candidates(kb, terms, scope.domain, index)
     rank = kb.config.search
-    docs = [d for d in docs if _in_scope(d, domain, include_inactive=include_inactive)]
-    hits = [_hit(kb, d, score, terms) for d in docs if (score := _score(d, groups, weights, rank))]
-    hits.sort(key=lambda h: (-h.score, h.id))
-    return hits[: n or rank.results]
+    docs = [d for d in docs if _in_scope(d, scope.domain, include_inactive=scope.include_inactive)]
+    scored = [(round(score, 1), d) for d in docs if (score := _score(d, groups, weights, rank))]
+    scored.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [_hit(kb, doc, score, terms) for score, doc in scored[:n]]
 
 
 def search_many(
@@ -223,13 +201,14 @@ def search_many(
     include_inactive: bool = False,
 ) -> list[Hit]:
     """Search each query, then merge the lists by reciprocal rank fusion."""
-    if len(queries) == 1:
-        return search(kb, queries[0], n, domain, include_inactive=include_inactive)
     n = n or kb.config.search.results
+    scope, index = _Scope(domain, include_inactive), SearchIndex.open(kb)
+    if len(queries) == 1:
+        return _search(kb, queries[0], n, scope, index)
     fused: dict[str, float] = {}
     best: dict[str, Hit] = {}
     for query in queries:
-        for rank, hit in enumerate(search(kb, query, n, domain, include_inactive=include_inactive)):
+        for rank, hit in enumerate(_search(kb, query, n, scope, index)):
             fused[hit.id] = fused.get(hit.id, 0.0) + 1 / (kb.config.search.rrf_k + rank)
             best[hit.id] = _stronger(best.get(hit.id), hit)
     ranked = sorted(fused, key=lambda doc_id: (-fused[doc_id], doc_id))
