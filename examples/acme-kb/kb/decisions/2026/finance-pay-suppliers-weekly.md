@@ -23,4 +23,4 @@ Paying each invoice on receipt took the finance lead about 4 hours a week.
 The owner decided on 2026-02-15: pay all approved supplier invoices in one run every Thursday, starting 2026-03-01.
 
 ## Consequences
-Invoices approved after Wednesday 17:00 wait for the next Thursday run.
+Invoices approved after Wednesday 17:00 wait a week: they go into the Thursday run of the following week.
