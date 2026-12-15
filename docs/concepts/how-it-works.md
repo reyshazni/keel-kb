@@ -27,7 +27,7 @@ flowchart LR
 | Required note fields | 5 | 11, for ownership and review dates |
 | Checks in CI | No | Yes |
 
-Set it with `mode` in `keel.yaml`. Everything else works the same.
+Set it with `mode` in `keel.yaml`. Everything else works the same. To change it later, run `keel mode git` or `keel mode local`, see [Switch between local and git](../guides/switch-mode.md).
 
 ## Agent-native
 

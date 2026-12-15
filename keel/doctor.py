@@ -28,6 +28,7 @@ from keel.kb import AGENTS, FORMAT, PACKAGE, Kb, find_home
 from keel.lint import lint, read_manifest
 from keel.pii import load_pii
 from keel.search import search
+from keel.text import plural
 
 TIMEOUT = 5
 AGENT_BINARIES = {"claude": "claude", "codex": "codex", "antigravity": "agy"}
@@ -188,9 +189,33 @@ def _kb_checks(report: Report, kb: Kb) -> None:
     ]
     rows = read_manifest(kb.manifest) if kb.manifest.exists() else []
     report.fact("kb raw files", f"{len(raw)} files, {len(rows)} manifest rows")
+    _domains(report, kb)
     drafts = list(kb.inbox.glob("*.md")) if kb.inbox.is_dir() else []
     if drafts:
         report.check("info", "kb", f"{len(drafts)} inbox drafts not yet turned into notes")
+
+
+def _domains(report: Report, kb: Kb) -> None:
+    """Compare domains in keel.yaml with the folders in kb/docs/, by count, never by name."""
+    docs = kb.kb / "docs"
+    folders = {p.name for p in docs.iterdir() if p.is_dir()} if docs.is_dir() else set()
+    if not kb.config.domains and folders:
+        report.check(
+            "warn",
+            "kb",
+            f"domains: is empty but kb/docs/ has {plural(len(folders), 'folder')}, "
+            "so lint and ingest do not check domain names",
+            "list the folder names in domains: in keel.yaml",
+        )
+        return
+    unlisted = folders - set(kb.config.domains)
+    if unlisted:
+        report.check(
+            "warn",
+            "kb",
+            f"{plural(len(unlisted), 'folder')} in kb/docs/ not in domains:",
+            "add them to domains: in keel.yaml, or move their notes",
+        )
 
 
 def _files(report: Report, kb: Kb) -> None:
@@ -402,6 +427,17 @@ def _git_sync(report: Report, kb: Kb) -> None:
         "git changes",
         f"{len(lines) - new} changed, {new} new",
     )
+    if kb.config.mode == "local":
+        report.check(
+            "info", "git", "mode is local: keel does not run git, so changes stay uncommitted"
+        )
+    elif lines:
+        report.check(
+            "warn",
+            "git",
+            f"{plural(len(lines), 'file')} changed in the KB, not committed or proposed",
+            'keel propose --branch kb/<topic> --summary "..."',
+        )
     code, counts = _run(
         "git", "rev-list", "--left-right", "--count", "HEAD...@{upstream}", cwd=kb.home
     )

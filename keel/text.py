@@ -97,3 +97,8 @@ def conflict_marker_lines(text: str) -> list[int]:
 def slugify(text: str) -> str:
     slug = re.sub(r"[^a-zA-Z0-9]+", "-", text.lower()).strip("-")
     return slug[:_SLUG_CHARS] or "untitled"
+
+
+def plural(count: int, word: str) -> str:
+    """Return "1 file" or "2 files"; every word keel counts takes a plain s."""
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"

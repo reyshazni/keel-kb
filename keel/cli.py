@@ -19,7 +19,7 @@ from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import AGENTS, CONFIG, EXTERNAL_SOURCE, MODES, Config, Doc, Kb, find_home, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_period, find_metrics, metric_query
-from keel.propose import propose, sync, sync_abort, sync_continue
+from keel.propose import propose, switch_mode, sync, sync_abort, sync_continue
 from keel.scaffold import new_doc
 from keel.search import search
 
@@ -368,6 +368,14 @@ def _import(kb: Kb, args: argparse.Namespace) -> int:
         print("Dry run: nothing written. Read the report, then run again with --apply.")
         return 0
     print("\n".join(importer.apply(skip_blocked=args.skip_blocked)))
+    return 0
+
+
+def _mode(kb: Kb, args: argparse.Namespace) -> int:
+    if args.to is None:
+        print(f"mode: {kb.config.mode}")
+        return 0
+    print("\n".join(switch_mode(kb, args.to, force=args.force)))
     return 0
 
 
@@ -741,6 +749,12 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     )
     sub.add_argument("--classification", default="internal", choices=sorted(CLASSES))
     sub.add_argument("--domain", help="put every page in this domain, instead of one per folder")
+
+    sub = command("mode", _mode, "show the mode, or switch between local and git safely")
+    sub.add_argument("to", nargs="?", choices=MODES, help="the mode to switch to")
+    sub.add_argument(
+        "--force", action="store_true", help="switch to local with commits that are not pushed"
+    )
 
     sub = command("sync", _sync, "git mode: merge the team's latest KB into this branch")
     stop = sub.add_mutually_exclusive_group()

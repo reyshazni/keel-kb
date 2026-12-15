@@ -16,7 +16,7 @@ flowchart LR
 |---|---|---|---|
 | `name` | string | `Knowledge base` | Title of `kb/index.md` |
 | `format` | int | `1` | KB format version. `keel init` sets it. Do not edit. keel refuses a newer format and tells you to upgrade keel |
-| `mode` | `git` or `local` | `git` | `git`: changes are diffs you approve and commit, and all frontmatter fields are required. `local`: the agent saves directly with no git, and only `id`, `title`, `summary`, `type`, `status` are required |
+| `mode` | `git` or `local` | `git` | `git`: changes are diffs you approve and commit, and all frontmatter fields are required. `local`: the agent saves directly with no git, and only `id`, `title`, `summary`, `type`, `status` are required. Change it with `keel mode`, see [Switch between local and git](../guides/switch-mode.md) |
 | `agents` | list of `claude`, `codex`, `antigravity` | all 3 | Agents keel writes instructions, skills, and a write guard for. `keel upgrade` writes only these. See [Choose your agents](../guides/agents.md) |
 | `repos` | list of git URLs | `[]` | The team's code repositories. `keel workspace` clones each one next to the KB, in a folder named after the repository |
 | `pii_allow` | list of `path` or `path#rule` | `[]` | Accepts a PII false positive in one file, for one rule or all rules. Paths are relative to `keel.yaml`. `keel ingest`, `keel capture`, `keel import`, and `keel lint` read it. Import and lint print the path to add. The matched value never goes here |

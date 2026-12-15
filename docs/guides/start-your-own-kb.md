@@ -12,6 +12,7 @@ Both modes keep your original files unchanged, stop on conflicts, and cite sourc
 | | Personal | Team |
 |---|---|---|
 | Mode | `local`: the agent saves and tells you what changed | `git`: the agent shows each change, and saves after your yes |
+| Change later | `keel mode git` | `keel mode local` |
 | Needs | keel and an agent | keel, an agent, git, and a private repository on GitHub or GitLab |
 | Where you start the agent | The KB folder | The team folder that holds the KB and the code |
 

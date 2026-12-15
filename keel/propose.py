@@ -1,7 +1,9 @@
 """Team flow for git mode: sync with the team, then commit KB paths on a branch for review."""
 
+import contextlib
 import fnmatch
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,9 +11,10 @@ from pathlib import Path
 from keel.errors import KeelError
 from keel.guard import GENERATED
 from keel.index import build_index
-from keel.kb import Kb
+from keel.kb import CONFIG, MODES, Kb
 from keel.lint import lint
-from keel.text import conflict_marker_lines
+from keel.project import upgrade
+from keel.text import conflict_marker_lines, plural
 
 KB_PATHS = ("kb", "raw", "evals", "registry.yaml")
 # A path git leaves while another operation is open, and the operation's name.
@@ -303,3 +306,117 @@ def sync(kb: Kb) -> list[str]:
         _finish_merge(kb, top, generated, [])
         return [*messages, f"sync done: merged {team}, rebuilt {len(generated)} generated files"]
     return _conflict_report(kb, team, top, notes, others)
+
+
+def _set_mode_line(kb: Kb, mode: str) -> None:
+    """Rewrite only the mode line of keel.yaml, so comments and every other key stay."""
+    path = kb.home / CONFIG
+    text = path.read_text(encoding="utf-8")
+    line = re.compile(r"^mode:[^\n]*$", re.MULTILINE)
+    text = (
+        line.sub(f"mode: {mode}", text, count=1) if line.search(text) else f"{text}mode: {mode}\n"
+    )
+    path.write_text(text, encoding="utf-8")
+
+
+def _unshared_work(kb: Kb) -> list[str]:
+    """List commits that exist only on this computer: not pushed, or on a branch never pushed."""
+    work = []
+    if _ok(kb.home, "rev-parse", "--verify", "-q", "@{upstream}"):
+        ahead = _git(kb.home, "rev-list", "--count", "@{upstream}..HEAD").strip()
+        if ahead != "0":
+            work.append(f"{plural(int(ahead), 'commit')} not pushed")
+    elif "origin" in _git(kb.home, "remote").split():
+        with contextlib.suppress(KeelError):
+            only_here = _git(kb.home, "rev-list", "--count", f"{_team_branch(kb)}..HEAD").strip()
+            if only_here != "0":
+                work.append(f"{plural(int(only_here), 'commit')} on a branch that is not pushed")
+    return work
+
+
+def _back_to_team_branch(kb: Kb) -> str | None:
+    """After a proposal, go back to main, but only when nothing would be left behind."""
+    branch = _git(kb.home, "branch", "--show-current").strip()
+    main = next(
+        (b for b in ("main", "master") if _ok(kb.home, "rev-parse", "--verify", "-q", b)), None
+    )
+    if main is None or branch in {"", main}:
+        return None
+    if _git(kb.home, "status", "--porcelain", "--untracked-files=no", "--", ".").strip():
+        return f"stayed on {branch}: it has changes that are not committed"
+    _git(kb.home, "switch", "-q", main)
+    return f"switched from {branch} to {main}"
+
+
+def _before_switch(kb: Kb, mode: str, *, repo: bool, force: bool) -> list[str]:
+    """Run every check before keel.yaml changes, so a refusal leaves the KB as it was."""
+    if mode == "git":
+        if shutil.which("git") is None:
+            msg = "git not found. Install git first: see the Installation page"
+            raise KeelError(msg)
+        if not repo:
+            _require_identity(kb)
+        return []
+    if not repo:
+        return []
+    work = _unshared_work(kb)
+    if work and not force:
+        msg = (
+            "this KB has work that only exists on this computer: "
+            + ", ".join(work)
+            + ". Push it or run keel propose first, or run keel mode local --force"
+        )
+        raise KeelError(msg)
+    moved = _back_to_team_branch(kb)
+    return [moved] if moved else []
+
+
+def _into_git(kb: Kb, *, repo: bool) -> list[str]:
+    """Start the repository, or list what local mode left uncommitted; then say how to share."""
+    notes = []
+    if not repo:
+        _git(kb.home, "init", "-q", "-b", "main")
+        _git(kb.home, "add", "-A")
+        _git(kb.home, "commit", "-q", "-m", "docs: start the knowledge base in git mode")
+        notes.append("made a git repository with a first commit on main")
+    else:
+        pending = _paths(kb.home, "status", "--porcelain", "--", ".")
+        if pending:
+            notes.append(
+                f"{plural(len(pending), 'file')} changed in local mode or by this switch: "
+                "not committed yet. Send them for review: "
+                'keel propose --branch kb/<topic> --summary "..."'
+            )
+    if "origin" not in _git(kb.home, "remote").split():
+        notes.append(
+            "To share it: create an empty private repository, then run "
+            "git remote add origin <url> and git push -u origin main"
+        )
+    return notes
+
+
+def switch_mode(kb: Kb, mode: str, *, force: bool = False) -> list[str]:
+    """Change mode in keel.yaml, refresh the files keel manages, and set up or leave git safely."""
+    if mode not in MODES:
+        msg = f"mode must be one of {', '.join(MODES)}"
+        raise KeelError(msg)
+    if kb.config.mode == mode:
+        return [f"already in mode {mode}"]
+    repo = shutil.which("git") is not None and _ok(kb.home, "rev-parse", "--show-toplevel")
+    notes = _before_switch(kb, mode, repo=repo, force=force)
+    _set_mode_line(kb, mode)
+    changed = upgrade(Kb.load(kb.home), check=False)
+    notes.append(f"mode: {mode}. Updated {plural(len(changed), 'file')} keel manages")
+    if mode == "git":
+        notes += _into_git(kb, repo=repo)
+        errors = len(lint(Kb.load(kb.home)).errors)
+        if errors:
+            notes.append(
+                f"keel lint finds {plural(errors, 'error')}: git mode needs more fields per note "
+                "(owner, sources, review dates). Run keel lint, and ask your agent to fill them"
+            )
+        return notes
+    if repo:
+        notes.append("keel no longer runs git here. Your changes stay in the folder, not committed")
+        notes.append("mode is in keel.yaml: if you commit it, it changes for your teammates too")
+    return notes
