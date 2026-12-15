@@ -41,6 +41,7 @@ MANIFEST_HEADER = (
     "source_modified",
 )
 IMAGE_MODES = ("link", "describe", "drop")
+_MODEL_NOTE = "<!-- Image descriptions below were written by a model. Check them. -->"
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,14 @@ def upgrade_manifest(kb: Kb) -> None:
     """Give an older MANIFEST.csv today's columns, keep extra ones, and never lose a row."""
     if not kb.manifest.exists():
         return
+    rows, header = _read_manifest(kb)
+    fields = MANIFEST_HEADER + tuple(c for c in header if c not in MANIFEST_HEADER)
+    if header != fields:
+        _rewrite_manifest(kb, rows, fields)
+
+
+def _read_manifest(kb: Kb) -> tuple[list[dict[str, str]], tuple[str, ...]]:
+    """Return the manifest's rows and header, or refuse a manifest with no header line."""
     with kb.manifest.open(newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         rows, header = list(reader), tuple(reader.fieldnames or ())
@@ -79,9 +88,11 @@ def upgrade_manifest(kb: Kb) -> None:
             f"then run again: {','.join(MANIFEST_HEADER)}"
         )
         raise KeelError(msg)
-    fields = MANIFEST_HEADER + tuple(c for c in header if c not in MANIFEST_HEADER)
-    if header == fields:
-        return
+    return rows, header
+
+
+def _rewrite_manifest(kb: Kb, rows: list[dict[str, str]], fields: tuple[str, ...]) -> None:
+    """Write the manifest with these columns through a temp file, so a failure keeps the old one."""
     tmp = kb.manifest.with_name(f".{kb.manifest.name}.tmp")
     try:
         with tmp.open("w", newline="", encoding="utf-8") as f:
@@ -250,42 +261,56 @@ class Gate:
     # Where the input lands, for the pii_allow entries in keel.yaml.
     rels: tuple[str, ...] = ()
 
+    def action(self, finding: Finding) -> str:
+        """Return block, mask, or warn for a finding in this input; the rule's action by default."""
+        wanted = "mask" if self.mask_warnings and finding.level == "warn" else finding.action
+        if wanted == "mask" and self.keeps_original and finding.level == "error":
+            return "block"  # the original would still hold the secret in raw/
+        return wanted if self.can_mask or wanted != "mask" else "warn"
+
+    def by_action(self, findings: "Iterable[Finding]") -> dict[str, list[Finding]]:
+        grouped: dict[str, list[Finding]] = {}
+        for finding in findings:
+            grouped.setdefault(self.action(finding), []).append(finding)
+        return grouped
+
+
+def _first_findings(kb: Kb, chunks: "Iterable[str]", rels: tuple[str, ...]) -> list[Finding]:
+    """Scan each chunk and keep the first finding of each rule label."""
+    labels: dict[str, Finding] = {}
+    for chunk in chunks:
+        labels.update({f.label: f for f in kb.pii_scan(chunk, *rels) if f.label not in labels})
+    return list(labels.values())
+
+
+def _refuse(what: str, blocked: list[Finding]) -> None:
+    """Raise for blocked findings, pointing at the keychain when one is a secret."""
+    if not blocked:
+        return
+    msg = (
+        f"blocked: {what} contains possible {', '.join(f.label for f in blocked)}. Keep it in its"
+        " system of record and add a pointer card instead (keel new source ...)."
+    )
+    if any(f.secret for f in blocked):
+        msg += f" {KEYCHAIN_HINT}"
+    raise KeelError(msg)
+
 
 def _pii_gate(
     kb: Kb, text: str, what: str, gate: Gate, more: "Iterable[str]" = ()
 ) -> tuple[str, list[str]]:
     """Apply each rule's action to text, and scan `more` (such as the original) without masking."""
-
-    def action(finding: Finding) -> str:
-        wanted = "mask" if gate.mask_warnings and finding.level == "warn" else finding.action
-        if wanted == "mask" and gate.keeps_original and finding.level == "error":
-            return "block"  # the original would still hold the secret in raw/
-        return wanted if gate.can_mask or wanted != "mask" else "warn"
-
-    labels: dict[str, Finding] = {}
-    for chunk in itertools.chain([text], more):
-        labels.update({f.label: f for f in kb.pii_scan(chunk, *gate.rels) if f.label not in labels})
-    found = [(f, action(f)) for f in labels.values()]
-    blocked = [f.label for f, act in found if act == "block"]
-    if blocked:
-        msg = (
-            f"blocked: {what} contains possible {', '.join(blocked)}. Keep it in its system "
-            "of record and add a pointer card instead (keel new source ...)."
-        )
-        if any(f.secret for f, act in found if act == "block"):
-            msg += f" {KEYCHAIN_HINT}"
-        raise KeelError(msg)
+    acts = gate.by_action(_first_findings(kb, itertools.chain([text], more), gate.rels))
+    _refuse(what, acts.get("block", []))
     output = []
-    masked = {f.label for f, act in found if act == "mask"}
+    masked = {f.label for f in acts.get("mask", [])}
     if masked:
         text = kb.pii.mask(text, masked)
         where = "; raw/ keeps the original" if gate.keeps_original else ""
         output.append(f"masked {', '.join(sorted(masked))} in {what}{where}")
-    warned = [f.label for f, act in found if act == "warn"]
-    if warned:
-        output.append(
-            f"WARNING: {what} may contain {', '.join(warned)}. Review before writing docs."
-        )
+    if "warn" in acts:
+        warned = ", ".join(f.label for f in acts["warn"])
+        output.append(f"WARNING: {what} may contain {warned}. Review before writing docs.")
     return text, output
 
 
@@ -318,7 +343,7 @@ def _check_card(kb: Kb, card: Path, original: Original, table: str) -> None:
 
 
 def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> list[str]:
-    src, domain = original.path, original.domain
+    src = original.path
     card = kb.kb / "data-dictionary" / f"data-{table.replace('_', '-')}.md"
     _check_card(kb, card, original, table)
     raw = _raw_dest(kb, original)
@@ -332,13 +357,20 @@ def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> 
     if card.exists():
         return [*output, f"table {table} reloaded ({rows} rows); card exists: {kb.rel(card)}"]
     card.parent.mkdir(parents=True, exist_ok=True)
-    frontmatter = [
+    meta = _card_meta(kb, original, table, sheet, raw)
+    card.write_text("\n".join(meta + _card_body(table, kb.rel(raw), columns, rows)), "utf-8")
+    return [*output, f"loaded table {table} ({rows} rows). Draft card: {kb.rel(card)}"]
+
+
+def _card_meta(kb: Kb, original: Original, table: str, sheet: str | None, raw: Path) -> list[str]:
+    """Return the frontmatter lines of a new data-dictionary card."""
+    return [
         "---",
         f"id: data-{table.replace('_', '-')}",
-        f"title: {src.stem} (table)",
+        f"title: {original.path.stem} (table)",
         "summary: TODO one line, what this table answers",
         "type: data-dictionary",
-        f"domain: {domain}",
+        f"domain: {original.domain}",
         "owner: TODO",
         "status: draft",
         f"classification: {original.classification}",
@@ -350,11 +382,15 @@ def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> 
         "aliases: []",
         "---",
     ]
-    body = [
+
+
+def _card_body(table: str, source: str, columns: db.Columns, rows: int) -> list[str]:
+    """Return the body lines of a new data-dictionary card: one TODO row per column."""
+    return [
         "",
         f"# {table} : data dictionary",
         "",
-        f"Loaded from `{kb.rel(raw)}` ({rows} rows). Query with `{_sql_example(table)}`.",
+        f"Loaded from `{source}` ({rows} rows). Query with `{_sql_example(table)}`.",
         "",
         "| column | type | meaning (TODO) |",
         "|---|---|---|",
@@ -365,54 +401,71 @@ def _ingest_table(kb: Kb, original: Original, sheet: str | None, table: str) -> 
         "- TODO: question -> SQL that answers it",
         "",
     ]
-    card.write_text("\n".join(frontmatter + body), encoding="utf-8")
-    return [*output, f"loaded table {table} ({rows} rows). Draft card: {kb.rel(card)}"]
 
 
 def _sql_example(table: str) -> str:
     return f'keel sql "select ... from {table}"'  # noqa: S608
 
 
-def _ingest_document(kb: Kb, original: Original) -> list[str]:
-    src, domain = original.path, original.domain
-    converted = _to_markdown(kb, src, original.images)
+def _convert(kb: Kb, original: Original) -> Converted:
+    converted = _to_markdown(kb, original.path, original.images)
     if converted is None:
         msg = 'no converter found. Install one: uv tool install "keel-kb[ingest]"'
         raise KeelError(msg)
-    markdown, tool, images, base = converted
+    return converted
+
+
+def _ingest_document(kb: Kb, original: Original) -> list[str]:
+    src, stem = original.path, slugify(original.path.stem)
+    markdown, tool, images, base = _convert(kb, original)
     raw = _raw_dest(kb, original)
-    draft = kb.inbox / f"{slugify(src.stem)}.md"
-    gate = Gate(
-        keeps_original=True,
-        mask_warnings=original.mask_warnings,
-        rels=(kb.rel(raw), kb.rel(draft)),
-    )
+    rels = (kb.rel(raw), kb.rel(kb.inbox / f"{stem}.md"))
+    gate = Gate(keeps_original=True, mask_warnings=original.mask_warnings, rels=rels)
     # The converter drops comments and hidden text, but raw/ keeps them.
     original_text = () if tool == "copy" else _text_chunks(src)
     markdown, output = _pii_gate(kb, markdown, src.name, gate, original_text)
     output.append(_store_raw(kb, original, raw))
+    markdown, notes = _place_images(kb, original, raw, (markdown, tool, images, base))
+    header = (
+        f"<!-- DRAFT from {kb.rel(raw)} via {tool} on {today().isoformat()}. Rewrite into "
+        f"kb/docs/{original.domain}/ with frontmatter, then delete this draft. -->\n\n"
+    )
+    draft = _draft_path(kb, stem, header + markdown)
+    if draft.exists():
+        return [*output, *notes, f"draft unchanged: {kb.rel(draft)}"]
+    draft.write_text(header + markdown, encoding="utf-8")
+    words = len(markdown.split())
+    return [*output, *notes, f"draft ({words} words, via {tool}): {kb.rel(draft)}"]
+
+
+def _place_images(
+    kb: Kb, original: Original, raw: Path, converted: Converted
+) -> tuple[str, list[str]]:
+    """Store extracted images beside the raw original, and say what happened to the images."""
+    markdown, tool, images, base = converted
+    notes = []
     if images and original.images != "drop":
         markdown = relink_images(markdown, _store_images(kb, raw, images, base, original))
-        output.append(
+        notes.append(
             f"stored {len(images)} images in {kb.rel(raw.parent / (raw.stem + '.assets'))}"
         )
     if original.images == "describe" and tool == "docling":
-        markdown = (
-            "<!-- Image descriptions below were written by a model. Check them. -->\n\n" + markdown
-        )
-    if original.images != "drop" and tool == "markitdown" and src.suffix.lower() != ".txt":
-        output.append("images: markitdown does not extract them. Install docling for --images")
-    header = (
-        f"<!-- DRAFT from {kb.rel(raw)} via {tool} on {today().isoformat()}. Rewrite into "
-        f"kb/docs/{domain}/ with frontmatter, then delete this draft. -->\n\n"
-    )
-    n = 2
-    while draft.exists():
-        if draft.read_text(encoding="utf-8", errors="replace") == header + markdown:
-            return [*output, f"draft unchanged: {kb.rel(draft)}"]
-        draft, n = kb.inbox / f"{slugify(src.stem)}-{n}.md", n + 1
-    draft.write_text(header + markdown, encoding="utf-8")
-    return [*output, f"draft ({len(markdown.split())} words, via {tool}): {kb.rel(draft)}"]
+        markdown = f"{_MODEL_NOTE}\n\n{markdown}"
+    if (
+        original.images != "drop"
+        and tool == "markitdown"
+        and original.path.suffix.lower() != ".txt"
+    ):
+        notes.append("images: markitdown does not extract them. Install docling for --images")
+    return markdown, notes
+
+
+def _draft_path(kb: Kb, stem: str, text: str) -> Path:
+    """Pick the inbox path: a draft that already holds this text, else the first free -2, -3."""
+    draft, n = kb.inbox / f"{stem}.md", 2
+    while draft.exists() and draft.read_text(encoding="utf-8", errors="replace") != text:
+        draft, n = kb.inbox / f"{stem}-{n}.md", n + 1
+    return draft
 
 
 def capture(kb: Kb, text: str, title: str, author: str, via: str = "agent chat") -> Path:
