@@ -1,23 +1,30 @@
-"""Persistent BM25 search index in stdlib sqlite3 FTS5, rebuilt by keel index (docs/adr/0008)."""
+"""BM25F search in stdlib sqlite3 FTS5: an index file built by keel index, else one in memory."""
 
-import math
 import sqlite3
 from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
-from keel.kb import Doc, Kb
+from keel.kb import Doc, Kb, SearchSettings
 from keel.text import tokenize
 
 FILE = "search.sqlite"
-# Column weights for bm25(), in column order: id, title, aliases, summary, body.
-BM25_WEIGHTS = (3.0, 5.0, 4.0, 3.0, 1.0)
+# Raised when the table changes, so keel reads no index file in an older layout.
+SCHEMA_VERSION = 3
 _TOKENIZER = "unicode61 remove_diacritics 0 tokenchars '-./_'"
 _SCHEMA = (
-    "CREATE VIRTUAL TABLE notes USING fts5("
-    f'id, title, aliases, summary, body, path UNINDEXED, domain UNINDEXED, tokenize="{_TOKENIZER}")'
+    "CREATE VIRTUAL TABLE notes USING fts5(id, title, aliases, summary, body, path UNINDEXED, "
+    f'domain UNINDEXED, status UNINDEXED, tokenize="{_TOKENIZER}")'
 )
+
+
+@dataclass(frozen=True)
+class Scope:
+    """Which docs a search may return."""
+
+    domain: str | None
+    include_inactive: bool
 
 
 def _tokens(text: str) -> str:
@@ -33,27 +40,15 @@ def _key(kb: Kb, path: Path) -> str:
 
 
 def _match(terms: Iterable[str]) -> str:
-    """Return an FTS5 query that matches any term as a token prefix."""
-    return " OR ".join('"{}"*'.format(t.replace('"', '""')) for t in terms)
+    """Return an FTS5 query that matches any term as a token prefix; several words make a phrase."""
+    # Prefix match stands in for a stemmer in every language (docs/adr/0013).
+    phrases = (_tokens(t).replace('"', '""') for t in terms)
+    return " OR ".join(f'"{p}"*' for p in phrases if p)
 
 
-def idf(doc_freq: int, total: int) -> float:
-    """Return BM25 idf scaled so a term in one doc weighs 1 and a term in every doc nearly 0."""
-
-    def raw(df: int) -> float:
-        return math.log(1 + (total - df + 0.5) / (df + 0.5))
-
-    return raw(doc_freq) / raw(1) if total > 1 else 1.0
-
-
-def build(kb: Kb, docs: list[Doc]) -> None:
-    """Write .index/search.sqlite from scratch, then swap it in, so readers never see half."""
-    kb.index_dir.mkdir(exist_ok=True)
-    target = kb.index_dir / FILE
-    tmp = target.with_suffix(".tmp")
-    tmp.unlink(missing_ok=True)
+def _rows(kb: Kb, docs: list[Doc]) -> list[tuple[str, ...]]:
     glossary = kb.glossary_path.resolve()
-    rows = [
+    return [
         (
             _tokens(d.id),
             _tokens(d.field("title")),
@@ -62,34 +57,63 @@ def build(kb: Kb, docs: list[Doc]) -> None:
             _tokens(d.body),
             _key(kb, d.path),
             d.field("domain"),
+            d.status,
         )
         for d in docs
         if d.path.resolve() != glossary
     ]
+
+
+def _fill(con: sqlite3.Connection, rows: list[tuple[str, ...]]) -> None:
+    con.execute(_SCHEMA)
+    con.executemany("INSERT INTO notes VALUES (?, ?, ?, ?, ?, ?, ?, ?)", rows)
+    con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+
+def build(kb: Kb, docs: list[Doc]) -> None:
+    """Write .index/search.sqlite from scratch, then swap it in, so readers never see half."""
+    kb.index_dir.mkdir(exist_ok=True)
+    target = kb.index_dir / FILE
+    tmp = target.with_suffix(".tmp")
+    tmp.unlink(missing_ok=True)
     with closing(sqlite3.connect(tmp)) as con, con:
-        con.execute(_SCHEMA)
-        con.executemany("INSERT INTO notes VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+        _fill(con, _rows(kb, docs))
     tmp.replace(target)
 
 
-def _indexed_paths(path: Path) -> set[str] | None:
-    """Return the doc paths the index holds, or None when it cannot be read."""
+def _contents(path: Path) -> tuple[int, set[str]] | None:
+    """Return the layout version and the doc paths of an index file, or None if unreadable."""
     try:
         with closing(sqlite3.connect(path)) as con:
-            return {p for (p,) in con.execute("SELECT path FROM notes")}
+            version = con.execute("PRAGMA user_version").fetchone()[0]
+            return version, {p for (p,) in con.execute("SELECT path FROM notes")}
     except sqlite3.Error:
         return None
 
 
+# BM25F over id, title, aliases, summary, body; inactive docs scaled down (docs/adr/0013).
+_RANK = (
+    "SELECT path, -bm25(notes, ?, ?, ?, ?, 1.0)"
+    " * (CASE WHEN status IN ('deprecated', 'superseded') THEN ? ELSE 1 END) AS score"
+    " FROM notes WHERE notes MATCH ? AND (? = '' OR domain = ?) AND (? OR status != 'archived')"
+    " ORDER BY score DESC, path LIMIT ?"
+)
+
+
+def _params(match: str, limit: int, scope: Scope, rank: SearchSettings) -> list[object]:
+    weights = [rank.id_weight, rank.title_weight, rank.alias_weight, rank.summary_weight]
+    domain = scope.domain or ""
+    return [*weights, rank.inactive_factor, match, domain, domain, scope.include_inactive, limit]
+
+
 @dataclass(frozen=True)
 class SearchIndex:
-    path: Path
+    con: sqlite3.Connection
     root: Path
-    total: int
 
     @classmethod
     def open(cls, kb: Kb) -> "SearchIndex | None":
-        """Return the index when it holds exactly the current docs, each older than the index."""
+        """Return the index file when it holds exactly the current docs, each older than it."""
         path = kb.index_dir / FILE
         if not path.is_file():
             return None
@@ -98,22 +122,26 @@ class SearchIndex:
         if any(p.stat().st_mtime > built for p in docs):
             return None
         current = {_key(kb, p) for p in docs}
-        return cls(path, kb.root, len(docs)) if _indexed_paths(path) == current else None
+        if _contents(path) != (SCHEMA_VERSION, current):
+            return None
+        return cls(sqlite3.connect(path), kb.root)
 
-    def candidates(self, terms: list[str], limit: int, domain: str | None) -> list[Path]:
-        """Return the best-ranked doc paths for any of the terms, by weighted BM25."""
-        sql = "SELECT path FROM notes WHERE notes MATCH ?"
-        params: list[str | int] = [_match(terms)]
-        if domain:
-            sql += " AND domain = ?"
-            params.append(domain)
-        weights = ", ".join(str(w) for w in BM25_WEIGHTS)
-        sql += f" ORDER BY bm25(notes, {weights}) LIMIT ?"
-        params.append(limit)
-        with closing(sqlite3.connect(self.path)) as con:
-            return [self.root / p for (p,) in con.execute(sql, params).fetchall()]
+    @classmethod
+    def memory(cls, kb: Kb) -> "SearchIndex":
+        """Index every doc in memory, for a KB whose index file is missing or out of date."""
+        con = sqlite3.connect(":memory:")
+        _fill(con, _rows(kb, [Doc.load(p) for p in kb.search_paths()]))
+        return cls(con, kb.root)
 
-    def doc_freq(self, terms: list[str]) -> dict[str, int]:
-        sql = "SELECT count(*) FROM notes WHERE notes MATCH ?"
-        with closing(sqlite3.connect(self.path)) as con:
-            return {t: con.execute(sql, [_match([t])]).fetchone()[0] for t in terms}
+    def close(self) -> None:
+        self.con.close()
+
+    def rank(
+        self, terms: list[str], limit: int, scope: Scope, rank: SearchSettings
+    ) -> list[tuple[Path, float]]:
+        """Return the best docs for any of the terms with their BM25F score, best first."""
+        match = _match(terms)
+        if not match:
+            return []
+        rows = self.con.execute(_RANK, _params(match, limit, scope, rank)).fetchall()
+        return [(self.root / p, s) for p, s in rows]

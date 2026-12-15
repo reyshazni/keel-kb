@@ -1,13 +1,12 @@
-"""Keyword search: weighted fields, glossary aliases, and merged queries."""
+"""Keyword search: BM25F over weighted fields, glossary aliases, and merged queries."""
 
-import re
+from contextlib import closing
 from dataclasses import dataclass, replace
 
-from keel.fts import SearchIndex, idf
-from keel.kb import Doc, Kb, SearchSettings
-from keel.text import fold, is_cjk, term_pattern, tokenize, word_pattern
+from keel.fts import Scope, SearchIndex
+from keel.kb import Doc, Kb
+from keel.text import fold, is_cjk, tokenize, word_pattern
 
-INACTIVE = frozenset({"deprecated", "superseded"})
 SNIPPET_CHARS = 180
 SNIPPETS_PER_HIT = 2
 
@@ -36,17 +35,16 @@ def _mentions(text: str, name: str) -> bool:
     return name in text if is_cjk(name) else word_pattern(name).search(text) is not None
 
 
-def _is_query_term(token: str, stopwords: frozenset[str]) -> bool:
-    """Keep a token unless it is a stopword, a lone Latin letter, or only punctuation."""
-    meaningful = len(token) > 1 or is_cjk(token)
-    return meaningful and token not in stopwords and any(c.isalnum() for c in token)
+def _is_query_term(token: str) -> bool:
+    """Keep a token unless it is a lone Latin letter: BM25 idf already weighs common words down."""
+    return len(token) > 1 or is_cjk(token)
 
 
 def expand_terms(kb: Kb, query: str) -> list[list[str]]:
     """Return one term group per query token, plus one per glossary row the query names."""
     lowered = fold(query)
     tokens = dict.fromkeys(tokenize(lowered))
-    groups = [[t] for t in tokens if _is_query_term(t, kb.stopwords)]
+    groups = [[t] for t in tokens if _is_query_term(t)]
     return groups + _glossary_groups(kb, lowered)
 
 
@@ -58,78 +56,6 @@ def _glossary_groups(kb: Kb, lowered: str) -> list[list[str]]:
         if any(_mentions(lowered, n) for n in names if n):
             groups.append(names)
     return groups
-
-
-def _weighted_fields(doc: Doc, rank: SearchSettings) -> list[tuple[str, float]]:
-    return [
-        (fold(doc.field("title")), rank.title_weight),
-        (fold(doc.field("summary")), rank.summary_weight),
-        (fold(" ".join(doc.items("aliases"))), rank.alias_weight),
-        (fold(doc.id), rank.id_weight),
-    ]
-
-
-def _term_hits(pattern: re.Pattern[str], doc: Doc, body: str, rank: SearchSettings) -> float:
-    """Count field matches times the field weight, plus body matches up to a cap."""
-    fields = _weighted_fields(doc, rank)
-    hits = sum(weight * len(pattern.findall(text)) for text, weight in fields)
-    return hits + min(len(pattern.findall(body)), rank.body_hit_cap)
-
-
-def _score(
-    doc: Doc, groups: list[list[str]], weights: dict[str, float], rank: SearchSettings
-) -> float:
-    """Score field matches per term, weighted by term rarity, plus a bonus for covering groups."""
-    body = fold(doc.body)
-    score, covered, possible = 0.0, 0.0, 0.0
-    for group in groups:
-        group_weight = max(weights.get(t, 1.0) for t in group)
-        possible += group_weight
-        group_score = sum(
-            weights.get(t, 1.0) * _term_hits(term_pattern(t), doc, body, rank) for t in group
-        )
-        if group_score:
-            covered += group_weight
-            score += group_score
-    if not score:
-        return 0.0
-    score += rank.coverage_weight * len(groups) * (covered / possible) ** 2 if possible else 0.0
-    return score * rank.inactive_factor if doc.status in INACTIVE else score
-
-
-@dataclass(frozen=True)
-class _Scope:
-    """Which docs a search may return."""
-
-    domain: str | None
-    include_inactive: bool
-
-
-def _candidates(
-    kb: Kb, terms: list[str], domain: str | None, index: SearchIndex | None
-) -> tuple[list[Doc], dict[str, float]]:
-    """Return the docs worth scoring and an idf weight per term, from the index or a file scan."""
-    if index is not None:
-        docs = [
-            Doc.load(p)
-            for p in index.candidates(terms, kb.config.search.candidates, domain)
-            if p.is_file()
-        ]
-        freq, total = index.doc_freq(terms), index.total
-    else:
-        docs, freq, total = _scan(kb, terms)
-    return docs, {t: idf(max(freq.get(t, 0), 1), total) for t in terms}
-
-
-def _scan(kb: Kb, terms: list[str]) -> tuple[list[Doc], dict[str, int], int]:
-    """Load every doc, for a KB without a current search index, and count the docs per term."""
-    docs = [Doc.load(p) for p in kb.search_paths()]
-    return docs, _doc_freq(docs, terms), len(docs)
-
-
-def _doc_freq(docs: list[Doc], terms: list[str]) -> dict[str, int]:
-    texts = [fold(d.text) for d in docs]
-    return {t: sum(1 for text in texts if term_pattern(t).search(text)) for t in terms}
 
 
 def _snippets(doc: Doc, terms: list[str]) -> list[Snippet]:
@@ -144,12 +70,6 @@ def _snippets(doc: Doc, terms: list[str]) -> list[Snippet]:
             ranked.append((-hits, number, line.strip()[:SNIPPET_CHARS], heading))
     best = sorted(ranked)[:SNIPPETS_PER_HIT]
     return [Snippet(number, text, under) for _, number, text, under in best]
-
-
-def _in_scope(doc: Doc, domain: str | None, *, include_inactive: bool) -> bool:
-    if domain and doc.field("domain") != domain:
-        return False
-    return include_inactive or doc.status != "archived"
 
 
 def _hit(kb: Kb, doc: Doc, score: float, terms: list[str]) -> Hit:
@@ -174,22 +94,22 @@ def search(
     *,
     include_inactive: bool = False,
 ) -> list[Hit]:
-    scope = _Scope(domain, include_inactive)
-    return _search(kb, query, n or kb.config.search.results, scope, SearchIndex.open(kb))
+    scope = Scope(domain, include_inactive)
+    with closing(_index(kb)) as index:
+        return _search(kb, query, n or kb.config.search.results, scope, index)
 
 
-def _search(kb: Kb, query: str, n: int, scope: _Scope, index: SearchIndex | None) -> list[Hit]:
-    """Rank the docs for one query; only the top n get snippets, which cost a pass per doc."""
-    groups = expand_terms(kb, query)
-    if not groups:
+def _index(kb: Kb) -> SearchIndex:
+    return SearchIndex.open(kb) or SearchIndex.memory(kb)
+
+
+def _search(kb: Kb, query: str, n: int, scope: Scope, index: SearchIndex) -> list[Hit]:
+    """Rank the docs for one query by BM25F; only the top n are read, for their snippets."""
+    terms = sorted({t for group in expand_terms(kb, query) for t in group})
+    if not terms:
         return []
-    terms = sorted({t for group in groups for t in group})
-    docs, weights = _candidates(kb, terms, scope.domain, index)
-    rank = kb.config.search
-    docs = [d for d in docs if _in_scope(d, scope.domain, include_inactive=scope.include_inactive)]
-    scored = [(round(score, 1), d) for d in docs if (score := _score(d, groups, weights, rank))]
-    scored.sort(key=lambda pair: (-pair[0], pair[1].id))
-    return [_hit(kb, doc, score, terms) for score, doc in scored[:n]]
+    ranked = index.rank(terms, n, scope, kb.config.search)
+    return [_hit(kb, Doc.load(path), score, terms) for path, score in ranked if path.is_file()]
 
 
 def search_many(
@@ -202,14 +122,19 @@ def search_many(
 ) -> list[Hit]:
     """Search each query, then merge the lists by reciprocal rank fusion."""
     n = n or kb.config.search.results
-    scope, index = _Scope(domain, include_inactive), SearchIndex.open(kb)
-    if len(queries) == 1:
-        return _search(kb, queries[0], n, scope, index)
+    scope = Scope(domain, include_inactive)
+    with closing(_index(kb)) as index:
+        lists = [_search(kb, query, n, scope, index) for query in queries]
+    return lists[0] if len(lists) == 1 else _fuse(lists, n, kb.config.search.rrf_k)
+
+
+def _fuse(lists: list[list[Hit]], n: int, rrf_k: int) -> list[Hit]:
+    """Merge ranked lists: rank r in one list adds 1 / (rrf_k + r) to the doc."""
     fused: dict[str, float] = {}
     best: dict[str, Hit] = {}
-    for query in queries:
-        for rank, hit in enumerate(_search(kb, query, n, scope, index)):
-            fused[hit.id] = fused.get(hit.id, 0.0) + 1 / (kb.config.search.rrf_k + rank)
+    for hits in lists:
+        for rank, hit in enumerate(hits):
+            fused[hit.id] = fused.get(hit.id, 0.0) + 1 / (rrf_k + rank)
             best[hit.id] = _stronger(best.get(hit.id), hit)
     ranked = sorted(fused, key=lambda doc_id: (-fused[doc_id], doc_id))
     return [best[doc_id] for doc_id in ranked[:n]]

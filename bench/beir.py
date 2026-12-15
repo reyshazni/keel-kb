@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from bench.stats import mean_ci, paired_p
-from keel.text import CJK, STOPWORDS_BY_LANG, cjk_bigrams
+from keel.text import CJK, cjk_bigrams
 
 REPO = Path(__file__).resolve().parent.parent
 WORK = REPO / "bench" / ".work"
@@ -67,7 +67,6 @@ def make_kit(root: Path, docs: Corpus, lang: str = "en") -> Path:
             (folder / f"{doc_id}.md").write_text(
                 f"---\n{frontmatter}\n---\n\n# {name}\n\n{body}\n", encoding="utf-8"
             )
-    lang = lang if lang in STOPWORDS_BY_LANG else "en"
     config = f"name: bench\nmode: local\nlanguages: [{lang}]\npii_packs: [default]\n"
     (kit / "keel.yaml").write_text(config)
     return kit

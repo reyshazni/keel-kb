@@ -327,9 +327,10 @@ def _index(report: Report, kb: Kb) -> None:
 def _search_index(report: Report, kb: Kb) -> None:
     if not (kb.index_dir / FILE).is_file():
         report.check("warn", "index", "no search index, so search scans every file", "keel index")
-    elif SearchIndex.open(kb) is None:
+    elif (index := SearchIndex.open(kb)) is None:
         report.check("warn", "index", "search index is older than the notes", "keel index")
     else:
+        index.close()
         report.check("ok", "index", "search index is current")
 
 

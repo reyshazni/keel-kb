@@ -50,7 +50,10 @@ class SearchEdgeTest(TempKb):
         moved = Path(self.tmp.name) / "moved"
         shutil.move(self.home, moved)
         self.home = moved
-        self.assertIsNotNone(SearchIndex.open(Kb.load(moved)))
+        index = SearchIndex.open(Kb.load(moved))
+        self.assertIsNotNone(index)
+        if index:
+            index.close()
         self.assertEqual(self.ids("soap"), ["ops-bike-wash"])
         old = moved / "kb" / "docs" / "ops-bike-wash.md"
         old.rename(old.with_name("ops-cleaning.md"))

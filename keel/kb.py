@@ -16,7 +16,6 @@ from keel.agents import AGENTS
 from keel.errors import KeelError
 from keel.frontmatter import Meta, as_list, parse_frontmatter
 from keel.pii import ACTIONS, MASK_STYLES, Finding, Level, Masking, PiiScanner, load_pii
-from keel.text import STOPWORDS_BY_LANG
 
 PACKAGE = Path(__file__).resolve().parent
 CONFIG = "keel.yaml"
@@ -115,15 +114,13 @@ class SearchSettings:
     """How keel search ranks, each read from the search: block of keel.yaml."""
 
     results: int = 5  # hits shown when -n is not given
-    weak_score: float = 6  # a hit below this score is marked weak
+    weak_score: float = 5  # a hit below this BM25F score is marked weak
     rrf_k: int = 60  # merging --also queries: rank r in one list adds 1 / (rrf_k + r)
-    candidates: int = 200  # docs the index hands to the scorer per search
+    # BM25F field weights: a match in the field counts this many body matches (docs/adr/0013).
     title_weight: float = 5
     alias_weight: float = 4
     summary_weight: float = 3
     id_weight: float = 3
-    body_hit_cap: int = 5  # body matches of one term that count, so long docs do not win by size
-    coverage_weight: float = 4  # bonus for a doc that matches every part of the question
     inactive_factor: float = 0.3  # score multiplier for deprecated and superseded docs
 
     @classmethod
@@ -402,11 +399,6 @@ class Kb:
     def template_kinds(self) -> list[str]:
         folders = (self.home / "templates", PACKAGE / "templates")
         return sorted({p.stem for d in folders if d.is_dir() for p in d.glob("*.md")})
-
-    @cached_property
-    def stopwords(self) -> frozenset[str]:
-        empty: frozenset[str] = frozenset()
-        return empty.union(*(STOPWORDS_BY_LANG.get(lang, empty) for lang in self.config.languages))
 
     @cached_property
     def pii(self) -> PiiScanner:

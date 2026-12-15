@@ -4,34 +4,13 @@ import re
 import unicodedata
 from functools import lru_cache
 
-# To add a language, add a line here (https://reyshazni.github.io/keel-kb/guides/customize/).
-STOPWORDS_BY_LANG: dict[str, frozenset[str]] = {
-    "en": frozenset(
-        (
-            "a an the of to in on for and or is are be with how what when who which do does can "
-            "i we our my at by from as it this that"
-        ).split()
-    ),
-    "es": frozenset(
-        (
-            "el la los las un una de del al y o en con por para que qué como cómo cuando cuándo "
-            "quien quién es son se lo su sus mi"
-        ).split()
-    ),
-    "id": frozenset(
-        (
-            "yang dan di ke dari untuk dengan atau ini itu apa bagaimana kapan siapa adalah ada "
-            "pada tidak kalau jika gimana gak ga nya"
-        ).split()
-    ),
-}
-
 _CJK_RANGES = "\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
 CJK = re.compile(f"[{_CJK_RANGES}]+")
 _CJK_SPLIT = re.compile(f"([{_CJK_RANGES}]+)")
 _HIRAGANA = re.compile("^[\u3040-\u309f]+$")
 _CJK_FUNCTION_CHARS = frozenset("的是在了吗呢么什哪里个这那有和与也就都")
-_WORD = re.compile(r"[\w/.-]+")
+# A word may hold - . / inside but not at its ends, as at a UAX #29 word break.
+_WORD = re.compile(r"\w+(?:[/.-]\w+)*")
 # A combining mark on a Latin letter (U+0000 to U+024F). Marks on kana and other scripts stay.
 _LATIN_MARK = re.compile(
     r"([\x00-\u024f])[\u0300-\u036f\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]+"

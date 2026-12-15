@@ -46,9 +46,10 @@ class AlsoQueriesTest(unittest.TestCase):
     def test_other_words_find_the_note_the_question_misses(self) -> None:
         kb = Kb.load(DEMO)
         question = "we are running low on brake pads"
-        alone = [hit.id for hit in search_many(kb, [question], n=3)]
+        alone = search_many(kb, [question], n=3)
         merged = search_many(kb, [question, "reorder part stock", "order from supplier"], n=3)
-        self.assertNotIn("operations-order-stock-from-a-supplier", alone)
+        self.assertNotEqual(alone[0].id, "operations-order-stock-from-a-supplier")
+        self.assertTrue(all(hit.weak for hit in alone))
         self.assertEqual(merged[0].id, "operations-order-stock-from-a-supplier")
         self.assertFalse(merged[0].weak)
 
