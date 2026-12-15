@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.0.4 (2026-12-15)
 
 - `keel propose --summary "refund limit changed from 200 to 300 USD, source: memo X"` adds one plain line per change to the commit, and `gh pr create --fill` makes it the pull request text. A reviewer can approve without reading the diff. The kb-add skill tells the agent to write it.
+- `keel propose` stops before it makes the branch when git has no `user.name` or `user.email`, and shows the two commands to set them. Before, the commit failed and left you on the new branch.
+- `keel capture --author`, `keel import --owner`, and the glossary owner from `keel init` default to your git `user.name`, else your login name, else `unknown`. Before, they used `$USER`.
+- `keel capture` writes the title, author, and `--via` on one line each, so a line break in them can no longer add a frontmatter key.
+- Answer rules in `AGENTS.md`: read a short note whole, open up to 3 notes, use `keel sql` when the question names a filter that the metric lacks, and before "Not in the KB", read the index and try `keel schema`. On the 48 questions of `bench/answers.py`, keel went from 43 to 45 correct. An agent that reads only `index.md` scored 48 on this 18-note demo.
+- kb-capture also runs when a discussion agrees on a list of open questions or blockers.
+- `keel new` without `--domain` lists the domains. `keel workspace --check` prints one line when nothing changes. `keel eval` says what a valid question line needs. Lint shows a code block in backticks, so a quote in it no longer breaks the message.
+- Docs: the benchmark uses the current engine, with the BM25 index. The write guard is described as a guardrail, not a sandbox. `bench/answers.py` measures answers end to end.
 
 ## 0.0.3 (2026-12-14)
 

@@ -18,7 +18,18 @@ def _folder(kb: Kb, kind: str, domain: str) -> Path:
     return folders.get(kind, kb.kb / "docs" / domain)
 
 
-def new_doc(kb: Kb, kind: str, domain: str, slug: str) -> Path:
+def new_doc(kb: Kb, kind: str, domain: str | None, slug: str) -> Path:
+    if not domain:
+        docs = kb.root / "kb" / "docs"
+        have = kb.config.domains or tuple(
+            sorted(p.name for p in docs.iterdir() if p.is_dir()) if docs.is_dir() else ()
+        )
+        msg = (
+            f"pass --domain. Domains: {', '.join(have)}"
+            if have
+            else "pass --domain, for example --domain ops"
+        )
+        raise KeelError(msg)
     template = kb.template(kind)
     if template is None:
         msg = f"no template for type '{kind}'. Have: {', '.join(kb.template_kinds())}"

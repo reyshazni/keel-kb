@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import sys
 from collections.abc import Callable
 from dataclasses import asdict
@@ -16,7 +15,7 @@ from keel.evals import run_eval
 from keel.importer import Importer
 from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
-from keel.kb import AGENTS, EXTERNAL_SOURCE, MODES, Doc, Kb
+from keel.kb import AGENTS, EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_date, find_metrics, metric_query
 from keel.propose import propose
@@ -317,7 +316,8 @@ def _ingest(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _capture(kb: Kb, args: argparse.Namespace) -> int:
-    path = capture(kb, sys.stdin.read(), args.title, args.author, args.via)
+    author = args.author or user_name(kb.root)
+    path = capture(kb, sys.stdin.read(), args.title, author, args.via)
     print(f"captured: {kb.rel(path)}")
     return 0
 
@@ -327,7 +327,8 @@ def _import(kb: Kb, args: argparse.Namespace) -> int:
     if not wiki.is_dir():
         msg = f"no folder {wiki}"
         raise KeelError(msg)
-    importer = Importer(kb, wiki, args.owner, args.classification, args.domain)
+    owner = args.owner or user_name(kb.root)
+    importer = Importer(kb, wiki, owner, args.classification, args.domain)
     print("\n".join(importer.build_plan().report()))
     if not args.apply:
         print("Dry run: nothing written. Read the report, then run again with --apply.")
@@ -358,7 +359,10 @@ def _eval(kb: Kb, args: argparse.Namespace) -> int:
         )
         return 0
     if not report.cases:
-        print("no cases with expect_ids yet")
+        print(
+            "No questions in evals/golden.jsonl yet. Lines that start with // are comments. "
+            'Add one question per line: {"q": "a question", "expect_ids": ["doc-id"]}'
+        )
         return 0
     print(
         f"retrieval recall@{args.k}: {report.recall:.0%} ({report.hits}/{report.cases})   "
@@ -430,6 +434,8 @@ def _workspace(kb: Kb, args: argparse.Namespace) -> int:
                 print(change.diff() or f"new file: {change.path}")
             else:
                 print(f"{'change' if change.old else 'new'}: {change.path}")
+        if not changes:
+            ui.ok(f"workspace is set up: {root}", "nothing to change")
         return 1 if changes else 0
     ui.ok(f"workspace ready: {root}", f"{len(changes)} files written")
     ui.info(f"Start your agent in {root}: cd {root} && claude (or codex, or agy)")
@@ -604,7 +610,7 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
 
     sub = command("capture", _capture, "save the user's exact chat words (stdin) as a raw source")
     sub.add_argument("--title", required=True)
-    sub.add_argument("--author", default=os.environ.get("USER", "unknown"))
+    sub.add_argument("--author", help="who said it. Default: git user.name, else the login name")
     sub.add_argument(
         "--via",
         default="agent chat",
@@ -617,7 +623,9 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
     sub.add_argument(
         "--skip-blocked", action="store_true", help="leave out pages with secrets or PII"
     )
-    sub.add_argument("--owner", default=os.environ.get("USER", "unknown"))
+    sub.add_argument(
+        "--owner", help="owner of every page. Default: git user.name, else the login name"
+    )
     sub.add_argument("--classification", default="internal", choices=sorted(CLASSES))
     sub.add_argument("--domain", help="put every page in this domain, instead of one per folder")
 
@@ -632,7 +640,7 @@ def _add_upkeep_commands(command: Callable[[str, Command, str], argparse.Argumen
 
     sub = command("new", _new, "create a doc from a template with a stable id")
     sub.add_argument("type", help=DOC_TYPES)
-    sub.add_argument("--domain", required=True)
+    sub.add_argument("--domain", help="the doc's domain. Without it, keel lists the domains")
     sub.add_argument("--slug", required=True)
 
     sub = command("eval", _eval, "retrieval regression test on evals/golden.jsonl (no LLM tokens)")

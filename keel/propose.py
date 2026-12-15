@@ -34,6 +34,17 @@ def propose(kb: Kb, branch: str, message: str, summary: list[str] | None = None)
     if findings.errors:
         msg = f"lint has {len(findings.errors)} errors. Fix them first: keel lint"
         raise KeelError(msg)
+    # Check before the new branch exists, so a failed commit never leaves the user on it.
+    for key in ("user.name", "user.email"):
+        try:
+            _git(kb.root, "config", key)
+        except KeelError:
+            msg = (
+                f"git does not know who you are ({key} is not set). Run once:\n"
+                '  git config --global user.name "Your Name"\n'
+                '  git config --global user.email "you@example.com"'
+            )
+            raise KeelError(msg) from None
     paths = [p for p in KB_PATHS if (kb.root / p).exists()]
     _git(kb.root, "switch", "-c", branch)
     _git(kb.root, "add", "--", *paths)

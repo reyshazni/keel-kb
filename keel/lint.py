@@ -248,7 +248,7 @@ def _check_verbatim(kb: Kb, doc: Doc) -> Iterator[Issue]:
     for block in CODE_BLOCK.findall(doc.body):
         if block.strip() and not any(block.strip() in text for text in texts):
             first = block.strip().splitlines()[0][:60]
-            yield "warn", f"code block '{first}' is not in any raw source: copy it exactly"
+            yield "warn", f"code block `{first}` is not in any raw source: copy it exactly"
 
 
 def _check_pii(kb: Kb, text: str, rel: str, *, fixable: bool = True) -> Iterator[Issue]:

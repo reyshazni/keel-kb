@@ -8,7 +8,7 @@ flowchart LR
   Q[User question] --> S[keel search]
   S --> G[keel get id --section]
   G --> A[Answer with doc ids]
-  S -->|nothing after 2 searches| N["Not in the KB"]
+  S -->|nothing after 2 searches and the index| N["Not in the KB"]
 ```
 
 ## This KB
@@ -44,7 +44,7 @@ flowchart TD
   B --> C{Unknown word?}
   C -->|yes| D["2. keel glossary term"]
   C -->|no| E
-  D --> E["3. keel get id --section 'heading', at most 2 docs"]
+  D --> E["3. keel get id: a short doc whole, else --section 'heading'"]
   E --> F{Process, before or after, what else is affected?}
   F -->|yes| G["4. keel graph neighbors id --depth 2"]
   F -->|no| H{Numbers from a table?}
@@ -54,16 +54,16 @@ flowchart TD
   I --> K[Answer with citations]
   J -->|yes| L["6. keel source: tell the user where to look and who owns it"]
   J -->|no| K
-  B -->|nothing relevant after 2 searches| M["7. Answer: Not in the KB. Ask if the user knows. If yes, run kb-add"]
+  B -->|nothing relevant after 2 searches, the index, and keel schema| M["7. Answer: Not in the KB. Ask if the user knows. If yes, run kb-add"]
 ```
 
 1. `keel search "<question terms>"`. Add terms in every language in `keel.yaml`. The glossary expands aliases.
 2. If a word is unclear: `keel glossary <term>`.
-3. Read only what you need: `keel get <id> --section "<heading>"`. The search snippet names the section. For a long doc, run `keel get <id> --toc` first. Open at most 2 docs.
+3. Read the doc: `keel get <id>`. A short doc (under 800 words in `keel get <id> --toc`) you read whole, because a cutoff or an exception often sits in another section. For a long doc, read the section the search snippet names with `--section "<heading>"`. Open at most 3 docs.
 4. Connected knowledge: `keel graph neighbors <id|term> [--depth 2] [--rel depends_on]` or `keel graph path <a> --to <b>`.
-5. Numbers: first try a defined metric, `keel metric <word> --from YYYY-MM-DD --to YYYY-MM-DD` (end exclusive). If it lists several metrics, ask the user which one they mean, and never pick silently. If no metric fits, use `keel schema`, then `keel sql "select ..."`, and say which definition you used. Never paste or estimate table data.
+5. Numbers: first try a defined metric, `keel metric <word> --from YYYY-MM-DD --to YYYY-MM-DD` (end exclusive). If it lists several metrics, ask the user which one they mean, and never pick silently. If no metric fits, or the question names a filter the metric does not have (a channel, a product, a team), use `keel schema`, then `keel sql "select ..."`, and say which definition you used. Never paste or estimate table data.
 6. Data in another system: `keel source`. If the card names a `tool` you have (an MCP server or a CLI), read the card and query with that tool, inside the card's `scope` and `Rules`. Otherwise tell the user where to look and who owns it.
-7. Nothing relevant after 2 searches, or `search` says all matches are weak and no snippet answers the question: answer "Not in the KB". Ask whether the user knows the answer.
+7. Before you answer "Not in the KB", do two more checks. Read `kb/index.md` and the `INDEX.md` of the closest domain, because a note can use other words than the question. If the question asks for a count, a total, or a ranking, run `keel schema` and try `keel sql`. If nothing answers it after that, answer "Not in the KB". Ask whether the user knows the answer.
 
 For a broad question across many docs, delegate the search to a subagent if your harness has one, and work from its summary.
 
@@ -105,7 +105,7 @@ flowchart LR
   U[User message] --> Q{What kind?}
   Q -->|question the KB can answer| P[Answer protocol]
   Q -->|states a rule, step, number, or shares a file| A[kb-add]
-  Q -->|discussion reached decisions, or wrap-up| C[kb-capture]
+  Q -->|decisions, open questions, or blockers agreed, or wrap-up| C[kb-capture]
   Q -->|is the KB current? lint, eval, or stale problems| R[kb-review]
   Q -->|connector with no card| N[kb-connect]
   Q -->|unclear if it is for the KB| K[Ask once: store this in the KB?]
@@ -115,7 +115,7 @@ flowchart LR
 |---|---|---|
 | A question the KB can answer | none, use the answer protocol | this file |
 | A rule, step, approver, number, deadline, metric definition, decision, correction, or a file to keep | `kb-add` | `.agents/skills/kb-add/SKILL.md` |
-| A discussion reached decisions, or the user wraps up | `kb-capture` | `.agents/skills/kb-capture/SKILL.md` |
+| A discussion reached decisions, or agreed a list of open questions or blockers, or the user wraps up | `kb-capture` | `.agents/skills/kb-capture/SKILL.md` |
 | KB health, freshness, or failing lint, eval, or stale output | `kb-review` | `.agents/skills/kb-review/SKILL.md` |
 | A connector with no card, a stale connector card, or "connect this tool" | `kb-connect` | `.agents/skills/kb-connect/SKILL.md` |
 

@@ -45,7 +45,14 @@ keel init team-kb --mode git
     repos: [git@github.com:org/payments-service.git, git@github.com:org/platform-infra.git]
     ```
 
-2. Make `team-kb` a private repository. On GitHub, create an empty private repository named `payments-team-kb`, then run:
+2. Make `team-kb` a private repository. If git does not know your name yet, run this once:
+
+    ```sh
+    git config --global user.name "Your Name"
+    git config --global user.email "you@example.com"
+    ```
+
+    keel uses this name as the author of what you capture. Without it, keel uses your computer login name. On GitHub, create an empty private repository named `payments-team-kb`, then run:
 
     ```sh
     cd team-kb
@@ -69,6 +76,8 @@ keel init team-kb --mode git
 ## Join
 
 Your team already has a KB repository. Ask the KB owner for its URL. You need keel, an agent, and git, see [Installation](../getting-started/installation.md).
+
+If git does not know your name yet, run the two `git config` commands from step 2 of [Create: team](#create-team). `keel propose` stops and shows them if they are missing.
 
 ```sh
 mkdir payments-team

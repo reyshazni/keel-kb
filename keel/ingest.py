@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from keel import db
 from keel.errors import KeelError
-from keel.kb import Kb, today
+from keel.kb import Kb, plain_value, today
 from keel.pii import KEYCHAIN_HINT, Finding
 from keel.text import slugify
 
@@ -338,6 +338,12 @@ def capture(kb: Kb, text: str, title: str, author: str, via: str = "agent chat")
     path, n = folder / f"{stem}.md", 2
     while path.exists():
         path, n = folder / f"{stem}-{n}.md", n + 1
+    # One line each, so a value can never start a new frontmatter key.
+    author, via, title = (
+        plain_value(author) or "unknown",
+        " ".join(via.split()),
+        " ".join(title.split()),
+    )
     meta = f"captured_at: {_now()}\nauthor: {author}\nvia: {via}\ntitle: {title}"
     path.write_text(f"---\n{meta}\n---\n\n{text}\n", encoding="utf-8")
     manifest_add(kb, path, f"{kind}:{author}", "internal")

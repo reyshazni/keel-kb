@@ -1,14 +1,13 @@
 """A KB folder's life cycle: keel init makes it, keel upgrade keeps keel's files current."""
 
 import difflib
-import getpass
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
 from keel import __version__
 from keel.errors import KeelError
-from keel.kb import AGENTS, CONFIG, MODES, PACKAGE, Kb, check_agents, today
+from keel.kb import AGENTS, CONFIG, MODES, PACKAGE, Kb, check_agents, today, user_name
 
 ASSETS = PACKAGE / "assets"
 HINTS = PACKAGE / "hints"
@@ -198,7 +197,7 @@ def _write_starter(target: Path, mode: str, name: str, agents: tuple[str, ...]) 
         "name": name,
         "mode": mode,
         "agents": ", ".join(agents),
-        "owner": getpass.getuser(),
+        "owner": user_name(target),
         "today": today().isoformat(),
     }
     config = _fill((ASSETS / "keel.yaml").read_text(encoding="utf-8"), values)

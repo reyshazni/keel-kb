@@ -1,8 +1,6 @@
-"""Answer eval: an agent answers with keel, or with only index.md, then a judge grades it.
+"""Answer eval: an agent answers with keel, or with only index.md, then a judge grades it."""
 
-Run: bench/.work/venv/bin/python -m bench.answers [--setups keel,index] [--types indonesian]
-Needs a signed-in `claude` CLI. Calls a cheap model (haiku) once per answer and once per grade.
-"""
+# Run: .venv/bin/python3 -m bench.answers [--regrade]. Needs a signed-in claude CLI.
 
 import argparse
 import json

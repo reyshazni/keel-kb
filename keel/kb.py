@@ -1,8 +1,11 @@
 """The knowledge base on disk: keel.yaml, paths, docs, and the glossary."""
 
 import datetime as dt
+import getpass
 import json
 import re
+import shutil
+import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import cached_property
@@ -45,6 +48,28 @@ def check_agents(agents: tuple[str, ...], where: str) -> None:
     if unknown:
         msg = f"{where}: unknown agent {', '.join(unknown)}. Use any of {', '.join(AGENTS)}"
         raise KeelError(msg)
+
+
+def user_name(cwd: Path) -> str:
+    """Who is writing: git's user.name for this folder, else the login name, else "unknown"."""
+    git = shutil.which("git")
+    out = (
+        subprocess.run(
+            [git, "config", "user.name"], cwd=cwd, capture_output=True, text=True, check=False
+        ).stdout
+        if git and cwd.is_dir()
+        else ""
+    )
+    try:
+        login = getpass.getuser()
+    except (OSError, KeyError):  # no USER or LOGNAME, and no passwd entry
+        login = ""
+    return next((n for n in (plain_value(out)[:60], plain_value(login)[:60]) if n), "unknown")
+
+
+def plain_value(text: str) -> str:
+    """One line, without the characters that change the meaning of a frontmatter value."""
+    return " ".join(re.sub(r"[:#\[\]{},\"'`]", " ", text).split())
 
 
 def today() -> dt.date:

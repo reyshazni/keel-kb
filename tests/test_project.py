@@ -12,7 +12,9 @@ from pathlib import Path
 from keel import cli
 from keel.db import has_duckdb
 from keel.errors import KeelError
-from keel.kb import Kb, find_home
+from keel.frontmatter import parse_frontmatter
+from keel.ingest import capture
+from keel.kb import Kb, find_home, user_name
 from keel.project import managed_files, pending_changes, version_range
 
 REPO = Path(__file__).resolve().parent.parent
@@ -218,6 +220,52 @@ class ProposeTest(unittest.TestCase):
             cached = [*git, "diff", "--cached", "--name-only"]
             staged = subprocess.run(cached, capture_output=True, text=True, check=True).stdout
             self.assertIn("scratch.txt", staged)
+
+
+@unittest.skipUnless(shutil.which("git"), "needs git")
+class ProposeIdentityTest(unittest.TestCase):
+    def test_no_git_identity_stops_before_the_branch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "kb"
+            keel("init", str(home), "--mode", "git")
+            git = ["git", "-C", str(home)]
+            subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+            env = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "HOME": tmp}
+            with unittest.mock.patch.dict("os.environ", env):
+                code, out = keel("-C", str(home), "propose", "--branch", "kb/a")
+            self.assertEqual(code, 1, out)
+            self.assertIn("git config --global user.name", out)
+            branch = ["git", "branch", "--show-current"]
+            now = subprocess.run(branch, cwd=home, capture_output=True, text=True, check=True)
+            self.assertEqual(now.stdout.strip(), "main")
+
+
+class UserNameTest(unittest.TestCase):
+    def test_git_name_first_then_login_then_unknown(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            if shutil.which("git"):
+                git = ["git", "-C", str(folder)]
+                subprocess.run([*git, "init", "-q"], check=True)
+                subprocess.run([*git, "config", "user.name", "Ana: [ops]"], check=True)
+                self.assertEqual(user_name(folder), "Ana ops")
+            with unittest.mock.patch("shutil.which", return_value=None):
+                with unittest.mock.patch("getpass.getuser", return_value="ana"):
+                    self.assertEqual(user_name(folder), "ana")
+                with unittest.mock.patch("getpass.getuser", side_effect=OSError):
+                    self.assertEqual(user_name(folder), "unknown")
+
+    def test_capture_keeps_each_value_on_one_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            keel("init", f"{tmp}/kb", "--mode", "local")
+            kb = Kb.load(Path(tmp) / "kb")
+            path = capture(kb, "words", "a\nowner: x", "Ana\nclassification: public")
+            meta, _, _ = parse_frontmatter(path.read_text())
+            self.assertEqual(
+                (meta["title"], meta["author"]), ("a owner: x", "Ana classification public")
+            )
+            self.assertNotIn("owner", meta)
+            self.assertNotIn("classification", meta)
 
 
 class VersionTest(unittest.TestCase):

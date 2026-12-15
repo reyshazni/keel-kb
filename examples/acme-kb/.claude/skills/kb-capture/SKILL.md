@@ -1,6 +1,6 @@
 ---
 name: kb-capture
-description: After a discussion, store only the decisions and facts the user explicitly stated into the KB. Use without being asked when a discussion reaches decisions or agreed facts worth keeping (the skill asks before storing anything), when the user wraps up ("deal", "done", "that is it"), or on /kb-capture, "capture this". Example triggers in other languages: Spanish "listo, guárdalo"; Indonesian "oke itu aja", "simpan hasil diskusi ini".
+description: After a discussion, store only the decisions and facts the user explicitly stated into the KB. Use without being asked when a discussion reaches decisions, agreed facts, or an agreed list of open questions or blockers worth keeping (the skill asks before storing anything), when the user wraps up ("deal", "done", "that is it"), or on /kb-capture, "capture this". Example triggers in other languages: Spanish "listo, guárdalo"; Indonesian "oke itu aja", "simpan hasil diskusi ini".
 ---
 
 # kb-capture
