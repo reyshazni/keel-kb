@@ -23,17 +23,19 @@ def find_metrics(kb: Kb, ref: str) -> list[Doc]:
     """Return the metric with this id, else each metric whose names cover every term."""
     metrics = [d for d in kb.docs() if d.type == "metric"]
     exact = [d for d in metrics if d.id == ref]
-    if exact:
-        return exact
-    groups = expand_terms(kb, ref)
+    return exact or _metrics_named_by(metrics, expand_terms(kb, ref))
+
+
+def _metrics_named_by(metrics: list[Doc], groups: list[list[str]]) -> list[Doc]:
+    """Return the metrics whose id, title, or aliases hold a term of every group."""
     if not groups:
         return []
+    return [d for d in metrics if _names_every_term(d, groups)]
 
-    def names_every_term(doc: Doc) -> bool:
-        text = fold(" ".join([doc.id, doc.field("title"), " ".join(doc.items("aliases"))]))
-        return all(any(t in text for t in group) for group in groups)
 
-    return [d for d in metrics if names_every_term(d)]
+def _names_every_term(doc: Doc, groups: list[list[str]]) -> bool:
+    text = fold(" ".join([doc.id, doc.field("title"), " ".join(doc.items("aliases"))]))
+    return all(any(t in text for t in group) for group in groups)
 
 
 def check_date(value: str) -> dt.date:
