@@ -2,6 +2,7 @@
 
 ## 0.0.4 (2026-12-15)
 
+- `keel doctor` checks your install, KB, each agent's write guard (on a test write to `raw/`), the team folder, index, lint, eval, and git, all offline, with a fix for each problem. The report leaves out names, paths, the remote URL, and note content, so you can send it as it is. `--copy` copies it to the clipboard.
 - `keel sync` (git mode) merges the team's latest KB into your branch. A conflict in a generated file, such as `kb/index.md`, is rebuilt with `keel index`. A conflict in a note stops with both versions shown, then `keel sync --continue` or `--abort`. When your proposal branch is merged, also by squash, it switches back to `main`. `AGENTS.md` tells the agent to run it at the start of each session.
 - `.gitattributes` marks `raw/MANIFEST.csv` as `merge=union`, so two people who add a file both keep their row. `keel init` writes it, and `keel upgrade` adds it to an existing KB.
 - The kb-add skill uses `keel propose` when the KB has a remote, and a plain commit when it has none. The agent never pushes, force-pushes, or merges a pull request unless you ask.

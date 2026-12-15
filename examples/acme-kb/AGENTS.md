@@ -34,6 +34,8 @@ keel upgrade --check      # are the files keel manages current?
 
 If `keel` is not found, show the user the install line above. Never install Python packages another way.
 
+If keel itself fails or behaves oddly, run `keel doctor` and show the user its checks and fixes. To ask the maintainer for help, the user runs `keel doctor --copy` and pastes the report.
+
 ## Answer protocol
 
 Follow the steps in order. Stop as soon as you can answer.

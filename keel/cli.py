@@ -10,6 +10,7 @@ from typing import Any
 
 from keel import __version__, db, graph, guard, project, ui, workspace
 from keel.connectors import is_connector
+from keel.doctor import copy_to_clipboard, doctor
 from keel.errors import KeelError
 from keel.evals import run_eval
 from keel.importer import Importer
@@ -491,6 +492,18 @@ def _hook_reason(
     return guard.check_tool_call(kb, tool, tool_input, cwd)
 
 
+def _doctor(args: argparse.Namespace) -> int:
+    folder = Path(args.folder).expanduser() if args.folder else None
+    text, problems = doctor(Path.cwd(), folder)
+    print(text, end="")
+    if args.copy:
+        tool = copy_to_clipboard(text)
+        print(
+            f"Copied with {tool}. Paste it in your message." if tool else "No clipboard tool found."
+        )
+    return 1 if problems else 0
+
+
 def _hints(args: argparse.Namespace) -> int:
     print(project.hints(args.kind))
     return 0
@@ -520,6 +533,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub.add_argument("event", choices=["pre-tool"])
     sub.set_defaults(standalone=_hook)
+
+    sub = commands.add_parser("doctor", help="offline health report to paste when you ask for help")
+    sub.add_argument("--copy", action="store_true", help="also copy the report to the clipboard")
+    sub.set_defaults(standalone=_doctor)
 
     sub = commands.add_parser("hints", help="probe hints for connector cards")
     sub.add_argument("kind", nargs="?", help="postgres, bigquery, grafana, kubernetes, secrets")

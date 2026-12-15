@@ -12,3 +12,5 @@ Each record states one technical decision, why it was made, and what it costs. A
 | 6 | [Code standard checked by tools](0006-code-standard-checked-by-tools.md) |
 | 7 | [Package and KB folder](0007-package-and-kb-folder.md) |
 | 8 | [BM25 index in SQLite FTS5](0008-bm25-index-in-sqlite.md) |
+| 9 | [Team sync by merge, generated files rebuilt](0009-team-sync-by-merge.md) |
+| 10 | [An offline, redacted doctor report](0010-offline-redacted-doctor.md) |

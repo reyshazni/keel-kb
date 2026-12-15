@@ -110,6 +110,16 @@ Install keel-kb for me and get it ready to use.
 | `this KB uses format N` | Run `uv tool upgrade keel-kb` |
 | The agent writes to `raw/` without being stopped | Start the agent inside the KB folder, and do the trust step in section 5 |
 
+## Get help
+
+Run this in your KB folder, then paste the result in your message or in a [GitHub issue](https://github.com/reyshazni/keel-kb/issues/new?template=bug.md):
+
+```sh
+keel doctor --copy
+```
+
+`keel doctor` checks your install, your KB, your agents' write guard, the search index, and git, all offline. It shows a fix for each problem. The report leaves out your name, your computer's name, your folder paths, your KB's name, and note content, so you can send it as it is.
+
 ## Next
 
 [First steps](first-steps.md): 5 questions that show what keel does, in 10 minutes.
