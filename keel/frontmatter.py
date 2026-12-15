@@ -31,21 +31,29 @@ def parse_frontmatter(text: str) -> tuple[Meta, str, int]:
     end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
     if end is None:
         return {}, text, 0
+    return _parse_meta(lines[1:end]), "\n".join(lines[end + 1 :]), end + 1
+
+
+def _parse_meta(lines: list[str]) -> Meta:
+    """Read `key: value` lines; `- item` lines extend the list of the key above them."""
     meta: Meta = {}
     key = None
-    for line in lines[1:end]:
+    for line in lines:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if match := _KEY.match(line):
             key = match.group(1)
             meta[key] = _value(match.group(2).strip())
-        elif key and _ITEM.match(line):
-            items = meta.get(key)
-            if not isinstance(items, list):
-                items = []
-                meta[key] = items
-            items.append(_scalar(_ITEM.sub("", line)))
-    return meta, "\n".join(lines[end + 1 :]), end + 1
+        elif key and (item := _ITEM.match(line)):
+            _append_item(meta, key, _scalar(line[item.end() :]))
+    return meta
+
+
+def _append_item(meta: Meta, key: str, item: str) -> None:
+    items = meta.get(key)
+    if not isinstance(items, list):
+        items = meta[key] = []
+    items.append(item)
 
 
 def as_list(value: str | list[str] | None) -> list[str]:
