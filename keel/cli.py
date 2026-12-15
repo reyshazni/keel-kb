@@ -51,7 +51,10 @@ def _search(kb: Kb, args: argparse.Namespace) -> int:
     for hit in hits:
         _print_hit(hit)
     if all(hit.weak for hit in hits):
-        print("All matches are weak. If no snippet answers the question, answer 'Not in the KB'.")
+        print(
+            "All matches are weak. Read kb/index.md: a note can use other words. "
+            "If nothing answers the question, answer 'Not in the KB'."
+        )
     return 0
 
 
