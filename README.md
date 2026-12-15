@@ -76,9 +76,14 @@ flowchart LR
 
 ## Measured, not claimed
 
-- Search beats plain BM25 on MIRACL English, Spanish, Japanese, and Chinese, with p below 0.05. On Chinese, nDCG@10 is 0.528 against 0.368. On SciFact it scores 0.660 against 0.652. [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/)
-- Agent answers: the same 48 questions, the same model, keel against an agent with only the markdown files and an index. The benchmark page has the full results for a small KB, a KB of 1,018 notes, and a table of 100,000 orders.
-- Each design decision is written down, with its cost and its sources. [Decisions](https://reyshazni.github.io/keel-kb/adr/)
+| Search, against plain BM25 (nDCG@10) | keel |
+|---|---|
+| Chinese | 43% better |
+| Japanese | 13% better |
+| Spanish | 10% better |
+| English | 9% better |
+
+Every gain is significant (p below 0.05) on public MIRACL questions. [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) · [Decisions](https://reyshazni.github.io/keel-kb/adr/)
 
 ## Good to know
 
