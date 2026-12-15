@@ -24,6 +24,13 @@ IN_PROGRESS = {
 BINARY_PROBE_BYTES = 8000
 
 
+class SyncResult(NamedTuple):
+    """What keel sync did, and whether it stopped on a conflict the user must fix."""
+
+    lines: list[str]
+    stopped: bool = False
+
+
 class Conflicts(NamedTuple):
     """Unmerged paths, relative to the repository top."""
 
@@ -33,23 +40,23 @@ class Conflicts(NamedTuple):
     others: list[str]
 
 
-def sync(kb: Kb) -> list[str]:
+def sync(kb: Kb) -> SyncResult:
     """Merge the team's latest KB into this branch; rebuild generated files on a conflict."""
     _require_ready(kb)
     team, messages = _fetch(kb, git.current_branch(kb.root))
     before = git.head(kb.root)
     merge = git.run(kb.root, "merge", "--no-edit", "-q", team)
     if merge.returncode == 0:
-        return [*messages, _after_clean_merge(kb, team, before)]
+        return SyncResult([*messages, _after_clean_merge(kb, team, before)])
     if not _merging(kb):  # git refused to start, for example an untracked file in the way
         msg = f"git merge {team}: {merge.stderr.strip() or merge.stdout.strip()}"
         raise KeelError(msg)
     conflicts = _conflicts(kb)
     if conflicts.notes or conflicts.others:
-        return _conflict_report(kb, team, conflicts)
+        return SyncResult([*messages, *_conflict_report(kb, team, conflicts)], stopped=True)
     _finish_merge(kb, conflicts.top, conflicts.generated, [])
     rebuilt = len(conflicts.generated)
-    return [*messages, f"sync done: merged {team}, rebuilt {rebuilt} generated files"]
+    return SyncResult([*messages, f"sync done: merged {team}, rebuilt {rebuilt} generated files"])
 
 
 def sync_continue(kb: Kb) -> str:

@@ -420,9 +420,9 @@ def _sync(kb: Kb, args: argparse.Namespace) -> int:
     if args.resume:
         print(sync_continue(kb))
         return 0
-    lines = sync(kb)
-    print("\n".join(lines))
-    return 1 if lines[0].startswith("conflict") else 0
+    result = sync(kb)
+    print("\n".join(result.lines))
+    return 1 if result.stopped else 0
 
 
 def _propose(kb: Kb, args: argparse.Namespace) -> int:
