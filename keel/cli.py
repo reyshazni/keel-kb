@@ -23,6 +23,7 @@ from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, by_dimension, check_period, match_metrics, metric_query
 from keel.migrate import migrate
 from keel.mode import switch_mode
+from keel.move import move
 from keel.propose import propose
 from keel.scaffold import new_doc
 from keel.search import Hit, search_many
@@ -533,6 +534,17 @@ def _new(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _move(kb: Kb, args: argparse.Namespace) -> int:
+    try:
+        for ref in args.ref:
+            old, new = move(kb, ref, args.domain)
+            print(f"moved {kb.rel(old)} to {kb.rel(new)}")
+    finally:  # docs moved before an error still need fresh indexes
+        build_index(kb)
+    print("Indexes rebuilt. The ids did not change, so every link still works.")
+    return 0
+
+
 def _eval(kb: Kb, args: argparse.Namespace) -> int:
     report = run_eval(kb, args.k)
     if report is None:
@@ -936,6 +948,10 @@ def _add_doc_commands(command: AddCommand) -> None:
     sub.add_argument("type", help=DOC_TYPES)
     sub.add_argument("--domain", help="the doc's domain. Without it, keel lists the domains")
     sub.add_argument("--slug", required=True)
+
+    sub = command("move", _move, "move docs to another domain; ids and links stay")
+    sub.add_argument("ref", nargs="+", help="doc ids or paths")
+    sub.add_argument("--domain", required=True, help="the new domain, listed in keel.yaml")
 
     sub = command("eval", _eval, "retrieval regression test on evals/golden.jsonl (no LLM tokens)")
     sub.add_argument("-k", type=_positive, default=5)
