@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 (2026-12-15)
 
 Fixes from moving a 130-note team KB from keel 0.0.4 to 1.1.0. Run `keel upgrade` and `keel index` in each KB.
 
