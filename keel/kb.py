@@ -93,6 +93,17 @@ def _whole(raw: Meta, key: str, default: int, least: int = 0) -> int:
     return int(text)
 
 
+def _items(raw: Meta, key: str, default: tuple[str, ...]) -> tuple[str, ...]:
+    """Read a list key; an empty value stays empty, only a missing key takes the default."""
+    return tuple(as_list(raw[key])) if key in raw else default
+
+
+def _check_choice(key: str, value: str, choices: tuple[str, ...]) -> None:
+    if value not in choices:
+        msg = f"keel.yaml {key} must be one of {', '.join(choices)}"
+        raise KeelError(msg)
+
+
 @dataclass(frozen=True)
 class Config:
     name: str
@@ -117,13 +128,13 @@ class Config:
         """Read keel.yaml, which uses the same YAML subset as doc frontmatter."""
         text = path.read_text(encoding="utf-8") if path.exists() else ""
         raw = parse_frontmatter(f"---\n{text}\n---")[0]
-        config = cls(
+        return cls(
             name=_text(raw, "name", "Knowledge base"),
             kb_root=_text(raw, "kb_root", "."),
             mode=_text(raw, "mode", "git"),
             languages=tuple(as_list(raw.get("languages")) or ["en"]),
             domains=tuple(as_list(raw.get("domains"))),
-            pii_packs=tuple(as_list(raw["pii_packs"])) if "pii_packs" in raw else ("default",),
+            pii_packs=_items(raw, "pii_packs", ("default",)),
             review_months=_whole(raw, "review_months", _DEFAULT_REVIEW_MONTHS, 1),
             format=_whole(raw, "format", FORMAT),
             max_classification=_text(raw, "max_classification", "confidential"),
@@ -131,29 +142,25 @@ class Config:
             pii_warnings=_text(raw, "pii_warnings", "warn"),
             pii_mask=_text(raw, "pii_mask", "label"),
             pii_mask_keep=_whole(raw, "pii_mask_keep", 3),
-            agents=tuple(as_list(raw["agents"])) if "agents" in raw else AGENTS,
+            agents=_items(raw, "agents", AGENTS),
             repos=tuple(as_list(raw.get("repos"))),
             pii_allow=tuple(as_list(raw.get("pii_allow"))),
         )
-        if config.mode not in MODES:
-            msg = f"keel.yaml mode must be git or local, got '{config.mode}'"
+
+    def __post_init__(self) -> None:
+        """Refuse a value keel cannot act on, naming its keel.yaml key."""
+        if self.mode not in MODES:
+            msg = f"keel.yaml mode must be git or local, got '{self.mode}'"
             raise KeelError(msg)
-        for key in ("pii_errors", "pii_warnings"):
-            if getattr(config, key) not in ACTIONS:
-                msg = f"keel.yaml {key} must be one of {', '.join(ACTIONS)}"
-                raise KeelError(msg)
-        if config.pii_mask not in MASK_STYLES:
-            msg = f"keel.yaml pii_mask must be one of {', '.join(MASK_STYLES)}"
-            raise KeelError(msg)
-        check_agents(config.agents, "keel.yaml agents")
-        if config.max_classification not in CLASSIFICATIONS:
-            msg = f"keel.yaml max_classification must be one of {', '.join(CLASSIFICATIONS)}"
-            raise KeelError(msg)
-        if config.format > FORMAT:
-            msg = f"this KB uses format {config.format}, keel reads up to {FORMAT}. "
+        _check_choice("pii_errors", self.pii_errors, ACTIONS)
+        _check_choice("pii_warnings", self.pii_warnings, ACTIONS)
+        _check_choice("pii_mask", self.pii_mask, MASK_STYLES)
+        check_agents(self.agents, "keel.yaml agents")
+        _check_choice("max_classification", self.max_classification, CLASSIFICATIONS)
+        if self.format > FORMAT:
+            msg = f"this KB uses format {self.format}, keel reads up to {FORMAT}. "
             msg += "Run: uv tool upgrade keel-kb"
             raise KeelError(msg)
-        return config
 
 
 @dataclass(frozen=True)
@@ -203,6 +210,17 @@ class GlossaryRow:
     @property
     def names(self) -> list[str]:
         return [self.term, *self.aliases]
+
+
+def _glossary_row(line: str) -> GlossaryRow | None:
+    """Parse one table row; the header, the rule under it, and other lines give None."""
+    if not line.startswith("|") or _GLOSSARY_RULE.match(line):
+        return None
+    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    if len(cells) < _GLOSSARY_CELLS or cells[0].lower() == "term":
+        return None
+    aliases = tuple(a.strip() for a in cells[1].split(",") if a.strip())
+    return GlossaryRow(cells[0], aliases, cells[2])
 
 
 def find_home(start: Path) -> Path:
@@ -355,16 +373,8 @@ class Kb:
         """Rows of the kb/glossary.md table: | Term | Aliases (comma separated) | Meaning |."""
         if not self.glossary_path.exists():
             return []
-        rows = []
-        for line in self.glossary_path.read_text(encoding="utf-8", errors="replace").splitlines():
-            if not line.startswith("|") or _GLOSSARY_RULE.match(line):
-                continue
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if len(cells) < _GLOSSARY_CELLS or cells[0].lower() == "term":
-                continue
-            aliases = tuple(a.strip() for a in cells[1].split(",") if a.strip())
-            rows.append(GlossaryRow(cells[0], aliases, cells[2]))
-        return rows
+        lines = self.glossary_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        return [row for row in map(_glossary_row, lines) if row]
 
     def resolve(self, ref: str) -> Path | None:
         """Find a doc by id or by a path inside kb_root; paths outside it are refused."""
