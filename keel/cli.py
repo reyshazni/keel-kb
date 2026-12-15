@@ -512,7 +512,7 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
             for c in workspace.workspace(kb, check=args.check)[1]
         ]
     for change in changes:
-        print(_diff(change) if change.new else f"removed: {change.path}")
+        print(_diff(change))
     if not changes:
         print(f"Files keel manages are current for keel {__version__}.")
         return 0
@@ -526,6 +526,8 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _diff(change: project.Change) -> str:
+    if not change.new:
+        return f"removed: {change.path}"
     return change.diff() or f"new file: {change.path}"
 
 
@@ -548,10 +550,16 @@ def _workspace(kb: Kb, args: argparse.Namespace) -> int:
 def _workspace_check(root: Path, changes: list[project.Change], *, diff: bool) -> int:
     """List the files the workspace would write; exit 1 if there is any."""
     for change in changes:
-        print(_diff(change) if diff else f"{'change' if change.old else 'new'}: {change.path}")
+        print(_diff(change) if diff else f"{_kind(change)}: {change.path}")
     if not changes:
         ui.ok(f"workspace is set up: {root}", "nothing to change")
     return 1 if changes else 0
+
+
+def _kind(change: project.Change) -> str:
+    if not change.new:
+        return "removed"
+    return "change" if change.old else "new"
 
 
 def _hook(args: argparse.Namespace) -> int:

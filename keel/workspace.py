@@ -7,10 +7,18 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from keel.agents import CLAUDE, agents_named
+from keel.agents import AGENTS, CLAUDE, agents_named
 from keel.errors import KeelError
 from keel.kb import Kb
-from keel.project import ASSETS, Change, foreign_paths, managed_files, refuse_foreign
+from keel.project import (
+    ASSETS,
+    Change,
+    apply_changes,
+    foreign_paths,
+    keel_wrote,
+    managed_files,
+    refuse_foreign,
+)
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 MARKER = "<!-- Managed by keel. `keel workspace` writes this file from {kb}/keel.yaml. -->"
@@ -60,10 +68,11 @@ def _json(text: str, fix: Callable[[str], str], deny: tuple[str, ...] = ()) -> s
     return json.dumps(config, indent=2, ensure_ascii=False) + "\n"
 
 
-def workspace_files(kb: Kb) -> dict[str, str]:
+def workspace_files(kb: Kb, agents: tuple[str, ...] | None = None) -> dict[str, str]:
     """Return the agent files for the KB's parent folder, by path relative to it."""
     name = kb.home.name
-    kb_files = managed_files(kb.config.mode, kb.config.agents)
+    agents = kb.config.agents if agents is None else agents
+    kb_files = managed_files(kb.config.mode, agents)
     hook = f"keel -C {name} hook pre-tool"
     files = {
         rel: text
@@ -71,7 +80,7 @@ def workspace_files(kb: Kb) -> dict[str, str]:
         if rel.startswith((".claude/skills/", ".agents/skills/"))
     }
     files["AGENTS.md"] = _agents_md(kb, _code_repos(kb))
-    for agent in agents_named(kb.config.agents):
+    for agent in agents_named(agents):
         # Claude Code also needs CLAUDE.md and deny rules; the others only need the hook.
         if agent is CLAUDE:
             files |= _claude_files(name, kb_files[agent.hook_file], hook)
@@ -121,14 +130,23 @@ def _clone(root: Path, url: str) -> str:
 
 
 def pending(kb: Kb) -> list[Change]:
+    """Return workspace files that differ, and keel's files for agents no longer configured."""
     root = kb.home.parent
+    files = workspace_files(kb)
     changes = []
-    for rel, new in workspace_files(kb).items():
-        path = root / rel
-        old = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+    for rel, new in files.items():
+        old = _read(root / rel)
         if old != new:
             changes.append(Change(rel, old, new))
+    for rel in sorted(workspace_files(kb, AGENTS).keys() - files.keys()):
+        old = _read(root / rel)
+        if keel_wrote(old):
+            changes.append(Change(rel, old, ""))
     return changes
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
 
 def set_up_for(root: Path) -> str | None:
@@ -167,10 +185,7 @@ def workspace(kb: Kb, *, check: bool) -> tuple[list[str], list[Change], list[str
     root = kb.home.parent
     refuse_foreign(root, foreign_paths(changes))
     if not check:
-        for change in changes:
-            path = root / change.path
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(change.new, encoding="utf-8")
+        apply_changes(root, changes)
     return cloned, changes, skipped
 
 
