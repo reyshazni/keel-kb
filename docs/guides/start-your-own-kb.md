@@ -118,7 +118,7 @@ When a teammate adds a repository to `repos:`, run `keel sync`, then `keel works
 Two people changed the same knowledge. keel never picks one silently.
 
 - Files that keel generates, such as `kb/index.md`, are rebuilt with `keel index`. You do nothing.
-- `raw/MANIFEST.csv` keeps the rows of both people, because `.gitattributes` marks it `merge=union`.
+- `raw/MANIFEST.csv` keeps the rows of both people, because `.gitattributes` marks it `merge=union`. If both people captured the same file, `keel lint` warns about the second row. Delete one of them.
 - A note that both people changed stops the sync. The note holds both versions between `<<<<<<<` and `>>>>>>>`. Your agent shows you both, you pick the right one with its owner, and the agent runs `keel sync --continue`. To go back instead, run `keel sync --abort`.
 - A binary file, such as a PDF in `raw/`, or a file that one person deleted, has no markers. Keep one side with `git checkout --ours -- <path>` (yours) or `git checkout --theirs -- <path>` (the team's), then run `git add <path>`. To delete the file instead, run `git rm <path>`. Then run `keel sync --continue`.
 

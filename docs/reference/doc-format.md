@@ -68,6 +68,7 @@ In `mode: local`, only `id`, `title`, `summary`, `type`, and `status` are requir
 | Code block in an active `sop` that is not copied from a raw source | warning |
 | File in `raw/MANIFEST.csv` that no doc cites | warning |
 | File in `raw/` that is not in `raw/MANIFEST.csv` | warning |
+| File listed twice in `raw/MANIFEST.csv`, or a repeated header row | warning |
 | Generated index over 25 KB | warning |
 
 ## Footnotes: which source backs which claim
