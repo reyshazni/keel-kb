@@ -37,6 +37,12 @@ INIT_FILES = (
     "inbox/.gitkeep",
     "kb/docs/.gitkeep",
 )
+# Written once and owned by the user from then on; keel upgrade never touches them.
+WRITE_ONCE = ("README.md", "AGENTS.local.md")
+# Files where keel adds its lines and keeps the user's.
+MERGED_FILES = (".gitignore", ".gitattributes")
+# Text only keel writes. Settings files from before the hook existed carry only keel's allow rules.
+KEEL_MARKERS = ("Managed by keel", "hook pre-tool", "Bash(keel search")
 # Each agent's own files, by path in the KB and asset name. Skills go to .agents/skills for all.
 AGENT_FILES = {
     "claude": {"CLAUDE.md": "CLAUDE.md", ".claude/settings.json": "settings.json"},
@@ -117,9 +123,12 @@ def _write(home: Path, rel: str, text: str) -> None:
 
 def keel_wrote(text: str) -> bool:
     """Tell a file keel wrote from one a person or another tool wrote, by keel's marker."""
-    # Settings files from before the hook existed carry only keel's allow rules.
-    markers = ("Managed by keel", "hook pre-tool", "Bash(keel search")
-    return any(m in text for m in markers) or text.startswith("---\nname: kb-")
+    return any(m in text for m in KEEL_MARKERS) or text.startswith("---\nname: kb-")
+
+
+def foreign_paths(changes: list[Change]) -> list[str]:
+    """Return the paths whose change would replace a file keel did not write."""
+    return [c.path for c in changes if c.old and not keel_wrote(c.old)]
 
 
 def refuse_foreign(home: Path, paths: list[str]) -> None:
@@ -136,15 +145,14 @@ def refuse_foreign(home: Path, paths: list[str]) -> None:
 def upgrade(kb: Kb, *, check: bool) -> list[Change]:
     """Return the managed files that differ from this keel version, and write them unless check."""
     changes = pending_changes(kb.home, kb.config.mode, kb.config.agents)
-    refuse_foreign(kb.home, [c.path for c in changes if c.old and not keel_wrote(c.old)])
+    refuse_foreign(kb.home, foreign_paths(changes))
     if not check:
         for change in changes:
             if change.new:
                 _write(kb.home, change.path, change.new)
             else:
                 _remove(kb.home, change.path)
-        for name in (".gitignore", ".gitattributes"):
-            _merge_lines(kb.home, name)
+        _merge_git_files(kb.home)
     return changes
 
 
@@ -180,6 +188,21 @@ def init(
 ) -> list[str]:
     """Make a new KB folder and return the paths written, relative to it."""
     check_agents(agents, "--agents")
+    _check_new_kb(target, mode)
+    files = managed_files("git" if demo else mode, agents)
+    _check_target(target, [*files, *INIT_FILES], demo=demo)
+    refuse_foreign(target, [rel for rel in files if _foreign(target / rel)])
+    target.mkdir(parents=True, exist_ok=True)
+    written = _copy_demo(target) if demo else _write_starter(target, mode, name, agents)
+    written += _write_once(target)
+    written += _merge_git_files(target)
+    for rel, text in files.items():
+        _write(target, rel, text)
+    return sorted({*written, *files})
+
+
+def _check_new_kb(target: Path, mode: str) -> None:
+    """Refuse a bad mode, a home or root folder, or a folder that is a KB already."""
     if mode not in MODES:
         msg = f"--mode must be git or local, got '{mode}'"
         raise KeelError(msg)
@@ -192,35 +215,37 @@ def init(
     if (target / CONFIG).exists():
         msg = f"{target / CONFIG} exists already. To refresh keel's files there, run: keel upgrade"
         raise KeelError(msg)
-    files = managed_files("git" if demo else mode, agents)
-    _check_target(target, [*files, *INIT_FILES])
-    if target.exists() and any(target.iterdir()) and demo:
+
+
+def _foreign(path: Path) -> bool:
+    return path.is_file() and not keel_wrote(_read(path))
+
+
+def _write_once(target: Path) -> list[str]:
+    """Write the files the user owns from then on, unless they exist; keel upgrade skips them."""
+    values = {"name": Kb.load(target).config.name}
+    written = []
+    for rel in WRITE_ONCE:
+        if not (target / rel).exists():
+            _write(target, rel, _fill((ASSETS / rel).read_text(encoding="utf-8"), values))
+            written.append(rel)
+    return written
+
+
+def _check_target(target: Path, rels: list[str], *, demo: bool) -> None:
+    """Stop before writing anything if init would fail halfway and leave a half-made KB."""
+    _check_folder(target)
+    blocked = [rel for rel in rels if _blocked(target, rel)]
+    if blocked:
+        msg = f"{target} has {', '.join(sorted(blocked))} in the way of keel's files. Move it"
+        raise KeelError(msg)
+    if demo and target.exists() and any(target.iterdir()):
         msg = f"{target} is not empty. The demo needs an empty or new folder"
         raise KeelError(msg)
-    refuse_foreign(
-        target,
-        [rel for rel in files if (target / rel).is_file() and not keel_wrote(_read(target / rel))],
-    )
-    target.mkdir(parents=True, exist_ok=True)
-    name = plain_value(name or target.resolve().name) or "Knowledge base"
-    written = _copy_demo(target) if demo else _write_starter(target, mode, name, agents)
-    # Written once and owned by the user from then on; keel upgrade never touches them.
-    once = {"README.md": "README.md", "AGENTS.local.md": "AGENTS.local.md"}
-    values = {"name": Kb.load(target).config.name}
-    for rel, asset in once.items():
-        if not (target / rel).exists():
-            _write(target, rel, _fill((ASSETS / asset).read_text(encoding="utf-8"), values))
-            written.append(rel)
-    written += [name for name in (".gitignore", ".gitattributes") if _merge_lines(target, name)]
-    effective_mode = "git" if demo else mode
-    for rel, text in managed_files(effective_mode, agents).items():
-        _write(target, rel, text)
-        written.append(rel)
-    return sorted(set(written))
 
 
-def _check_target(target: Path, rels: list[str]) -> None:
-    """Stop before writing anything if init would fail halfway and leave a half-made KB."""
+def _check_folder(target: Path) -> None:
+    """Refuse a target that is a file, sits in a folder keel cannot write, or is inside a KB."""
     folder = target.resolve()
     existing = next(p for p in (folder, *folder.parents) if p.exists())
     if not existing.is_dir():
@@ -229,18 +254,20 @@ def _check_target(target: Path, rels: list[str]) -> None:
     if not os.access(existing, os.W_OK | os.X_OK):
         msg = f"cannot write in {existing}. Check its permissions"
         raise KeelError(msg)
-    for parent in folder.parents:
-        if (parent / CONFIG).is_file():
-            msg = f"{target} is inside the KB at {parent}. Make the new KB outside it"
-            raise KeelError(msg)
-    blocked = []
-    for rel in rels:
-        parents = [target / p for p in Path(rel).parents if p != Path()]
-        if (target / rel).is_dir() or any(p.exists() and not p.is_dir() for p in parents):
-            blocked.append(rel)
-    if blocked:
-        msg = f"{target} has {', '.join(sorted(blocked))} in the way of keel's files. Move it"
+    if home := next((p for p in folder.parents if (p / CONFIG).is_file()), None):
+        msg = f"{target} is inside the KB at {home}. Make the new KB outside it"
         raise KeelError(msg)
+
+
+def _blocked(target: Path, rel: str) -> bool:
+    """Tell if a folder sits where keel writes rel, or a file sits where it needs a folder."""
+    parents = [target / p for p in Path(rel).parents if p != Path()]
+    return (target / rel).is_dir() or any(p.exists() and not p.is_dir() for p in parents)
+
+
+def _merge_git_files(target: Path) -> list[str]:
+    """Merge keel's lines into .gitignore and .gitattributes; return the ones that changed."""
+    return [name for name in MERGED_FILES if _merge_lines(target, name)]
 
 
 def _merge_lines(target: Path, name: str) -> bool:
@@ -249,19 +276,26 @@ def _merge_lines(target: Path, name: str) -> bool:
     # Bytes that are not UTF-8 pass through unchanged, and a CRLF file stays CRLF.
     have = path.read_bytes().decode("utf-8", "surrogateescape") if path.exists() else ""
     lines = (ASSETS / name.removeprefix(".")).read_text(encoding="utf-8").splitlines()
-    missing = [line for line in lines if line.strip() and line not in have.splitlines()]
+    present = set(have.splitlines())
+    missing = [line for line in lines if line.strip() and line not in present]
     if not missing:
         return False
-    nl = "\r\n" if "\r\n" in have else "\n"
-    keep = have if not have or have.endswith("\n") else have + nl
-    text = keep + (nl if have else "") + nl.join(missing) + nl
-    path.write_bytes(text.encode("utf-8", "surrogateescape"))
+    path.write_bytes(_append_lines(have, missing).encode("utf-8", "surrogateescape"))
     return True
 
 
-def _write_starter(target: Path, mode: str, name: str, agents: tuple[str, ...]) -> list[str]:
+def _append_lines(have: str, lines: list[str]) -> str:
+    """Return have with lines added after a blank line, in have's line ending."""
+    nl = "\r\n" if "\r\n" in have else "\n"
+    if not have:
+        return nl.join(lines) + nl
+    keep = have if have.endswith("\n") else have + nl
+    return keep + nl + nl.join(lines) + nl
+
+
+def _write_starter(target: Path, mode: str, name: str | None, agents: tuple[str, ...]) -> list[str]:
     values = {
-        "name": name,
+        "name": plain_value(name or target.resolve().name) or "Knowledge base",
         "mode": mode,
         "agents": ", ".join(agents),
         "owner": user_name(target),
