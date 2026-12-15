@@ -561,13 +561,37 @@ def _eval(kb: Kb, args: argparse.Namespace) -> int:
 def _init(args: argparse.Namespace) -> int:
     target = Path(args.folder)
     mode, agents = _init_choices(args)
+    kept = project.kept_files(target)
+    replace = _ask_replace(kept)
     written = project.init(target, mode, args.name, demo=args.demo, agents=agents)
+    written += project.replace_starters(target, replace)
     # Build the index now, so search, graph, and sql answer the first question.
     build_index(Kb.load(target))
     ui.ok(f"made {target}", f"{len(written)} files, mode {mode}, agents {', '.join(agents)}")
+    for rel in (r for r in kept if r not in replace):
+        again = " To use keel's, delete it and run keel upgrade." if _is_starter(rel) else ""
+        ui.warn(f"kept your {rel}: it existed, so keel did not write its own.{again}")
     ui.info(f"Next: cd {target}, start your agent there, and ask a question")
     ui.info("Check with: keel lint")
     return 0
+
+
+def _is_starter(rel: str) -> bool:
+    """Tell README.md and AGENTS.local.md, which keel can write again, from user content."""
+    return rel in project.WRITE_ONCE
+
+
+def _ask_replace(kept: list[str]) -> tuple[str, ...]:
+    """In a terminal, ask for each kept README.md or AGENTS.local.md: keep it, or use keel's."""
+    if not ui.interactive():
+        return ()
+    question = "{} exists. Keep yours, or replace it with keel's starter?"
+    return tuple(
+        rel
+        for rel in kept
+        if _is_starter(rel)
+        and ui.choose(question.format(rel), ("keep", "replace"), "keep") == "replace"
+    )
 
 
 def _init_choices(args: argparse.Namespace) -> tuple[str, tuple[str, ...]]:
