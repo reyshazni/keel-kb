@@ -34,12 +34,13 @@ def _require_git_mode(kb: Kb, command: str) -> None:
 
 def _require_identity(kb: Kb) -> None:
     """Fail before git starts, so a commit that git refuses never leaves work half done."""
-    for key in ("user.name", "user.email"):
+    # git var fails exactly when git commit would: no name or email from config or environment.
+    for ident in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
         try:
-            _git(kb.root, "config", key)
+            _git(kb.root, "var", ident)
         except KeelError:
             msg = (
-                f"git does not know who you are ({key} is not set). Run once:\n"
+                "git does not know who you are (no user.name or user.email). Run once:\n"
                 '  git config --global user.name "Your Name"\n'
                 '  git config --global user.email "you@example.com"'
             )

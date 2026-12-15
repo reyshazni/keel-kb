@@ -231,6 +231,9 @@ class ProposeIdentityTest(unittest.TestCase):
             git = ["git", "-C", str(home)]
             subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
             env = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "HOME": tmp}
+            # Without this, git may guess an identity from the host name on some machines.
+            env |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.useConfigOnly"}
+            env |= {"GIT_CONFIG_VALUE_0": "true"}
             with unittest.mock.patch.dict("os.environ", env):
                 code, out = keel("-C", str(home), "propose", "--branch", "kb/a")
             self.assertEqual(code, 1, out)
