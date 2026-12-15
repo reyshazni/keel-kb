@@ -1,49 +1,60 @@
 # keel-kb
 
-A knowledge base your AI agent keeps up to date, and you can still trust. Every answer links to the doc that proves it.
+A knowledge base your AI agent keeps up to date, and you can still trust. Every answer cites the note and the original it came from.
 
 ```mermaid
 flowchart LR
-  Y[You] -->|ask or tell| AG[Your AI agent]
-  AG -->|keel| KB[(Notes in plain files)]
-  KB -->|answer + source| Y
-  AG -->|proposed change| OK{You approve?}
-  OK -->|yes| KB
+  subgraph ingest["1. Ingest: keep the original, check it, file it"]
+    direction TB
+    src["File, chat, or old wiki<br/>keel ingest · capture · import"] --> mask{"Masking gate<br/>secrets, cards, national IDs"}
+    mask -- "block" --> refused["Refused<br/>a secret goes to the keychain"]
+    mask -- "pass or mask" --> raw["raw/: the original, never edited<br/>sha256 in raw/MANIFEST.csv"]
+    raw -- "CSV, Excel" --> table["DuckDB table<br/>+ data-dictionary card"]
+    raw -- "PDF, Word, text" --> draft["Markdown draft in inbox/"]
+    draft --> note["Agent writes a note in kb/docs/domain/<br/>owner, review date, sources, footnotes to raw/"]
+    table --> note
+    note --> lint["keel lint<br/>fields, links, citations, sha256, masking"]
+    lint --> review["git mode: keel propose, pull request, CI, review<br/>local mode: saved directly"]
+    review --> index["keel index<br/>BM25F search index, index.md, link graph"]
+  end
+  subgraph answer["2. Answer: search, read, compute, cite"]
+    direction TB
+    q["Question, any language"] --> search["keel search 'question' --also 'other words'<br/>FTS5 candidates, BM25F per field,<br/>lists merged by reciprocal rank fusion"]
+    search --> strong{"Strong hit?"}
+    strong -- "no" --> none["Read index.md first<br/>then answer: Not in the KB"]
+    strong -- "yes" --> get["keel get<br/>read one section"]
+    get --> graph["keel graph<br/>steps before and after"]
+    get --> nums["keel metric · keel sql<br/>DuckDB computes the number"]
+    graph --> cite["Answer with citations<br/>note id + original in raw/"]
+    nums --> cite
+  end
+  index --> search
+  guard["Write guard hook: the agent cannot edit raw/,<br/>keel.yaml, or its own settings"] -.-> ingest
 ```
 
-## What it does
+## Start here
 
-You ask your agent a question, or tell it a fact. The agent answers from your notes, or updates the right note. Notes are plain markdown, in git for a team.
-
-## What you can rely on
-
-- Every answer cites the note it came from. If the KB does not know, the agent says "Not in the KB".
-- Numbers come from a saved definition, run on the spreadsheet itself.
-- Your original files stay unchanged, and keel detects any change to them.
-- Passwords, keys, and card numbers are blocked before they are stored.
-- For a team, each change is shown in git and saved only after a yes. Conflicts always stop and ask.
-- Notes are plain files. Any editor opens them. No account, no server, no lock-in.
-- It works with Claude Code, Codex, and Antigravity.
-
-## Trade-offs
-
-- Search uses words, not meaning, so a question worded very differently from the note can miss. The glossary and the agent's check of the index help.
-- There is no web page. You work through your AI agent.
-- Anyone who can read the KB can read all of it. Make one KB per audience.
+| You are | Read |
+|---|---|
+| Trying it for the first time | [Installation](getting-started/installation.md), then [First steps](getting-started/first-steps.md) |
+| Asking questions or adding knowledge through your agent | [Ask questions](guides/ask-questions.md) and [Add knowledge](guides/add-knowledge.md) |
+| Setting up a KB for a team | [Create or join a KB](guides/start-your-own-kb.md), then [Organize your KB](guides/organize-your-kb.md) |
+| Deciding whether to adopt it | [How it works](concepts/how-it-works.md) and [Benchmark](concepts/benchmark.md) |
+| Looking up a command, field, or setting | [CLI](reference/cli.md), [Note format](reference/doc-format.md), [Configuration](reference/configuration.md) |
 
 ## What it looks like
 
 | You say | You get |
 |---|---|
-| "How much is a tune-up?" | "79 USD, parts extra. (operations-do-a-tune-up)" |
+| "How much is a tune-up?" | "79 USD, parts extra." with a link to `operations-do-a-tune-up` |
 | "¿Cuánto cuesta una puesta a punto?" | The same answer, in Spanish |
-| "How much were sales in November?" | "Gross or net? Gross counts refunded orders." Then: "Net sales: 4,171 USD (sales-net-sales)", from the saved definition, run on the spreadsheet |
+| "How much were store sales in November?" | "2,288 USD", from the saved net sales metric, split by channel and computed in DuckDB |
 | "Do we ship abroad?" | "Not in the KB." |
 | "From January, refunds above 500 USD need the owner." | The agent finds the old rule, asks which is right, shows the change, and saves it after you agree |
 
 These come from the demo KB, a fictional 12-person bike shop.
 
-## Install
+## Try it
 
 ```sh
 uv tool install keel-kb
@@ -53,14 +64,3 @@ claude          # or codex, or agy
 ```
 
 Then ask: `How much is a tune-up?`
-
-New to the terminal, or no agent yet? [Installation](getting-started/installation.md) walks through every step, from opening a terminal to the first answer.
-
-## Learn more
-
-| Next | Page |
-|---|---|
-| Try it in 10 minutes | [First steps](getting-started/first-steps.md) |
-| Do a specific task | [Guides](guides/ask-questions.md) |
-| Understand the design | [Why keel-kb](concepts/why-keel-kb.md) |
-| Look up a command or field | [Reference](reference/cli.md) |

@@ -1,92 +1,68 @@
 # Upgrade
 
-keel is the tool. Your KB is a folder. You upgrade the tool, then refresh the few files keel manages in the folder. Your notes never change.
-
-```mermaid
-flowchart LR
-  U["uv tool upgrade keel-kb"] --> C["keel upgrade --check"]
-  C -->|shows the diff| A["keel upgrade"]
-  A --> L["keel lint"]
-```
-
-## Upgrade keel
+Upgrade the keel tool, then refresh the files keel manages in each KB. Your notes never change.
 
 ```sh
-uv tool upgrade keel-kb      # the newest keel, inside the range you installed
-keel --version
-```
-
-To stay on one minor version, install with a range, such as `uv tool install "keel-kb>=0.0,<0.1"`. `uv tool upgrade` then stays inside it. While keel is at 0.0.x, a patch can also add features or break things, so read the changelog first.
-
-## Refresh the files keel manages
-
-```sh
+uv tool upgrade keel-kb
 cd my-kb
 keel upgrade --check         # shows the diff, changes nothing
-keel upgrade                 # writes the new versions
+keel upgrade
 keel lint
 ```
 
-| keel upgrade changes | keel upgrade never changes |
-|---|---|
-| `AGENTS.md`, `.agents/skills/kb-*/SKILL.md` | `kb/`, `raw/`, `evals/` |
-| Claude Code: `CLAUDE.md`, `.claude/skills/kb-*/SKILL.md`, `.claude/settings.json` | `keel.yaml` |
-| Codex: `.codex/hooks.json` | `AGENTS.local.md`, `README.md` |
-| Antigravity: `.agents/hooks.json` | `.claude/settings.local.json` |
-| `.github/workflows/keel.yml` (git mode) | |
-| `.gitignore` and `.gitattributes`: adds keel's lines that are missing, never removes yours | |
-| The team folder's agent files, if `keel workspace` set it up | |
+To stay on one minor version, install with a range: `uv tool install "keel-kb>=0.0,<0.1"`.
 
-keel writes agent files only for the agents in `agents` in `keel.yaml`. Put your own agent rules in `AGENTS.local.md`. For your own agent settings, see [Choose your agents](agents.md#your-own-settings). If you edit a file keel manages, the next `keel upgrade` replaces your edit. In `git` mode, commit the upgrade like any other change. CI runs `keel upgrade --check` and fails when the files are out of date.
+## What keel upgrade changes
+
+It rewrites `AGENTS.md`, the `kb-*` skills, each agent's hook file, `CLAUDE.md`, and `.github/workflows/keel.yml` in git mode. It adds missing lines to `.gitignore` and `.gitattributes`. If `keel workspace` set up the team folder, it refreshes those files too.
+
+It never changes `kb/`, `raw/`, `evals/`, `keel.yaml`, `AGENTS.local.md`, `README.md`, or `.claude/settings.local.json`.
+
+- It deletes its files for an agent no longer in `agents:`, also in the team folder, and prints each as `removed:`.
+- In local mode, it deletes the workflow.
+- It replaces your edits to a managed file. Put rules in `AGENTS.local.md`, see [Your own settings](agents.md#your-own-settings).
+- It stops, and changes nothing, if a managed path holds a file keel did not write.
+
+In git mode, commit the upgrade. CI fails when `keel upgrade --check` finds a difference.
+
+## Migrate from keel 0.0.x
+
+`keel lint` warns when `keel.yaml` uses old keys. keel still reads them. Run `keel migrate` once per KB, then commit:
+
+- `pii_*` keys become a `masking:` block, for example `pii_mask` becomes `masking.style`.
+- The `languages` key goes away. Search needs no language configuration.
+- The `pii/` folder moves to `masking/`.
 
 ## Versions
 
-keel uses [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
+keel uses [SemVer](https://semver.org). Read the [changelog](https://github.com/reyshazni/keel-kb/blob/main/CHANGELOG.md) before you upgrade.
 
-| Version change | What it means for you |
-|---|---|
-| Patch, 0.0.1 to 0.0.2 | While at 0.0.x: any change, also a breaking one, marked "Breaking:" in the changelog. From 0.1.0 on: bug fixes only |
-| Minor, 0.1 to 0.2 | New features. Before 1.0, it can also change the note format. The [changelog](https://github.com/reyshazni/keel-kb/blob/main/CHANGELOG.md) lists the upgrade steps first |
-| Major, 1.x to 2.0 | Breaking changes, after 1.0 |
-
-Each KB also has `format: 1` in `keel.yaml`. It changes only when the note format changes. If your KB has a newer format than your keel, keel stops and tells you to run `uv tool upgrade keel-kb`.
+- While at 0.0.x, a patch can hold any change. The changelog marks breaking ones with "Breaking:".
+- From 0.1.0, a patch holds bug fixes only. Before 1.0, a minor version can change the note format.
+- `format: 1` in `keel.yaml` changes only with the note format. keel stops on a KB with a newer format.
 
 ## Move from an LLM wiki
 
-A Karpathy-style LLM wiki (pages with `[[wikilinks]]`, a `raw/` folder, `index.md`, `log.md`) moves with `keel import`. It reads the old wiki and never changes it.
+`keel import` moves a Karpathy-style LLM wiki into a KB. It never changes the old wiki, and never overwrites a doc that someone edited.
 
 ```sh
-keel init my-kb --mode git
-cd my-kb
 keel import ~/path/to/old-wiki            # dry run: report only
-keel import ~/path/to/old-wiki --apply    # write
+keel import ~/path/to/old-wiki --apply
 keel index && keel lint
 ```
 
-| Old wiki | keel KB |
-|---|---|
-| Pages in `wiki/` or at the root, by folder | `kb/docs/<folder>/<id>.md`, the id from the file name. `--domain <name>` puts every page in one domain |
-| `raw/` files | `raw/import/<wiki>/`, each with a sha256 in `raw/MANIFEST.csv` |
-| `index.md`, `log.md` | Kept in `raw/import/<wiki>/` as history. keel builds its own index |
-| `[[page]]`, `[[page\|text]]` | `[[id]]`, `text [[id]]` |
-| `![[image.png]]` | A markdown image link into `raw/import/` |
-| `sources` paths in `raw/` | The new `raw/import/...` paths, also paths with spaces |
-| `sources` that name a page, such as `[[page]] Q6` | `related: [id]` |
-| `related`, `superseded_by`, `depends_on`, `part_of`, `next`, `uses`, `contradicts` | The same fields, with the new ids |
-| `sources` paths in a local git clone | `repo:<remote>@<commit>:<path>` |
-| `(conf 0.9, src: X, 2026-11-02)` claim tags | Footnotes `[^s1]` with the date kept |
-| Other frontmatter (`confidence`, `tags`, ...) | Kept as `x_confidence`, `x_tags`, never dropped |
-| Sources keel cannot pin (live commands, missing clones) | Kept in `x_unresolved_sources` and listed in the report |
+- Pages go to `kb/docs/<folder>/<id>.md`. `--domain <name>` puts them all in one domain.
+- `raw/`, `index.md`, and `log.md` go to `raw/import/<wiki>/`, each with a sha256 in `raw/MANIFEST.csv`.
+- `[[page]]` links become `[[id]]`. Claim tags become footnotes.
+- Unknown frontmatter keeps its value as `x_<key>`. Sources keel cannot pin go in `x_unresolved_sources`.
 
-The report lists every link with no target, every source keel cannot pin, and every page or raw file with secrets or PII, with line numbers. A blocked file stops `--apply` until you fix it in the old wiki, accept a false positive with `pii_allow`, or pass `--skip-blocked`. An import never overwrites a doc that someone edited. See [Move an earlier wiki in](organize-your-kb.md#move-an-earlier-wiki-in) for how to read the report.
+To read the report, see [Move an earlier wiki in](organize-your-kb.md#move-an-earlier-wiki-in).
 
 ## Move from a copy of the keel-kb repository
 
-Before keel was a package, a KB lived inside a copy or fork of the keel-kb repository. To move to the package:
-
-1. Install keel: `uv tool install keel-kb`.
-2. Make a new folder with `keel init my-kb --mode git` (or `local`).
-3. Copy `kb/`, `raw/`, and `evals/` from your old `kb_root` folder into it. Copy your `domains`, `masking:` block, and `review_months` into the new `keel.yaml`.
-4. Move your own rules from the old `AGENTS.md` into `AGENTS.local.md`.
-5. Run `keel index && keel lint && keel eval`.
-6. In `git` mode, push the new folder to a new private repository. Archive the old copy.
+1. Run `uv tool install keel-kb`.
+2. Run `keel init my-kb`.
+3. Copy `kb/`, `raw/`, and `evals/` from the old `kb_root` folder.
+4. Copy `domains`, the masking keys, and `review_months` into the new `keel.yaml`.
+5. Move your rules from the old `AGENTS.md` into `AGENTS.local.md`.
+6. Run `keel migrate`, then `keel index && keel lint && keel eval`.
