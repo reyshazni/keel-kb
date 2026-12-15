@@ -38,7 +38,7 @@ class PromptTest(unittest.TestCase):
     def test_no_terminal_takes_defaults(self) -> None:
         with unittest.mock.patch.object(ui, "interactive", return_value=False):
             self.assertEqual(ui.choose("?", ("git", "local"), "git"), "git")
-            self.assertFalse(ui.confirm("?"))
+            self.assertEqual(ui.choose_many("?", AGENTS, ("codex",)), ("codex",))
 
     def test_init_asks_only_for_missing_flags(self) -> None:
         with tempfile.TemporaryDirectory() as tmp, answers("local", "2"):
