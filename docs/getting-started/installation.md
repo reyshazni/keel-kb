@@ -56,7 +56,7 @@ Ask `How much is a tune-up?`. The agent answers "79 USD, parts extra" and names 
 | `command not found` | Open a new terminal. If it still fails, run `uv tool update-shell` |
 | `no keel.yaml in ... or above` | Run the command inside the KB folder, or add `-C <folder>` after `keel` |
 | `already has AGENTS.md ... not written by keel` | Use a new folder name |
-| `this KB uses format N` | Run `uv tool upgrade keel-kb` |
+| `this KB uses apiVersion keel/vN` | Run `uv tool upgrade keel-kb` |
 | `uses keys of keel 0.0.x` | Run `keel migrate` in the KB folder |
 | The agent edits `raw/` and nothing stops it | Start the agent inside the KB folder and trust it |
 

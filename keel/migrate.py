@@ -6,7 +6,13 @@ from keel.frontmatter import parse_frontmatter
 from keel.kb import CONFIG, Kb, MaskingSettings, legacy_keys
 
 # Comment lines keel 0.0.x wrote above the keys this migration removes.
-_OLD_COMMENT = re.compile(r"^# (Packs from keel|What a match does|How mask looks)")
+_OLD_COMMENT = re.compile(
+    r"^# (Packs from keel|What a match does|How mask looks|KB format version)"
+)
+_API_VERSION = (
+    "# Layout of this KB. keel refuses a newer one and tells you to upgrade. Do not edit.",
+    "apiVersion: keel/v{n}",
+)
 _TOP_KEY = re.compile(r"^([A-Za-z_][\w-]*):")
 
 
@@ -51,6 +57,9 @@ def _migrate_config(kb: Kb) -> list[str]:
     if not old:
         return []
     kept = [line for line in text.splitlines() if not _removed(line, old)]
+    if "format" in old:
+        at = 1 if kept and kept[0].startswith("#") else 0
+        kept[at:at] = [line.format(n=kb.config.api_version) for line in _API_VERSION]
     block = "" if "masking" in raw else masking_block(MaskingSettings.load(raw))
     path.write_text("\n".join(kept).rstrip("\n") + "\n" + block, encoding="utf-8")
     return [f"keel.yaml: replaced {', '.join(old)}" + (" with a masking: block" if block else "")]

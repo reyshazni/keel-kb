@@ -1,7 +1,7 @@
 # keel configuration for this KB. keel finds it by walking up from the current folder.
+# Layout of this KB. keel refuses a newer one and tells you to upgrade. Do not edit.
+apiVersion: keel/v1
 name: {{name}}
-# KB format version. keel refuses a KB with a newer format than itself. Do not edit.
-format: 1
 # git: changes are diffs you approve and commit (teams). local: the agent saves directly, no git (personal).
 mode: {{mode}}
 # Agents keel writes files for: claude, codex, antigravity. keel upgrade writes only these.

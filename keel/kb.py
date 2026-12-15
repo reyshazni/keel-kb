@@ -19,7 +19,7 @@ from keel.pii import ACTIONS, MASK_STYLES, Finding, Level, Masking, PiiScanner, 
 
 PACKAGE = Path(__file__).resolve().parent
 CONFIG = "keel.yaml"
-FORMAT = 1
+API_VERSION = 1  # keel.yaml apiVersion keel/v1, the layout of the KB this keel reads
 MODES = ("git", "local")
 # Lowest to highest. "restricted" never lives in a KB.
 CLASSIFICATIONS = ("public", "internal", "confidential")
@@ -157,7 +157,7 @@ LEGACY_PACKS = {"default": ("secrets", "payment"), "id": ("indonesia",)}
 
 def legacy_keys(raw: Meta) -> list[str]:
     """Return the keel.yaml keys of keel 0.0.x that keel migrate rewrites."""
-    return [key for key in (*LEGACY_KEYS, "languages") if key in raw]
+    return [key for key in (*LEGACY_KEYS, "languages", "format") if key in raw]
 
 
 def current_packs(names: tuple[str, ...]) -> tuple[str, ...]:
@@ -209,6 +209,17 @@ def _check_choice(key: str, value: str, choices: tuple[str, ...]) -> None:
         raise KeelError(msg)
 
 
+def _api_version(raw: Meta) -> int:
+    """Read apiVersion, such as keel/v1. A keel 0.0.x keel.yaml has format: 1 instead."""
+    if "apiVersion" not in raw:
+        return _whole(raw, "format", API_VERSION)
+    found = re.fullmatch(r"keel/v(\d+)", _text(raw, "apiVersion", ""))
+    if not found:
+        msg = "keel.yaml apiVersion must look like keel/v1"
+        raise KeelError(msg)
+    return int(found.group(1))
+
+
 @dataclass(frozen=True)
 class Config:
     name: str
@@ -216,7 +227,7 @@ class Config:
     mode: str
     domains: tuple[str, ...]
     review_months: int
-    format: int
+    api_version: int
     max_classification: str
     agents: tuple[str, ...] = AGENTS
     repos: tuple[str, ...] = ()
@@ -235,7 +246,7 @@ class Config:
             mode=_text(raw, "mode", "git"),
             domains=tuple(as_list(raw.get("domains"))),
             review_months=_whole(raw, "review_months", _DEFAULT_REVIEW_MONTHS, 1),
-            format=_whole(raw, "format", FORMAT),
+            api_version=_api_version(raw),
             max_classification=_text(raw, "max_classification", "confidential"),
             agents=_items(raw, "agents", AGENTS),
             repos=tuple(as_list(raw.get("repos"))),
@@ -251,9 +262,9 @@ class Config:
             raise KeelError(msg)
         check_agents(self.agents, "keel.yaml agents")
         _check_choice("max_classification", self.max_classification, CLASSIFICATIONS)
-        if self.format > FORMAT:
-            msg = f"this KB uses format {self.format}, keel reads up to {FORMAT}. "
-            msg += "Run: uv tool upgrade keel-kb"
+        if self.api_version > API_VERSION:
+            msg = f"this KB uses apiVersion keel/v{self.api_version}, "
+            msg += f"keel reads up to keel/v{API_VERSION}. Run: uv tool upgrade keel-kb"
             raise KeelError(msg)
 
 

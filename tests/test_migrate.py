@@ -10,7 +10,8 @@ from keel import cli
 from keel.kb import Kb, MaskingSettings
 from keel.migrate import masking_block
 
-OLD_KEYS = """languages: [en, id]
+OLD_KEYS = """format: 1
+languages: [en, id]
 # Packs from keel, or your own in pii/<name>.json next to this file. Add id for Indonesia.
 pii_packs: [default, id, team]
 pii_errors: block
@@ -37,7 +38,8 @@ class MigrateTest(unittest.TestCase):
         start = self.config.read_text().index("# Data masking")
         end = self.config.read_text().index("# How keel search ranks")
         text = self.config.read_text()
-        self.config.write_text(text[:start] + OLD_KEYS + text[end:])
+        old = text[:start] + OLD_KEYS + text[end:]
+        self.config.write_text(old.replace("apiVersion: keel/v1\n", ""))
         (self.home / "pii").mkdir()
         (self.home / "pii" / "team.json").write_text('{"errors": [], "warnings": []}')
 
@@ -57,7 +59,8 @@ class MigrateTest(unittest.TestCase):
         code, out = keel("-C", str(self.home), "migrate")
         self.assertEqual(code, 0, out)
         self.assertIn("replaced pii_packs", out)
-        self.assertIn("languages with a masking: block", out)
+        self.assertIn("languages, format with a masking: block", out)
+        self.assertIn("apiVersion: keel/v1", self.config.read_text())
         text = self.config.read_text()
         self.assertNotIn("pii_", text)
         self.assertNotIn("languages", text)

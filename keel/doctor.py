@@ -26,7 +26,7 @@ from keel.db import has_duckdb
 from keel.errors import KeelError
 from keel.evals import run_eval
 from keel.fts import FILE, SearchIndex
-from keel.kb import FORMAT, PACKAGE, Config, Kb, find_home
+from keel.kb import API_VERSION, PACKAGE, Config, Kb, find_home
 from keel.lint import lint, read_manifest
 from keel.pii import load_pii
 from keel.search import search
@@ -184,7 +184,9 @@ def _kb_checks(report: Report, kb: Kb) -> None:
 
 def _config_facts(report: Report, config: Config) -> None:
     report.fact("kb mode", config.mode)
-    report.fact("kb format", f"{config.format} (keel reads up to {FORMAT})")
+    report.fact(
+        "kb apiVersion", f"keel/v{config.api_version} (keel reads up to keel/v{API_VERSION})"
+    )
     report.fact("kb agents", ", ".join(config.agents) or "none")
     report.fact("kb domains", f"{len(config.domains)} listed")
     report.fact("kb repos", f"{len(config.repos)} listed")

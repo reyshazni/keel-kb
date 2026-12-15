@@ -243,12 +243,13 @@ class DiscoveryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(KeelError):
             Kb.load(Path(tmp))
 
-    def test_newer_format_asks_to_upgrade_keel(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "keel.yaml").write_text("name: x\nformat: 99\n")
-            with self.assertRaises(KeelError) as raised:
-                Kb.load(Path(tmp))
-            self.assertIn("uv tool upgrade keel-kb", str(raised.exception))
+    def test_newer_api_version_asks_to_upgrade_keel(self) -> None:
+        for line in ("apiVersion: keel/v99", "format: 99"):
+            with tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / "keel.yaml").write_text(f"name: x\n{line}\n")
+                with self.assertRaises(KeelError) as raised:
+                    Kb.load(Path(tmp))
+                self.assertIn("uv tool upgrade keel-kb", str(raised.exception))
 
 
 class IndexTest(unittest.TestCase):

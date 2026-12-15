@@ -7,7 +7,7 @@
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `name` | string | `Knowledge base` | Title of `kb/index.md` |
-| `format` | whole number | `1` | KB format version. `keel init` sets it. Do not edit. keel refuses a newer format and tells you to upgrade keel |
+| `apiVersion` | `keel/v1` | `keel/v1` | Layout of `keel.yaml` and the KB. `keel init` sets it. Do not edit. keel refuses a newer one and tells you to upgrade keel |
 | `mode` | `git` or `local` | `git` | `git`: changes are diffs you approve and commit, and 11 frontmatter fields are required. `local`: the agent saves directly, with no git, and 5 fields are required. Change it with `keel mode`, see [Switch between local and git](../guides/start-your-own-kb.md#switch-mode) |
 | `agents` | list of `claude`, `codex`, `antigravity` | all 3 | Agents keel writes instructions, skills, and a write guard for. See [Choose your agents](../guides/agents.md) |
 | `repos` | list of git URLs | `[]` | The team's code repositories. `keel workspace` clones each one next to the KB |
@@ -48,8 +48,8 @@ Change a search key only after `keel eval` shows that it helps your KB. [How it 
 ## Example
 
 ```yaml
+apiVersion: keel/v1
 name: Acme Bikes KB
-format: 1
 mode: git
 domains: [company, sales, operations, finance, hr, it]
 review_months: 6
