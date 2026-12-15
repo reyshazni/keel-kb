@@ -53,9 +53,9 @@ flowchart LR
     search --> strong{"Strong hit?"}
     strong -- "no" --> none["Read index.md first<br/>then answer: Not in the KB"]
     strong -- "yes" --> get["keel get<br/>read one section"]
-    get --> graph["keel graph<br/>steps before and after"]
+    get --> walk["keel graph<br/>steps before and after"]
     get --> nums["keel metric · keel sql<br/>DuckDB computes the number"]
-    graph --> cite["Answer with citations<br/>note id + original in raw/"]
+    walk --> cite["Answer with citations<br/>note id + original in raw/"]
     nums --> cite
   end
   index --> search
