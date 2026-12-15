@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import asdict
@@ -266,8 +267,19 @@ def _print_select(kb: Kb, query: str, limit: int) -> list[tuple[object, ...]]:
 
 
 def _sql(kb: Kb, args: argparse.Namespace) -> int:
-    _print_select(kb, " ".join(args.query), args.limit)
+    query = " ".join(args.query)
+    _print_select(kb, query, args.limit)
+    words = set(re.findall(r"\w+", query.casefold()))
+    cards = [d for d in kb.docs() if d.field("table").casefold() in words]
+    if cards:
+        _print_cite(kb, cards)
     return 0
+
+
+def _print_cite(kb: Kb, docs: list[Doc]) -> None:
+    """Print markdown links to every doc a number comes from, ready to paste."""
+    links = ", ".join(f"[`{d.id}`]({kb.show(d.path)})" for d in docs)
+    print(f"# cite all of these with the number: {links}")
 
 
 def _metric(kb: Kb, args: argparse.Namespace) -> int:
@@ -316,6 +328,8 @@ def _print_metric(kb: Kb, doc: Doc, period: Period, extra: list[str]) -> list[Re
     print(f"# metric {doc.id} ({doc.field('title')}), unit: {doc.field('unit')}, engine: {engine}")
     print(f"# {doc.field('summary')}")
     print(f"# doc: {kb.show(doc.path)}")
+    docs = kb.by_id()
+    _print_cite(kb, [doc] + [docs[card] for card in doc.items("uses") if card in docs])
     if engine != "keel-sql":
         print("# This metric is answered outside the KB. Run the query below there:")
         for card in doc.items("uses"):

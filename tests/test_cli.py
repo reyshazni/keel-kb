@@ -86,6 +86,13 @@ class SafetyTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("a--b;c", out)
 
+    @unittest.skipUnless(HAS_DB, "needs duckdb and bin/keel index")
+    def test_numbers_name_their_data_card(self) -> None:
+        card = "[`data-orders`](kb/data-dictionary/data-orders.md)"
+        self.assertIn(card, run("sql", "select count(*) from orders")[1])
+        out = run("metric", "net", "sales", "--from", "2026-11-01", "--to", "2026-12-01")[1]
+        self.assertIn(f"[`sales-net-sales`](kb/metrics/sales-net-sales.md), {card}", out)
+
 
 class LauncherTest(unittest.TestCase):
     def test_keel_ignores_a_keel_package_in_the_working_folder(self) -> None:
