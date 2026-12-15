@@ -77,7 +77,8 @@ flowchart LR
 ## Measured, not claimed
 
 - ~16% better search than BM25 across 5 languages, and up to 43% better on Chinese.
-- ~43% fewer agent steps on a 100,000-row table, with more correct answers (88% against 75%).
+- ~50% fewer agent steps on a 100,000-row table, and ~41% fewer on a 1,000-page KB, with at least as many correct answers.
+- A cited source on every answer.
 
 [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) · [Decisions](https://reyshazni.github.io/keel-kb/adr/)
 
