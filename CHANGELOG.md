@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `keel propose --summary "refund limit changed from 200 to 300 USD, source: memo X"` adds one plain line per change to the commit, and `gh pr create --fill` makes it the pull request text. A reviewer can approve without reading the diff. The kb-add skill tells the agent to write it.
+
 ## 0.0.3 (2026-12-14)
 
 - Breaking: the `default` PII pack now holds only card numbers, IBAN, and secrets. Email and phone moved to a new `contact` pack, and private IPs and home folder paths to a new `infra` pack. They are not personal data, or not always. To keep the old checks: `pii_packs: [default, contact, infra]`.

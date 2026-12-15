@@ -203,8 +203,14 @@ class ProposeTest(unittest.TestCase):
             env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com"}
             env |= {"GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
             with unittest.mock.patch.dict("os.environ", env):
-                code, out = keel("-C", str(home), "propose", "--branch", "kb/a")
+                code, out = keel(
+                    "-C", str(home), "propose", "--branch", "kb/a",
+                    "--summary", "added A, source: chat", "--summary", "limit 200 to 300",
+                )  # fmt: skip
             self.assertEqual(code, 0, out)
+            body = [*git, "log", "-1", "--format=%b"]
+            text = subprocess.run(body, capture_output=True, text=True, check=True).stdout
+            self.assertEqual(text.strip(), "- added A, source: chat\n- limit 200 to 300")
             show = [*git, "show", "--name-only", "--format=", "HEAD"]
             files = subprocess.run(show, capture_output=True, text=True, check=True).stdout
             self.assertIn("kb/docs/ops/a.md", files)

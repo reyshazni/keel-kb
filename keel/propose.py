@@ -24,7 +24,7 @@ def _git(cwd: Path, *args: str) -> str:
     return out.stdout
 
 
-def propose(kb: Kb, branch: str, message: str) -> str:
+def propose(kb: Kb, branch: str, message: str, summary: list[str] | None = None) -> str:
     """Index, lint, then commit KB paths on a new branch; return the commit summary."""
     if kb.config.mode != "git":
         msg = "keel propose works in mode: git. In mode: local, changes are saved directly"
@@ -41,5 +41,6 @@ def propose(kb: Kb, branch: str, message: str) -> str:
         msg = f"nothing to propose under {', '.join(paths)}"
         raise KeelError(msg)
     # Only KB paths: other files the user staged stay staged and out of this commit.
-    _git(kb.root, "commit", "-q", "-m", message, "--", *paths)
-    return _git(kb.root, "show", "--stat", "--format=%h %s", "HEAD")
+    body = ["-m", "\n".join(f"- {line}" for line in summary)] if summary else []
+    _git(kb.root, "commit", "-q", "-m", message, *body, "--", *paths)
+    return _git(kb.root, "show", "--stat", "--format=%h %B", "HEAD")

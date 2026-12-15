@@ -95,10 +95,10 @@ claude          # or codex, or agy
 Ask questions, add knowledge, and change code in one session. To send knowledge changes for review:
 
 ```sh
-keel propose --branch kb/<topic>
+keel propose --branch kb/<topic> --summary "<what changed>, source: <source>"
 ```
 
-It commits only the KB's files on a new branch. Then open a pull request. When a teammate adds a repository to `repos:`, run `git -C team-kb pull`, then `keel workspace`.
+It commits only the KB's files on a new branch, with your summary as the pull request text. Then, inside `team-kb`, run `git push -u origin kb/<topic>` and `gh pr create --fill`. Your agent writes the summary for you. When a teammate adds a repository to `repos:`, run `git -C team-kb pull`, then `keel workspace`.
 
 See [Organize your KB](organize-your-kb.md) for the layout, the reasons behind it, and how to pick domains.
 
