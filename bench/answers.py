@@ -5,6 +5,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import statistics
 import subprocess
@@ -15,10 +16,12 @@ from typing import TypedDict
 
 REPO = Path(__file__).resolve().parent.parent
 DEMO = REPO / "examples" / "acme-kb"
+# Real pages for a large KB: the Kubernetes docs from python -m bench.datasets.k8s (CC BY 4.0).
+K8S_DOCS = REPO / "bench" / ".work" / "k8s" / "kit" / "kb" / "docs"
 QUESTIONS = (REPO / "bench" / "questions.jsonl", REPO / "bench" / "questions_id.jsonl")
 OUT = REPO / "bench" / "results" / "answers.json"
-MODEL = "haiku"
-JUDGE_MODEL = "sonnet"  # haiku graded correct "Not in the KB" replies as wrong
+MODEL = "claude-haiku-5-5"  # the same pinned model for every setup
+JUDGE_MODEL = "claude-sonnet-5-5"  # haiku graded correct "Not in the KB" replies as wrong
 TIMEOUT = 300
 WORKERS = 4
 # The LLM Wiki pattern: the agent reads index.md, then the pages. No search tool.
@@ -69,16 +72,33 @@ class Row(TypedDict):
     turns: int
     reply: str
     grade: str
+    model_id: str  # what the model alias resolved to, from the CLI's modelUsage
 
 
-def make_setup(name: str, root: Path) -> Path:
-    """Copy the demo KB as keel ships it, or only its pages and raw files for the index setup."""
+def make_base(root: Path, distractors: int) -> Path:
+    """Copy the demo KB, add that many Kubernetes pages as the it domain, and rebuild its index."""
+    base = root / "base"
+    shutil.copytree(DEMO, base, ignore=shutil.ignore_patterns(".index"))
+    folder = base / "kb" / "docs" / "it"
+    folder.mkdir(exist_ok=True)
+    for n, page in enumerate(sorted(K8S_DOCS.rglob("*.md"))[:distractors]):
+        text = page.read_text(encoding="utf-8")
+        text = re.sub(r"^id: .*$", f"id: it-k8s-{n:04d}", text, count=1, flags=re.MULTILINE)
+        text = text.replace("\ntype: ", "\ndomain: it\ntype: ", 1)
+        (folder / f"it-k8s-{n:04d}.md").write_text(text, encoding="utf-8")
+    keel = [str(REPO / "bin" / "keel"), "-C", str(base), "index"]
+    subprocess.run(keel, capture_output=True, check=False)
+    return base
+
+
+def make_setup(name: str, root: Path, base: Path) -> Path:
+    """Copy the base KB as keel ships it, or only its pages and raw files for the index setup."""
     home = root / name
     if name == "keel":
-        shutil.copytree(DEMO, home, ignore=shutil.ignore_patterns(".index"))
+        shutil.copytree(base, home, ignore=shutil.ignore_patterns(".index"))
         return home
-    shutil.copytree(DEMO / "kb", home / "kb")
-    shutil.copytree(DEMO / "raw", home / "raw")
+    shutil.copytree(base / "kb", home / "kb")
+    shutil.copytree(base / "raw", home / "raw")
     index = home / "kb" / "index.md"
     lines = index.read_text(encoding="utf-8").splitlines()
     index.write_text("\n".join(x for x in lines if "keel" not in x) + "\n", encoding="utf-8")
@@ -101,6 +121,11 @@ def claude(prompt: str, cwd: Path, tools: list[str], model: str = MODEL) -> dict
     except ValueError:
         return {"result": out.stderr.strip() or out.stdout.strip()}
     return result
+
+
+def _model_id(result: dict[str, object]) -> str:
+    usage = result.get("modelUsage")
+    return ",".join(sorted(usage)) if isinstance(usage, dict) else ""
 
 
 def _tokens(result: dict[str, object]) -> int:
@@ -131,6 +156,7 @@ def ask(setup: str, home: Path, question: Question) -> Row:
         turns=int(str(result.get("num_turns", 0) or 0)),
         reply=reply,
         grade="",
+        model_id=_model_id(result),
     )
     return grade(row, question, home.parent)
 
@@ -156,6 +182,9 @@ def main() -> None:
     parser.add_argument("--setups", default="keel,index")
     parser.add_argument("--types", default="", help="comma list, empty for all")
     parser.add_argument("--regrade", action="store_true", help="grade the saved replies again")
+    parser.add_argument(
+        "--distractors", type=int, default=0, help="add this many Kubernetes pages (large-KB run)"
+    )
     args = parser.parse_args()
     kinds = {t for t in args.types.split(",") if t}
     questions: list[Question] = [
@@ -173,19 +202,22 @@ def main() -> None:
         _save(rows)
         return
     with tempfile.TemporaryDirectory(prefix="keel-answers-") as tmp:
-        homes = {s: make_setup(s, Path(tmp)) for s in args.setups.split(",")}
+        base = make_base(Path(tmp), args.distractors)
+        homes = {s: make_setup(s, Path(tmp), base) for s in args.setups.split(",")}
         if "keel" in homes:
             keel = [str(REPO / "bin" / "keel"), "-C", str(homes["keel"]), "index"]
             subprocess.run(keel, capture_output=True, check=False)
         jobs = [(s, h, q) for s, h in homes.items() for q in questions]
         with ThreadPoolExecutor(WORKERS) as pool:
             rows = list(pool.map(lambda job: ask(*job), jobs))
-    _save(rows)
+    _save(rows, args.distractors)
 
 
-def _save(rows: list[Row]) -> None:
-    report = {"model": MODEL, "judge": JUDGE_MODEL, "rows": rows}
-    OUT.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
+def _save(rows: list[Row], distractors: int = 0) -> None:
+    model_ids = sorted({r.get("model_id", "") for r in rows} - {""})
+    report = {"model": MODEL, "model_ids": model_ids, "judge": JUDGE_MODEL, "rows": rows}
+    out = OUT.with_name(f"answers-large-{distractors}.json") if distractors else OUT
+    out.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
     print(table(rows))
 
 
