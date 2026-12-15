@@ -76,14 +76,10 @@ flowchart LR
 
 ## Measured, not claimed
 
-| Search, against plain BM25 (nDCG@10) | keel |
-|---|---|
-| Chinese | 43% better |
-| Japanese | 13% better |
-| Spanish | 10% better |
-| English | 9% better |
+- ~16% better search than BM25 across 5 languages, and up to 43% better on Chinese.
+- ~43% fewer agent steps on a 100,000-row table, with more correct answers (88% against 75%).
 
-Every gain is significant (p below 0.05) on public MIRACL questions. [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) · [Decisions](https://reyshazni.github.io/keel-kb/adr/)
+[Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) · [Decisions](https://reyshazni.github.io/keel-kb/adr/)
 
 ## Good to know
 
