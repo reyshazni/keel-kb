@@ -153,17 +153,21 @@ def load_tables(kb: Kb, docs: list[Doc]) -> str:
         return "tables: none"
     if not has_duckdb():
         return "tables: skipped, duckdb not installed (run: uv tool install --force keel-kb)"
-    loaded = []
-    for card in cards:
-        table = card.field("table")
-        paths = (kb.local_source(s) for s in card.items("sources"))
-        raw = next((p for p in paths if p is not None and p.is_file()), None)
-        if raw is None:
-            # A table whose raw file is gone must not keep answering queries.
-            if kb.db_path.exists():
-                drop_table(kb, table)
-            loaded.append(f"{table} (no raw file)")
-            continue
-        _, count = load_table(kb, raw, table, card.field("sheet") or None)
-        loaded.append(f"{table} ({count} rows)")
-    return "tables: " + ", ".join(loaded)
+    return "tables: " + ", ".join(_reload(kb, card) for card in cards)
+
+
+def _raw_file(kb: Kb, card: Doc) -> Path | None:
+    """Return the first source of a card that is a file in this KB, or None."""
+    paths = (kb.local_source(s) for s in card.items("sources"))
+    return next((p for p in paths if p is not None and p.is_file()), None)
+
+
+def _reload(kb: Kb, card: Doc) -> str:
+    """Reload a card's table from its raw file; a table whose raw file is gone is dropped."""
+    table, raw = card.field("table"), _raw_file(kb, card)
+    if raw is None:
+        if kb.db_path.exists():
+            drop_table(kb, table)
+        return f"{table} (no raw file)"
+    _, count = load_table(kb, raw, table, card.field("sheet") or None)
+    return f"{table} ({count} rows)"
