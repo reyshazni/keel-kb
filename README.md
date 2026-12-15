@@ -62,17 +62,16 @@ flowchart LR
   guard["Write guard hook: the agent cannot edit raw/,<br/>keel.yaml, or its own settings"] -.-> ingest
 ```
 
-## How it differs from a plain markdown wiki
+## How it differs
 
-Both keep notes as markdown files on your machine. These are the differences:
-
-| | Plain markdown wiki | keel-kb |
-|---|---|---|
-| Finding a note | The agent reads the index and greps | Ranked search (BM25F), with extra keywords the agent adds |
-| Numbers | The agent reads or scripts the CSV itself | Metrics defined once and run in DuckDB |
-| Secrets and personal data | Not checked | Checked on ingest and in lint, then blocked or masked |
-| Agent writes | Saved directly | git mode: a diff you review. local mode: saved directly |
-| What you install | Nothing | A Python CLI, `keel-kb` |
+| | Typical RAG system | Plain markdown wiki | keel-kb |
+|---|---|---|---|
+| Notes stored as | Chunks in a vector database | Markdown files | Markdown files |
+| Finding a note | Embedding similarity | The agent reads the index and greps | Ranked search (BM25F), with extra keywords the agent adds |
+| Numbers | The model reads retrieved table text | The agent reads or scripts the CSV itself | Metrics defined once and run in DuckDB |
+| Secrets and personal data | Depends on the pipeline | Not checked | Checked on ingest and in lint, then blocked or masked |
+| Agent writes | Usually none, the pipeline re-embeds | Saved directly | git mode: a diff you review. local mode: saved directly |
+| What you run | A vector database and an embedding model | Nothing | A Python CLI, `keel-kb` |
 
 ## Measured, not claimed
 
