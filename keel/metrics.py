@@ -10,6 +10,9 @@ from keel.search import expand_terms
 from keel.text import fold
 
 ENGINES = frozenset({"keel-sql", "semantic-layer", "sql-view", "external"})
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# A one-statement aggregate: select <measures> from <the rest>, with no group by of its own.
+_AGGREGATE = re.compile(r"^\s*select\s+(.+?)\s+from\s+(.+)$", re.IGNORECASE | re.DOTALL)
 _QUERY = re.compile(r"^## Query\s*$.*?^```[a-z]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 
 
@@ -61,3 +64,12 @@ def bind_period(query: str, start: str, end: str) -> str:
     check_date(start)
     check_date(end)
     return query.replace("{start}", f"'{start}'").replace("{end}", f"'{end}'")
+
+
+def by_dimension(query: str, dimension: str) -> str | None:
+    """Return the metric query grouped by one column, or None when it cannot be split that way."""
+    match = _AGGREGATE.match(query.rstrip().rstrip(";"))
+    if not _IDENTIFIER.match(dimension) or not match or "group by" in query.lower():
+        return None
+    measures, rest = match.groups()
+    return f"select {dimension}, {measures} from {rest} group by 1 order by 1"  # noqa: S608 - identifier checked, run by the one-SELECT sandbox

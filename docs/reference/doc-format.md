@@ -125,6 +125,7 @@ A metric note fixes the meaning of a number people ask for, such as "sales". The
 | `unit` | Required. For example `USD` or `orders` |
 | `engine` | Required. One of the values below |
 | `uses` | The data-dictionary card or pointer card that holds the data |
+| `dimensions` | Columns to split the result by, such as `[channel, category]`. `keel metric` prints one row per value. It works when the query is one `select ... from ...` without its own `group by` |
 | `## Definition`, `## Includes and excludes` | What counts, and what does not |
 | `## Query` | One code block. With `keel-sql`, it must filter on `{start}` and `{end}` |
 

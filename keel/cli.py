@@ -18,7 +18,7 @@ from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
-from keel.metrics import bind_period, check_period, find_metrics, metric_query
+from keel.metrics import bind_period, by_dimension, check_period, find_metrics, metric_query
 from keel.mode import switch_mode
 from keel.propose import propose
 from keel.scaffold import new_doc
@@ -265,14 +265,18 @@ def _metric(kb: Kb, args: argparse.Namespace) -> int:
     if not found:
         msg = f"no metric matches '{ref}'. List them with: keel search metric"
         raise KeelError(msg)
-    if len(found) > 1:
-        print(
-            "More than one metric matches. Answer with the best fit, name it, and label the others:"
-        )
+    if len(found) > 1 and not (args.start and args.end):
+        print("More than one metric matches. Run each with --from and --to, or name one:")
         for doc in found:
             print(f"  {doc.id}  : {doc.field('summary')}")
         return AMBIGUOUS
-    _print_metric(kb, found[0], args.start, args.end)
+    if len(found) > 1:
+        print(
+            f"# {len(found)} metrics match. Answer with the one that fits the question best, "
+            "name it, and give the others as labeled alternatives."
+        )
+    for doc in found:
+        _print_metric(kb, doc, args.start, args.end)
     return 0
 
 
@@ -295,7 +299,23 @@ def _print_metric(kb: Kb, doc: Doc, start: str | None, end: str | None) -> None:
         )
         return
     print(f"# period: {start} to {end} (end exclusive)")
-    _print_select(kb, bind_period(query, start, end), SQL_LIMIT)
+    bound = bind_period(query, start, end)
+    _print_select(kb, bound, SQL_LIMIT)
+    _print_breakdowns(kb, doc, bound)
+
+
+def _print_breakdowns(kb: Kb, doc: Doc, query: str) -> None:
+    """Print the metric per dimension, so a question about one channel or product has its row."""
+    for dimension in doc.items("dimensions"):
+        grouped = by_dimension(query, dimension)
+        if grouped:
+            print(f"# by {dimension}:")
+            _print_select(kb, grouped, SQL_LIMIT)
+    print(
+        "# If the question names a channel, product, or team, answer with its row above. "
+        "If no row fits, add a where clause to this query and run it with keel sql:"
+    )
+    print(f"# {' '.join(query.split())}")
 
 
 def _graph(kb: Kb, args: argparse.Namespace) -> int:

@@ -17,7 +17,7 @@ from keel.db import has_duckdb
 from keel.ingest import capture, relink_images
 from keel.kb import PACKAGE, PINNED_REPO, Doc, Kb
 from keel.lint import missing_fields
-from keel.metrics import metric_query
+from keel.metrics import by_dimension, metric_query
 from keel.pii import Finding, load_pii
 from keel.search import search
 from keel.text import term_pattern, tokenize
@@ -335,6 +335,24 @@ class MetricTest(unittest.TestCase):
         code, out = run("metric", "sales-net-sales", "--from", "2026-11-01", "--to", "2026-12-01")
         self.assertEqual(code, 0)
         self.assertIn("4171.0", out)
+
+    @unittest.skipUnless(HAS_DB, "needs duckdb and bin/keel index")
+    def test_every_match_runs_with_a_row_per_channel(self) -> None:
+        code, out = run("metric", "sales", "--from", "2026-11-01", "--to", "2026-12-01")
+        self.assertEqual(code, 0, out)
+        self.assertIn("6370.0", out)
+        self.assertIn("4171.0", out)
+        self.assertIn("store\t2288.0", out)
+        self.assertIn("web\t1883.0", out)
+
+    def test_a_dimension_splits_only_a_plain_aggregate(self) -> None:
+        query = "select sum(x) as value from t where d >= '2026-11-01'"
+        self.assertEqual(
+            by_dimension(query, "channel"),
+            "select channel, sum(x) as value from t where d >= '2026-11-01' group by 1 order by 1",
+        )
+        self.assertIsNone(by_dimension(query + " group by y", "channel"))
+        self.assertIsNone(by_dimension(query, "channel; drop table t"))
 
     def test_metric_query_is_read(self) -> None:
         doc = Doc.load(KB.kb / "metrics" / "sales-net-sales.md")

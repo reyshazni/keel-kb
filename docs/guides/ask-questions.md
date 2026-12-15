@@ -37,7 +37,7 @@ keel metric sales
 ```
 
 ```text
-More than one metric matches. Answer with the best fit, name it, and label the others:
+More than one metric matches. Run each with --from and --to, or name one:
   sales-gross-sales  : Total value of all orders in a period, by order date, refunds not subtracted.
   sales-net-sales  : Total value of orders in a period, by order date, minus refunded orders. The figure the owner reports.
 ```
@@ -49,7 +49,20 @@ keel metric sales-net-sales --from 2026-11-01 --to 2026-12-01
 ```text
 value   orders
 4171.0  14
+# by channel:
+channel value   orders
+store   2288.0  8
+web     1883.0  6
+# by category:
+category        value   orders
+bike    3536.0  4
+parts   397.0   6
+service 238.0   4
+# If the question names a channel, product, or team, answer with its row above. If no row fits, add a where clause to this query and run it with keel sql:
+# select sum(total_usd) as value, count(*) as orders from orders where order_date >= '2026-11-01' and order_date < '2026-12-01' and not refunded
 ```
+
+The metric note lists `dimensions: [channel, category]`, so `keel metric` prints one row per channel and per category. For "store sales", the agent answers with the `store` row. With a period, `keel metric sales` runs every metric that matches, such as gross and net, and the agent labels the one it did not pick.
 
 When no metric fits, query the table directly, and say which definition you used:
 

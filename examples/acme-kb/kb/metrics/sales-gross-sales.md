@@ -12,6 +12,7 @@ last_reviewed: 2026-12-14
 review_by: 2027-06-14
 aliases: [sales, revenue, total sales, ventas brutas, ventas]
 unit: USD
+dimensions: [channel, category]
 engine: keel-sql
 uses: [data-orders]
 related: [sales-net-sales]
