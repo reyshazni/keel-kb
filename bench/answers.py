@@ -183,6 +183,19 @@ def table(rows: list[Row]) -> str:
 
 
 def main() -> None:
+    args = _arguments()
+    kinds = {t for t in args.types.split(",") if t}
+    questions = [q for q in _questions() if not kinds or q["type"] in kinds]
+    if args.regrade:
+        _save(_regrade(questions))
+        return
+    label = "-".join(
+        f"{name}-{n}" for name, n in (("large", args.distractors), ("orders", args.orders)) if n
+    )
+    _save(_run(args, questions), label)
+
+
+def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--setups", default="keel,index")
     parser.add_argument("--types", default="", help="comma list, empty for all")
@@ -193,39 +206,38 @@ def main() -> None:
     parser.add_argument(
         "--orders", type=int, default=0, help="add this many generated orders (large-table run)"
     )
-    args = parser.parse_args()
-    kinds = {t for t in args.types.split(",") if t}
-    questions: list[Question] = [
+    return parser.parse_args()
+
+
+def _questions() -> list[Question]:
+    return [
         json.loads(line)
         for path in QUESTIONS
         for line in path.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
-    questions = [q for q in questions if not kinds or q["type"] in kinds]
-    if args.regrade:
-        by_q = {q["q"]: q for q in questions}
-        saved: list[Row] = json.loads(OUT.read_text(encoding="utf-8"))["rows"]
-        with ThreadPoolExecutor(WORKERS) as pool:
-            rows = list(pool.map(lambda r: grade(r, by_q[r["q"]], REPO), saved))
-        _save(rows)
-        return
+
+
+def _regrade(questions: list[Question]) -> list[Row]:
+    by_q = {q["q"]: q for q in questions}
+    saved: list[Row] = json.loads(OUT.read_text(encoding="utf-8"))["rows"]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        return list(pool.map(lambda r: grade(r, by_q[r["q"]], REPO), saved))
+
+
+def _run(args: argparse.Namespace, questions: list[Question]) -> list[Row]:
+    """Build the setups in a temp folder, ask every question in each, and grade the replies."""
     with tempfile.TemporaryDirectory(prefix="keel-answers-") as tmp:
         base = make_base(Path(tmp), args.distractors, args.orders)
         if args.orders:  # the gold answers of table questions change with the data
-            questions = [
-                q | {"answer": answer(base, q["sql"])} if "sql" in q else q for q in questions
-            ]
+            questions = [_regold(base, q) for q in questions]
         homes = {s: make_setup(s, Path(tmp), base) for s in args.setups.split(",")}
         if "keel" in homes:
             keel = [str(REPO / "bin" / "keel"), "-C", str(homes["keel"]), "index"]
             subprocess.run(keel, capture_output=True, check=False)
         jobs = [(s, h, q) for s, h in homes.items() for q in questions]
         with ThreadPoolExecutor(WORKERS) as pool:
-            rows = list(pool.map(lambda job: ask(*job), jobs))
-    label = "-".join(
-        f"{name}-{n}" for name, n in (("large", args.distractors), ("orders", args.orders)) if n
-    )
-    _save(rows, label)
+            return list(pool.map(lambda job: ask(*job), jobs))
 
 
 def _regold(base: Path, question: Question) -> Question:
