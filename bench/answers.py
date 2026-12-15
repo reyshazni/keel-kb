@@ -12,7 +12,9 @@ import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import TypedDict
+from typing import NotRequired, TypedDict
+
+from bench.orders import answer, grow_orders
 
 REPO = Path(__file__).resolve().parent.parent
 DEMO = REPO / "examples" / "acme-kb"
@@ -59,6 +61,7 @@ class Question(TypedDict):
     q: str
     gold: list[str]
     answer: str
+    sql: NotRequired[str]  # the gold query of a table question
 
 
 class Row(TypedDict):
@@ -75,8 +78,8 @@ class Row(TypedDict):
     model_id: str  # what the model alias resolved to, from the CLI's modelUsage
 
 
-def make_base(root: Path, distractors: int) -> Path:
-    """Copy the demo KB, add that many Kubernetes pages as the it domain, and rebuild its index."""
+def make_base(root: Path, distractors: int, orders: int) -> Path:
+    """Copy the demo KB, add Kubernetes pages and generated orders, and rebuild its index."""
     base = root / "base"
     shutil.copytree(DEMO, base, ignore=shutil.ignore_patterns(".index"))
     folder = base / "kb" / "docs" / "it"
@@ -86,8 +89,10 @@ def make_base(root: Path, distractors: int) -> Path:
         text = re.sub(r"^id: .*$", f"id: it-k8s-{n:04d}", text, count=1, flags=re.MULTILINE)
         text = text.replace("\ntype: ", "\ndomain: it\ntype: ", 1)
         (folder / f"it-k8s-{n:04d}.md").write_text(text, encoding="utf-8")
+    if orders:
+        grow_orders(base, orders)
     keel = [str(REPO / "bin" / "keel"), "-C", str(base), "index"]
-    subprocess.run(keel, capture_output=True, check=False)
+    subprocess.run(keel, capture_output=True, check=True)
     return base
 
 
@@ -185,6 +190,9 @@ def main() -> None:
     parser.add_argument(
         "--distractors", type=int, default=0, help="add this many Kubernetes pages (large-KB run)"
     )
+    parser.add_argument(
+        "--orders", type=int, default=0, help="add this many generated orders (large-table run)"
+    )
     args = parser.parse_args()
     kinds = {t for t in args.types.split(",") if t}
     questions: list[Question] = [
@@ -202,7 +210,11 @@ def main() -> None:
         _save(rows)
         return
     with tempfile.TemporaryDirectory(prefix="keel-answers-") as tmp:
-        base = make_base(Path(tmp), args.distractors)
+        base = make_base(Path(tmp), args.distractors, args.orders)
+        if args.orders:  # the gold answers of table questions change with the data
+            questions = [
+                q | {"answer": answer(base, q["sql"])} if "sql" in q else q for q in questions
+            ]
         homes = {s: make_setup(s, Path(tmp), base) for s in args.setups.split(",")}
         if "keel" in homes:
             keel = [str(REPO / "bin" / "keel"), "-C", str(homes["keel"]), "index"]
@@ -210,13 +222,22 @@ def main() -> None:
         jobs = [(s, h, q) for s, h in homes.items() for q in questions]
         with ThreadPoolExecutor(WORKERS) as pool:
             rows = list(pool.map(lambda job: ask(*job), jobs))
-    _save(rows, args.distractors)
+    label = "-".join(
+        f"{name}-{n}" for name, n in (("large", args.distractors), ("orders", args.orders)) if n
+    )
+    _save(rows, label)
 
 
-def _save(rows: list[Row], distractors: int = 0) -> None:
+def _regold(base: Path, question: Question) -> Question:
+    if "sql" not in question:
+        return question
+    return {**question, "answer": answer(base, question["sql"])}
+
+
+def _save(rows: list[Row], label: str = "") -> None:
     model_ids = sorted({r.get("model_id", "") for r in rows} - {""})
     report = {"model": MODEL, "model_ids": model_ids, "judge": JUDGE_MODEL, "rows": rows}
-    out = OUT.with_name(f"answers-large-{distractors}.json") if distractors else OUT
+    out = OUT.with_name(f"answers-{label}.json") if label else OUT
     out.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
     print(table(rows))
 
