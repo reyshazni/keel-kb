@@ -18,9 +18,11 @@ from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import AGENTS, CONFIG, EXTERNAL_SOURCE, MODES, Config, Doc, Kb, find_home, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, check_period, find_metrics, metric_query
-from keel.propose import propose, switch_mode, sync, sync_abort, sync_continue
+from keel.mode import switch_mode
+from keel.propose import propose
 from keel.scaffold import new_doc
 from keel.search import Hit, search
+from keel.sync import sync, sync_abort, sync_continue
 
 Command = Callable[[Kb, argparse.Namespace], int]
 Standalone = Callable[[argparse.Namespace], int]
