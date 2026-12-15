@@ -7,7 +7,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, TextIO
 
 from keel import __version__, db, graph, guard, project, ui, workspace
 from keel.agents import AGENTS, agents_named
@@ -272,14 +272,14 @@ def _sql(kb: Kb, args: argparse.Namespace) -> int:
     words = set(re.findall(r"\w+", query.casefold()))
     cards = [d for d in kb.docs() if d.field("table").casefold() in words]
     if cards:
-        _print_cite(kb, cards)
+        _print_cite(kb, cards, sys.stderr)
     return 0
 
 
-def _print_cite(kb: Kb, docs: list[Doc]) -> None:
+def _print_cite(kb: Kb, docs: list[Doc], out: TextIO | None = None) -> None:
     """Print markdown links to every doc a number comes from, ready to paste."""
     links = ", ".join(f"[`{d.id}`]({kb.show(d.path)})" for d in docs)
-    print(f"# cite all of these with the number: {links}")
+    print(f"# cite all of these with the number: {links}", file=out)
 
 
 def _metric(kb: Kb, args: argparse.Namespace) -> int:
