@@ -16,9 +16,10 @@ This repo builds keel, the CLI and Python package `keel-kb`. It is the toolkit, 
 ## Setup and checks
 
 ```sh
-bin/setup --dev                              # .venv with keel installed editable, ruff, mypy
+bin/setup --dev                              # .venv with keel installed editable, ruff, mypy, lint-imports, vulture
 bin/keel -C examples/acme-kb search refund   # bin/keel runs this checkout's keel
 .venv/bin/ruff format . && .venv/bin/ruff check . && .venv/bin/mypy
+.venv/bin/lint-imports && .venv/bin/vulture         # module layers, dead code
 .venv/bin/python3 -m unittest
 bin/keel -C examples/acme-kb index           # after you change the demo or the index format
 bin/keel -C examples/acme-kb upgrade         # after you change anything in keel/assets/
@@ -36,11 +37,14 @@ The code standard lives in `pyproject.toml`. A hook runs it after each edit to a
 
 ## Rules for changes
 
+- One function, one job: complexity 8, 30 statements, 4 returns, 5 arguments, 40 lines at most. If the honest name needs "and", split it. See [ADR 0011](docs/adr/0011-code-built-to-change.md).
+- Module layers are fixed in `pyproject.toml` (`[tool.importlinter]`). A lower layer never imports a higher one. A new module goes into the right layer there.
+- To add or remove an AI agent, change its entry in `keel/agents.py` and its files in `keel/assets/`. Nothing else names an agent.
 - Keep `keel/` stdlib-only, except `duckdb`. Import optional packages inside the function that uses them.
 - A change that users see goes in `CHANGELOG.md` under `## Unreleased`, as one point. Breaking changes start with "Breaking:" and give the upgrade step.
 - A change to the note format or `keel.yaml` keys is breaking. Raise `FORMAT` in `keel/kb.py` only with a `keel migrate` step.
 - Never put real organization data, real names, or personal data in the demo or tests.
-- Commit messages: `<prefix>: <5 words at most>`, prefixes `feat`, `fix`, `docs`, `chore`, `ci`.
+- Commit messages: `<prefix>: <5 words at most>`, prefixes `feat`, `fix`, `docs`, `chore`, `ci`. Say what changed, one kind of change per commit. Never use words like tidy, misc, findings, or merge.
 
 ## Release
 

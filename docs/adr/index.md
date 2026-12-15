@@ -14,3 +14,4 @@ Each record states one technical decision, why it was made, and what it costs. A
 | 8 | [BM25 index in SQLite FTS5](0008-bm25-index-in-sqlite.md) |
 | 9 | [Team sync by merge, generated files rebuilt](0009-team-sync-by-merge.md) |
 | 10 | [An offline, redacted doctor report](0010-offline-redacted-doctor.md) |
+| 11 | [Code built to change, add to, and delete](0011-code-built-to-change.md) |
