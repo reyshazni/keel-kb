@@ -319,7 +319,12 @@ def _ingest(kb: Kb, args: argparse.Namespace) -> int:
 
 def _capture(kb: Kb, args: argparse.Namespace) -> int:
     author = args.author or user_name(kb.root)
-    path = capture(kb, sys.stdin.read(), args.title, author, args.via)
+    try:
+        text = sys.stdin.buffer.read().decode("utf-8")
+    except UnicodeDecodeError as e:
+        msg = "capture takes UTF-8 text"
+        raise KeelError(msg) from e
+    path = capture(kb, text, args.title, author, args.via)
     print(f"captured: {kb.rel(path)}")
     return 0
 
@@ -695,3 +700,6 @@ def main(argv: list[str] | None = None) -> int:
     except KeelError as e:
         ui.err("error", str(e))
         return e.code
+    except (OSError, UnicodeError) as e:
+        ui.err("error", str(e))
+        return 1

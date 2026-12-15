@@ -194,6 +194,37 @@ class ImportTest(unittest.TestCase):
         importer.build_plan()
         self.assertEqual({p.domain for p in importer.plan.pages}, {"payments"})
 
+    def test_masking_covers_frontmatter(self) -> None:
+        config = self.home / "keel.yaml"
+        config.write_text(config.read_text().replace("pii_errors: block", "pii_errors: mask"))
+        card = "4111 1111 1111 1111"
+        page = f"---\ntitle: Card {card}\nsummary: pays {card}\nowner_note: {card}\n---\n\nx\n"
+        (self.wiki / "concepts" / "refund.md").write_text(page)
+        importer = Importer(Kb.load(self.home), self.wiki, "me", "internal")
+        importer.build_plan()
+        refund = next(p for p in importer.plan.pages if p.doc_id == "refund")
+        self.assertNotIn(card, str(refund.meta))
+        self.assertIn("[masked card number]", refund.meta["x_owner_note"])
+
+    def test_ids_stay_unique(self) -> None:
+        for rel in ("hr/Payroll.md", "ops/payroll.md"):
+            (self.wiki / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.wiki / rel).write_text("---\ntitle: Payroll\ntype: note\n---\n\nx\n")
+        (self.wiki / "ops" / "runbook.md").write_text("---\nid: pay-run\ntitle: R\n---\n\nx\n")
+        taken = self.home / "kb" / "docs" / "finance" / "ledger.md"
+        taken.parent.mkdir(parents=True)
+        taken.write_text("---\nid: ledger\ntitle: L\ntype: note\n---\n\nx\n")
+        importer = self.importer()
+        ids = [p.doc_id for p in importer.plan.pages]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue({"ledger-2", "pay-run", "payroll", "payroll-2"} <= set(ids), ids)
+        report = "\n".join(importer.plan.report())
+        self.assertIn("ID concepts/ledger.md: ledger is taken, the doc gets id ledger-2", report)
+        importer.apply(skip_blocked=False)
+        self.assertTrue((self.home / "kb" / "docs" / "concepts" / "ledger-2.md").exists())
+        # A second run finds its own docs, not new clashes.
+        self.assertEqual(len(self.importer().plan.renamed), 2)
+
     def test_edited_docs_are_never_overwritten(self) -> None:
         self.importer().apply(skip_blocked=False)
         doc = self.home / "kb" / "docs" / "concepts" / "ledger.md"

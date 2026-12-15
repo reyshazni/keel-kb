@@ -81,6 +81,15 @@ def _text(raw: Meta, key: str, default: str) -> str:
     return value if isinstance(value, str) and value else default
 
 
+def _whole(raw: Meta, key: str, default: int, least: int = 0) -> int:
+    """Read a whole number of at least `least`, or name the key that holds something else."""
+    text = _text(raw, key, str(default))
+    if not text.isdigit() or int(text) < least:
+        msg = f"keel.yaml {key}: must be a whole number of {least} or more"
+        raise KeelError(msg)
+    return int(text)
+
+
 @dataclass(frozen=True)
 class Config:
     name: str
@@ -112,13 +121,13 @@ class Config:
             languages=tuple(as_list(raw.get("languages")) or ["en"]),
             domains=tuple(as_list(raw.get("domains"))),
             pii_packs=tuple(as_list(raw["pii_packs"])) if "pii_packs" in raw else ("default",),
-            review_months=int(_text(raw, "review_months", str(_DEFAULT_REVIEW_MONTHS))),
-            format=int(_text(raw, "format", str(FORMAT))),
+            review_months=_whole(raw, "review_months", _DEFAULT_REVIEW_MONTHS, 1),
+            format=_whole(raw, "format", FORMAT),
             max_classification=_text(raw, "max_classification", "confidential"),
             pii_errors=_text(raw, "pii_errors", "block"),
             pii_warnings=_text(raw, "pii_warnings", "warn"),
             pii_mask=_text(raw, "pii_mask", "label"),
-            pii_mask_keep=int(_text(raw, "pii_mask_keep", "3")),
+            pii_mask_keep=_whole(raw, "pii_mask_keep", 3),
             agents=tuple(as_list(raw["agents"])) if "agents" in raw else AGENTS,
             repos=tuple(as_list(raw.get("repos"))),
             pii_allow=tuple(as_list(raw.get("pii_allow"))),
@@ -256,13 +265,13 @@ class Kb:
     def db_path(self) -> Path:
         return self.data / "kb.duckdb"
 
-    def pii_scan(self, text: str, rel: str) -> list[Finding]:
-        """Scan text for PII, minus what pii_allow in keel.yaml accepts for this path."""
+    def pii_scan(self, text: str, *rels: str) -> list[Finding]:
+        """Scan text for PII, minus what pii_allow in keel.yaml accepts for any of these paths."""
 
         def allowed(label: str) -> bool:
             for entry in self.config.pii_allow:
                 path, _, accepted = entry.partition("#")
-                if path.strip() == rel and accepted.strip() in {"", label}:
+                if path.strip() in rels and accepted.strip() in {"", label}:
                     return True
             return False
 
