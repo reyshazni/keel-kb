@@ -114,13 +114,21 @@ class SearchSettings:
     """How keel search ranks, each read from the search: block of keel.yaml."""
 
     results: int = 5  # hits shown when -n is not given
-    weak_score: float = 5  # a hit below this BM25F score is marked weak
+    weak_score: float = 3  # a hit below this BM25F score is marked weak
     rrf_k: int = 60  # merging --also queries: rank r in one list adds 1 / (rrf_k + r)
     # BM25F field weights: a match in the field counts this many body matches (docs/adr/0013).
     title_weight: float = 5
     alias_weight: float = 4
     summary_weight: float = 3
     id_weight: float = 3
+    # Length normalization per field, 0 (none) to 1 (full), and term saturation k1.
+    title_b: float = 0.75
+    alias_b: float = 0.75
+    summary_b: float = 0.75
+    id_b: float = 0.75
+    body_b: float = 0.75
+    k1: float = 1.2
+    candidates: int = 1000  # docs that plain bm25() hands to BM25F per search
     inactive_factor: float = 0.3  # score multiplier for deprecated and superseded docs
 
     @classmethod

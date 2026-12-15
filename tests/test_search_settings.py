@@ -6,9 +6,11 @@ import tempfile
 import unittest
 from dataclasses import fields
 from pathlib import Path
+from typing import ClassVar
 
 from keel import cli
 from keel.errors import KeelError
+from keel.fts import Fields, bm25f
 from keel.kb import Kb, SearchSettings
 from keel.search import search_many
 
@@ -52,6 +54,28 @@ class AlsoQueriesTest(unittest.TestCase):
         self.assertTrue(all(hit.weak for hit in alone))
         self.assertEqual(merged[0].id, "operations-order-stock-from-a-supplier")
         self.assertFalse(merged[0].weak)
+
+
+class Bm25fTest(unittest.TestCase):
+    """Eq. 3.19-3.21 of Robertson and Zaragoza 2009: each field is normalized by its own length."""
+
+    shape = Fields(weight=(3, 5, 4, 3, 1), b=(0.75,) * 5, average=(1, 2, 1, 1, 10))
+    idfs: ClassVar[dict[str, float]] = {" refund": 1.0}
+
+    def score(self, title: str, body: str) -> float:
+        return bm25f(["", title, "", "", body], self.idfs, self.shape, 1.2)
+
+    def test_a_long_body_does_not_weaken_a_title_match(self) -> None:
+        long_body = " ".join(["stock"] * 100)
+        self.assertAlmostEqual(self.score("refund", "stock"), self.score("refund", long_body))
+
+    def test_a_body_match_weakens_as_the_body_grows(self) -> None:
+        long_body = "refund " + " ".join(["stock"] * 100)
+        self.assertGreater(self.score("", "refund stock"), self.score("", long_body))
+
+    def test_a_term_matches_as_a_word_start(self) -> None:
+        self.assertGreater(self.score("", "refunded"), 0)
+        self.assertEqual(self.score("", "nonrefund"), 0)
 
 
 if __name__ == "__main__":

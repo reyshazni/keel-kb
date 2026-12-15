@@ -30,7 +30,7 @@ masking:
 search:
   # Hits shown when the agent does not pass -n, and the score below which a hit is marked weak.
   results: 5
-  weak_score: 5
+  weak_score: 3
   # Merging --also queries: a hit at rank r in one list adds 1 / (rrf_k + r).
   rrf_k: 60
   # BM25F field weights: a match in the field counts as this many matches in the body.
@@ -38,5 +38,14 @@ search:
   alias_weight: 4
   summary_weight: 3
   id_weight: 3
+  # Length normalization per field, 0 (none) to 1 (full), and term saturation (BM25F).
+  title_b: 0.75
+  alias_b: 0.75
+  summary_b: 0.75
+  id_b: 0.75
+  body_b: 0.75
+  k1: 1.2
+  # Docs that plain BM25 hands to BM25F per search.
+  candidates: 1000
   # Score multiplier for deprecated and superseded docs.
   inactive_factor: 0.3
