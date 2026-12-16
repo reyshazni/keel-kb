@@ -120,7 +120,7 @@ Run `keel doctor` to check the result.
 
 | File | Who changes it |
 |---|---|
-| `keel.yaml`, `README.md`, `AGENTS.local.md`, `evals/golden.jsonl` | You |
+| `keel.yaml`, `README.md`, `AGENTS.local.md` | You |
 | `kb/glossary.md` | You and the agent |
 | `AGENTS.md`, skills, hooks, CI workflow | keel, on `keel upgrade` |
 | `.gitignore`, `.gitattributes` | keel adds lines, keeps yours |
@@ -129,11 +129,7 @@ Run `keel doctor` to check the result.
 
 ## Check search
 
-Add 5 real questions to `evals/golden.jsonl`, then run `keel eval`.
-
-```json
-{"q": "my bread ratio", "expect_ids": ["cooking-sourdough-ratio"]}
-```
+Ask your agent 3 or 4 real questions. If it misses a note you know exists, add the words people use to that note's `aliases` and to `kb/glossary.md`.
 
 ## One KB per audience
 

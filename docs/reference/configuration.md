@@ -29,7 +29,7 @@
 
 ## Search keys
 
-Change a search key only after `keel eval` shows that it helps your KB. [How it works](../concepts/how-it-works.md#answer) explains the ranking, and [ADR 0013](../adr/0013-bm25f-ranking-in-fts5.md) gives the reasons for the defaults.
+Change a search key only when search misses notes you know exist. [How it works](../concepts/how-it-works.md#answer) explains the ranking, and [ADR 0013](../adr/0013-bm25f-ranking-in-fts5.md) gives the reasons for the defaults.
 
 | Key | Type | Default | Effect |
 |---|---|---|---|

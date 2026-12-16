@@ -8,7 +8,7 @@ Search works in any language with no configuration. It uses no stopwords or stem
 
 1. Add aliases in each language to `kb/glossary.md` and to the most asked notes.
 2. Add trigger phrases to `AGENTS.local.md`, not to the `kb-*` skills.
-3. Add 2 or 3 questions per language to `evals/golden.jsonl`, then run `keel eval`.
+3. Ask the agent 2 or 3 questions in each language to check that it finds the notes.
 
 ## Masking
 
@@ -39,7 +39,7 @@ Then add `uk` to `masking.packs` and run `keel lint`. A rule is `[label, regex, 
 
 ## Search ranking
 
-The `search:` block holds the BM25F ranking values. Change one only after `keel eval` shows that it helps.
+The `search:` block holds the BM25F ranking values. Change one only when search misses notes you know exist.
 
 ## Templates and agent rules
 
