@@ -75,9 +75,9 @@ flowchart LR
 
 ## Measured, not claimed
 
-- ~16% better search than BM25 across 5 languages, and up to 43% better on Chinese.
-- ~50% fewer agent steps on a 100,000-row table, and ~41% fewer on a 1,000-page KB, with at least as many correct answers.
+- Same answer accuracy as an agent with plain markdown and an index, in ~41% to ~50% fewer steps.
 - A cited source on every answer.
+- Multilingual search: ~16% above rank_bm25 on MIRACL subsets in 5 languages, ~43% on Chinese. On English BEIR, level with BM25.
 
 [Benchmark](https://reyshazni.github.io/keel-kb/concepts/benchmark/) · [Decisions](https://reyshazni.github.io/keel-kb/adr/)
 
