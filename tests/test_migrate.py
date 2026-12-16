@@ -52,7 +52,7 @@ class MigrateTest(unittest.TestCase):
         self.assertEqual((masking.warnings, masking.style, masking.keep), ("mask", "keep-ends", 2))
         self.assertEqual(masking.allow, ("kb/docs/ops/ops-a.md#IBAN",))
         self.assertTrue(Kb.load(self.home).pii.rules)
-        self.assertIn("Run: keel migrate", keel("-C", str(self.home), "lint")[1])
+        self.assertIn("Run: keel migrate", keel("-C", str(self.home), "lint", "--warnings")[1])
 
     def test_migrate_keeps_every_setting_and_runs_once(self) -> None:
         before = Kb.load(self.home).config.masking
@@ -68,7 +68,7 @@ class MigrateTest(unittest.TestCase):
         self.assertTrue((self.home / "masking" / "team.json").is_file())
         self.assertFalse((self.home / "pii").exists())
         self.assertIn("current keys", keel("-C", str(self.home), "migrate")[1])
-        self.assertNotIn("keel migrate", keel("-C", str(self.home), "lint")[1])
+        self.assertNotIn("keel migrate", keel("-C", str(self.home), "lint", "--warnings")[1])
 
     def test_the_template_block_is_the_default_block(self) -> None:
         template = (Path(cli.__file__).parent / "assets" / "keel.yaml").read_text()

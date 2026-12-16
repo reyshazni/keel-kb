@@ -431,13 +431,14 @@ def _lint(kb: Kb, args: argparse.Namespace) -> int:
         for path in fix_pii(kb):
             print(f"masked: {kb.rel(path)}")
     findings = lint(kb)
-    for warning in findings.warnings:
+    for warning in findings.warnings if args.warnings else []:
         print(f"WARN  {warning}")
     for error in findings.errors:
         print(f"ERROR {error}")
+    hidden = " (keel lint --warnings lists them)" if findings.warnings and not args.warnings else ""
     print(
         f"lint: {findings.docs} docs, {len(findings.errors)} errors, "
-        f"{len(findings.warnings)} warnings"
+        f"{len(findings.warnings)} warnings{hidden}"
     )
     return 1 if findings.errors else 0
 
@@ -861,6 +862,9 @@ def _add_upkeep_commands(command: AddCommand) -> None:
         action="store_true",
         help="mask matches of mask rules in kb/ docs",
     )
+    sub.add_argument(
+        "--warnings", action="store_true", help="list each warning, not only the count"
+    )
 
     sub = command(
         "workspace", _workspace, "set up the KB's parent folder as the place to start your agent"
@@ -953,7 +957,7 @@ def _add_doc_commands(command: AddCommand) -> None:
     sub.add_argument("ref", nargs="+", help="doc ids or paths")
     sub.add_argument("--domain", required=True, help="the new domain, listed in keel.yaml")
 
-    sub = command("eval", _eval, "retrieval regression test on evals/golden.jsonl (no LLM tokens)")
+    sub = command("eval", _eval, "for keel developers: search recall on evals/golden.jsonl")
     sub.add_argument("-k", type=_positive, default=5)
     sub.add_argument("--min", type=float, default=0.8)
 

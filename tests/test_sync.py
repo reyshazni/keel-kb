@@ -136,7 +136,7 @@ class SyncTest(unittest.TestCase):
         self.assertTrue((self.bob / "kb" / "docs" / "ops" / "ops-b.md").exists())
 
     def test_refuses_with_changes_that_are_not_committed(self) -> None:
-        (self.bob / "evals" / "golden.jsonl").write_text("changed\n")
+        (self.bob / "kb" / "glossary.md").write_text("changed\n")
         code, out = self.sync()
         self.assertEqual(code, 1)
         self.assertIn("keel propose first", out)

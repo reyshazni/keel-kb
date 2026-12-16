@@ -33,7 +33,6 @@ INIT_FILES = (
     ".gitignore",
     ".gitattributes",
     "kb/glossary.md",
-    "evals/golden.jsonl",
     "raw/.gitkeep",
     "inbox/.gitkeep",
     "kb/docs/.gitkeep",
@@ -41,7 +40,7 @@ INIT_FILES = (
 # Written once and owned by the user from then on; keel upgrade writes one only when it is missing.
 WRITE_ONCE = ("README.md", "AGENTS.local.md")
 # Files keel init keeps when they exist; keel init reports each one it kept.
-KEEPS = (*WRITE_ONCE, "kb/glossary.md", "evals/golden.jsonl")
+KEEPS = (*WRITE_ONCE, "kb/glossary.md")
 # Files where keel adds its lines and keeps the user's.
 MERGED_FILES = (".gitignore", ".gitattributes")
 # Text only keel writes. Settings files from before the hook existed carry only keel's allow rules.
@@ -350,12 +349,8 @@ def _write_starter(target: Path, mode: str, name: str | None, agents: tuple[str,
     _write(target, CONFIG, config)
     kb = Kb.load(target)
     values["review_by"] = kb.review_by().isoformat()
-    golden = (
-        '// One JSON per line: {"q": "a question as people ask it", "expect_ids": ["doc-id"]}\n'
-    )
     starters = {
         "kb/glossary.md": _fill((ASSETS / "glossary.md").read_text(encoding="utf-8"), values),
-        "evals/golden.jsonl": golden,
         "raw/.gitkeep": "",
         "inbox/.gitkeep": "",
         "kb/docs/.gitkeep": "",

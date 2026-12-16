@@ -62,7 +62,7 @@ class ProvenanceTest(unittest.TestCase):
     def lint(self) -> str:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            cli.main(["-C", str(self.home), "lint"])
+            cli.main(["-C", str(self.home), "lint", "--warnings"])
         return out.getvalue()
 
     def test_footnotes_must_resolve_to_sources(self) -> None:

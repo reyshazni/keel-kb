@@ -40,6 +40,18 @@ The hook runs `keel hook pre-tool`. It blocks writes to `raw/`, `data/`, `.index
 - It does not expand variables or read scripts. `keel lint` catches a changed `raw/` file by its hash.
 - If keel is not installed, the hook fails open. Install keel to get the guard.
 
+## A quiet chat
+
+keel keeps the chat to the question and the answer. The agent runs its commands without narrating them.
+
+| Agent | What keel sets | To see more |
+|---|---|---|
+| Claude Code | `viewMode: focus` and `outputStyle: Concise` in `.claude/settings.json`. Focus view shows your prompt, one line per tool call, and the answer. In the terminal it needs the fullscreen renderer: run `/tui fullscreen` once | Run `/focus` to switch the view off, or set `viewMode` in `.claude/settings.local.json` |
+| Codex | `hide_agent_reasoning = true` and `model_verbosity = "low"` in `.codex/config.toml`. Codex reads it only after you trust the project | Run `codex -c hide_agent_reasoning=false` |
+| Antigravity | Nothing to set. It follows the chat rule in `AGENTS.md` | Ask the agent to show its steps |
+
+Every agent also follows the chat rule in `AGENTS.md`: no step narration, no pasted command output, and no diffs unless you ask or a save needs your approval. `keel lint` prints errors and a warning count. `keel lint --warnings` lists each warning.
+
 ## Your own settings
 
 | Agent | File |

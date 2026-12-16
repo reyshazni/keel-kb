@@ -71,6 +71,6 @@ To read the report, see [Move an earlier wiki in](organize-your-kb.md#move-an-ea
 3. Copy `kb/`, `raw/`, and `evals/` from the old `kb_root` folder.
 4. Copy `domains`, the masking keys, and `review_months` into the new `keel.yaml`.
 5. Move your rules from the old `AGENTS.md` into `AGENTS.local.md`.
-6. Run `keel migrate`, then `keel index && keel lint && keel eval`.
+6. Run `keel migrate`, then `keel index && keel lint`.
 
 To retire the old KB, you delete its folder yourself, in a terminal. The old KB's guard blocks an agent from deleting it, on purpose. Until you do, `keel workspace` asks which KB to use: run `keel -C new-kb workspace`.

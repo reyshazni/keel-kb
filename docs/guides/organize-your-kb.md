@@ -98,7 +98,6 @@ my-kb/
     glossary.md           terms and aliases
   raw/                    original files, never edited
   inbox/                  files waiting to be added
-  evals/golden.jsonl      test questions for search
 ```
 
 ### Domains

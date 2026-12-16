@@ -23,9 +23,7 @@ jobs:
           keel index
           git diff --exit-code -- kb/index.md 'kb/docs/*/INDEX*.md' registry.yaml || (echo "Run keel index and commit. If you did, a note above is missing here: git ignores it on your machine. Run keel lint there, it names ignored files." && exit 1)
       - name: Lint
-        run: keel lint
-      - name: Retrieval regression
-        run: keel eval
+        run: keel lint --warnings
       - name: Managed files are current
         run: keel upgrade --check
       - name: Stale docs
