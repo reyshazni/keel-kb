@@ -241,6 +241,8 @@ body:has(.panel.open) .bar { right: calc(min(26rem, 100vw) + var(--s4)); }
   padding: var(--s2) var(--s4); border-radius: var(--r-pill);
   background: var(--raised); border: 1px solid var(--line); box-shadow: var(--shadow-1);
 }
+.hint { position: absolute; left: 50%; bottom: var(--s4); translate: -50% 0; margin: 0; padding: var(--s1) var(--s3); border-radius: var(--r-pill); background: var(--page); color: var(--quiet); font-size: var(--step--1); white-space: nowrap; pointer-events: none; }
+@media (max-width: 899px) { .hint { white-space: normal; width: max-content; max-width: calc(100% - 2 * var(--s4)); text-align: center; } }
 .none-shown { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; margin: 0; color: var(--quiet); }
 .toast {
   position: fixed; left: 50%; bottom: var(--s5); translate: -50% 0; z-index: var(--z-toast);
@@ -323,6 +325,7 @@ body:has(.panel.open) .bar { right: calc(min(26rem, 100vw) + var(--s4)); }
     <button class="btn" id="replay" type="button">Replay growth</button>
     <button class="btn" id="theme" type="button"></button>
   </div>
+  <p class="hint" id="hint">Click a dot to open its note. Click empty space to close it. Drag to move, scroll to zoom.</p>
   <p class="none-shown" id="none-shown" hidden>Every domain is hidden. Turn one on in Show.</p>
   <div class="replay-date" id="replay-date" aria-live="polite" hidden></div>
 </main>
@@ -417,9 +420,7 @@ $("theme").addEventListener("click", () => {
   const next = root.dataset.theme === "dark" ? "light" : "dark";
   localStorage.setItem("keel-theme", next);
   setTheme(next);
-  // The graph stops drawing once it settles, so wake it to repaint in the new colors.
-  fg.autoPauseRedraw(false);
-  setTimeout(() => fg.autoPauseRedraw(true), 300);
+  repaint();
 });
 
 /* ---------- rail ---------- */
@@ -537,8 +538,16 @@ function renderGapButton() {
 /* ---------- graph ---------- */
 let selected = null, hovered = null, focusSet = new Set(), labels = [];
 const radius = (n) => (n.kind === "term" ? 2.5 : n.kind === "ghost" ? 4.5 : 4 + Math.sqrt(n.inn.length) * 2.2);
+// The graph stops drawing once it settles. Wake it for one moment after a change it cannot see.
+let repaintTimer;
+function repaint() {
+  fg.autoPauseRedraw(false);
+  clearTimeout(repaintTimer);
+  repaintTimer = setTimeout(() => fg.autoPauseRedraw(true), 120);
+}
 function setFocus(n) {
   focusSet = new Set();
+  repaint();
   if (!n) return;
   focusSet.add(n.id);
   for (const l of [...n.inn, ...n.out]) { focusSet.add(id(l.source)); focusSet.add(id(l.target)); }
@@ -563,7 +572,7 @@ const fg = ForceGraph()($("graph"))
   .onRenderFramePre(() => { labels = []; })
   .onRenderFramePost(drawLabels)
   .onNodeHover((n) => { hovered = n; $("graph").style.cursor = n ? "pointer" : ""; if (!selected) setFocus(n); })
-  .onNodeClick((n) => select(n))
+  .onNodeClick((n) => select(selected === n ? null : n))
   .onBackgroundClick(() => select(null))
   .cooldownTicks(200);
 
@@ -628,6 +637,7 @@ function visible(n) {
   return n.kind === "ghost" || !hidden.has(n.domain || "none");
 }
 function applyFilter(until) {
+  if (selected && !visible(selected)) select(null);
   $("none-shown").hidden = docs.some(visible) || !docs.length;
   const keep = nodes.filter((n) => visible(n) && (!until || (isDoc(n) && n.added && n.added <= until)));
   const ids = new Set(keep.map((n) => n.id));
@@ -671,6 +681,7 @@ function linkList(title, rows) {
 }
 function select(n) {
   selected = n; setFocus(n);
+  if (n) $("hint").hidden = true;
   if (!n) {
     if ($("panel").classList.contains("open") && $("panel").contains(document.activeElement)) $("gaps").focus({ preventScroll: true });
     $("panel").classList.remove("open");
