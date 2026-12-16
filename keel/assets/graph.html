@@ -36,6 +36,8 @@
   --edge: oklch(0.46 0.02 265 / 0.42);
   --accent: var(--amber-dim);
   --on-accent: oklch(0.99 0.004 85);
+  /* status: reserved for health, never for a domain, always with a word */
+  --good: #0a8f0a; --warn: #b87a00; --bad: #c93535;
   /* domain colors, order checked for color vision deficiency in both schemes */
   --d1: #2a78d6; --d2: #d4561f; --d3: #12895f; --d4: #4a3aa7;
   --d5: #c94a7e; --d6: #008300; --d7: #d23a39;
@@ -67,6 +69,7 @@
   --edge: oklch(0.76 0.015 265 / 0.4);
   --accent: var(--amber-lit);
   --on-accent: var(--night-0);
+  --good: #2fb52f; --warn: #fab219; --bad: #e05555;
   --d1: #3987e5; --d2: #d95926; --d3: #199e70; --d4: #9085e9;
   --d5: #d55181; --d6: #2f9a2f; --d7: #e66767;
   --shadow-1: 0 1px 2px oklch(0 0 0 / 0.3), 0 6px 18px oklch(0 0 0 / 0.3);
@@ -110,6 +113,8 @@ button { cursor: pointer; }
 .ring .track { stroke: var(--line); }
 .health-value { font: 700 var(--step-1)/1.2 var(--font-display); }
 .grow { flex: 1; }
+.status { display: inline-flex; align-items: center; gap: var(--s1); font: 600 var(--step--1)/1 var(--font-body); color: var(--text); vertical-align: middle; }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
 .health-note { color: var(--quiet); font-size: var(--step--1); margin-top: var(--s1); }
 .meters { display: grid; margin: var(--s4) 0 0; }
 .meters div { display: flex; align-items: center; gap: var(--s3); min-height: 32px; font-size: var(--row); }
@@ -299,7 +304,7 @@ body:has(.panel.open) .bar { right: calc(min(26rem, 100vw) + var(--s4)); }
     <div class="progress-top">
       <svg class="ring" viewBox="0 0 76 76" aria-hidden="true" id="ring"></svg>
       <div class="grow">
-        <div class="health-value" id="health"></div>
+        <div class="health-value"><span id="health"></span> <span class="status" id="status"></span></div>
         <div class="health-note" id="health-note"></div>
       </div>
       <button class="btn more" id="more" type="button" aria-expanded="false" aria-controls="rail">More</button>
@@ -332,6 +337,7 @@ body:has(.panel.open) .bar { right: calc(min(26rem, 100vw) + var(--s4)); }
       <label title="Dark"><input type="radio" name="theme" value="dark"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.4A6 6 0 0 1 7.6 4.5a6 6 0 1 0 7.9 7.9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="visually-hidden">Dark</span></label>
     </fieldset>
   </div>
+  <div class="empty" id="empty" hidden><h2>No notes yet</h2><p>Tell your agent something worth remembering. It shows up here as the first dot.</p></div>
   <p class="hint" id="hint">Click a dot to open its note. Click empty space to close it. Drag to move, scroll to zoom.</p>
   <p class="none-shown" id="none-shown" hidden>Every domain is hidden. Turn one on in Show.</p>
   <div class="replay-date" id="replay-date" aria-live="polite" hidden></div>
@@ -368,10 +374,10 @@ body:has(.panel.open) .bar { right: calc(min(26rem, 100vw) + var(--s4)); }
 <script>/*FORCE_GRAPH*/</script>
 <script>
 "use strict";
-const KB = /*KEEL_DATA*/;
+let KB = /*KEEL_DATA*/;
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const today = KB.today;
+let today = KB.today;
 const SLOTS = 7;
 // How a relation reads from this note (OUT) and from the other end (IN).
 const OUT = { links_to: "links to", wants: "links to", related: "related", depends_on: "read first", part_of: "part of", next: "comes next", uses: "uses", supersedes: "replaces", superseded_by: "replaced by", contradicts: "conflicts with" };
@@ -383,20 +389,30 @@ const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const coarse = matchMedia("(pointer: coarse)").matches;
 
 /* ---------- data ---------- */
-const nodes = KB.nodes.map((n) => ({ ...n }));
-const byId = new Map(nodes.map((n) => [n.id, n]));
-const links = KB.links.filter((l) => byId.has(l.source) && byId.has(l.target)).map((l) => ({ ...l }));
-for (const n of nodes) { n.inn = []; n.out = []; }
-for (const l of links) { byId.get(l.source).out.push(l); byId.get(l.target).inn.push(l); }
 const isDoc = (n) => n.kind !== "term" && n.kind !== "ghost";
-const docs = nodes.filter(isDoc);
-for (const n of docs) {
-  n.orphan = n.inn.length + n.out.length === 0 && !n.path.endsWith("glossary.md");
-  n.stale = n.status === "active" && !!n.reviewBy && n.reviewBy < today;
+let nodes = [], byId = new Map(), links = [], docs = [], domainCount = new Map(), domains = [];
+// Read new page data. A note that was already drawn keeps its place, so a live update does not jump.
+function ingest(data) {
+  const before = byId;
+  KB = data; today = data.today;
+  nodes = data.nodes.map((n) => {
+    const was = before.get(n.id);
+    return was ? { ...n, x: was.x, y: was.y, vx: was.vx, vy: was.vy, fx: was.fx, fy: was.fy } : { ...n };
+  });
+  byId = new Map(nodes.map((n) => [n.id, n]));
+  links = data.links.filter((l) => byId.has(l.source) && byId.has(l.target)).map((l) => ({ ...l }));
+  for (const n of nodes) { n.inn = []; n.out = []; }
+  for (const l of links) { byId.get(l.source).out.push(l); byId.get(l.target).inn.push(l); }
+  docs = nodes.filter(isDoc);
+  for (const n of docs) {
+    n.orphan = n.inn.length + n.out.length === 0 && !n.path.endsWith("glossary.md");
+    n.stale = n.status === "active" && !!n.reviewBy && n.reviewBy < today;
+  }
+  domainCount = new Map();
+  for (const n of docs) domainCount.set(n.domain || "none", (domainCount.get(n.domain || "none") || 0) + 1);
+  domains = [...domainCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map((e) => e[0]);
 }
-const domainCount = new Map();
-for (const n of docs) domainCount.set(n.domain || "none", (domainCount.get(n.domain || "none") || 0) + 1);
-const domains = [...domainCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map((e) => e[0]);
+ingest(KB);
 const slot = (d) => { const i = domains.indexOf(d || "none"); return i >= 0 && i < SLOTS ? `--d${i + 1}` : null; };
 const hidden = new Set();
 let showTerms = false;
@@ -429,11 +445,24 @@ $("theme").addEventListener("change", (e) => {
 });
 
 /* ---------- rail ---------- */
-document.title = `${KB.name}: knowledge graph`;
-$("kb-name").textContent = KB.name;
-$("kb-count").textContent = `${plural(docs.length, "note")}, ${plural(links.filter((l) => l.rel !== "wants" && l.rel !== "mentions").length, "link")}`;
-$("foot").innerHTML = `Drawn by keel-kb on <span class="nowrap">${today}</span>.`;
-$("titles").replaceChildren(...docs.map((n) => Object.assign(document.createElement("option"), { value: n.title || n.id })));
+const live = location.protocol.startsWith("http");
+function renderHeader() {
+  document.title = `${KB.name}: knowledge graph`;
+  $("kb-name").textContent = KB.name;
+  $("kb-count").textContent = `${plural(docs.length, "note")}, ${plural(links.filter((l) => l.rel !== "wants" && l.rel !== "mentions").length, "link")}`;
+  $("titles").replaceChildren(...docs.map((n) => Object.assign(document.createElement("option"), { value: n.title || n.id })));
+  $("empty").hidden = docs.length > 0;
+  $("replay").hidden = new Set(docs.map((n) => n.added).filter(Boolean)).size < 2;
+}
+function setFoot(state) {
+  const text = {
+    static: `Drawn by keel-kb on <span class="nowrap">${today}</span>.`,
+    live: "Live. Updates when a note changes.",
+    stopped: "Stopped. Run <code>keel graph view</code> again.",
+  }[state];
+  $("foot").innerHTML = text;
+  $("foot").dataset.state = state;
+}
 function setRail(on) {
   document.body.classList.toggle("rail-off", !on);
   const label = on ? "Hide sidebar" : "Show sidebar";
@@ -460,9 +489,13 @@ function renderProgress() {
   const healthy = count((n) => !n.orphan && !n.stale);
   const pct = Math.round((100 * healthy) / total);
   const len = 2 * Math.PI * 32;
+  // Green from 95%, yellow from 80%, red below. The word carries the meaning, the color repeats it.
+  const level = pct >= 95 ? { c: "--good", word: "Good" } : pct >= 80 ? { c: "--warn", word: "Needs care" } : { c: "--bad", word: "Needs work" };
   $("ring").innerHTML = `<circle class="track" cx="38" cy="38" r="32"></circle>` +
-    `<circle cx="38" cy="38" r="32" style="stroke: var(--accent)" stroke-dasharray="${(len * pct) / 100} ${len}" transform="rotate(-90 38 38)"></circle>`;
+    `<circle cx="38" cy="38" r="32" style="stroke: var(${level.c})" stroke-dasharray="${(len * pct) / 100} ${len}" transform="rotate(-90 38 38)"></circle>`;
   $("health").textContent = `${pct}% healthy`;
+  $("status").textContent = level.word;
+  $("status").style.setProperty("--c", `var(${level.c})`);
   $("health-note").textContent = `${healthy} of ${plural(docs.length, "note")} linked and up to date`;
   const rows = [
     ["Linked", Math.round((100 * count((n) => !n.orphan)) / total)],
@@ -483,9 +516,9 @@ function filterRow(label, count, dot, pressed, onToggle) {
 }
 function renderFilters() {
   const rows = domains.slice(0, SLOTS).map((d) => filterRow(d === "none" ? "No domain" : d, domainCount.get(d),
-    `<i style="--c:var(${slot(d)})"></i>`, true, () => { hidden.has(d) ? hidden.delete(d) : hidden.add(d); return !hidden.has(d); }));
+    `<i style="--c:var(${slot(d)})"></i>`, !hidden.has(d), () => { hidden.has(d) ? hidden.delete(d) : hidden.add(d); return !hidden.has(d); }));
   const terms = nodes.filter((n) => n.kind === "term").length;
-  if (terms) rows.push(filterRow("Glossary terms", terms, '<i class="term"></i>', false, () => (showTerms = !showTerms)));
+  if (terms) rows.push(filterRow("Glossary terms", terms, '<i class="term"></i>', showTerms, () => (showTerms = !showTerms)));
   const ghosts = nodes.filter((n) => n.kind === "ghost").length;
   if (ghosts) rows.push(filterRow("Missing notes", ghosts, '<i class="ghost"></i>', true, null));
   $("filters").replaceChildren(...rows);
@@ -643,7 +676,7 @@ function linkList(title, rows) {
   });
   return `<div><h3>${title}</h3><ul>${items.join("")}</ul></div>`;
 }
-function select(n) {
+function select(n, move = true) {
   selected = n; setFocus(n);
   if (n) $("hint").hidden = true;
   if (!n) {
@@ -675,14 +708,14 @@ function select(n) {
       linkList("Linked from", linkRows(n.inn, "source")) +
       linkList("Glossary terms used", linkRows(n.out.filter(isTerm), "target").map((r) => ({ ...r, words: "" })));
   $("panel").classList.add("open");
-  if (n.x !== undefined) {
+  if (move && n.x !== undefined) {
     // Center the note in the part of the graph the panel leaves visible.
     const zoom = Math.max(fg.zoom(), 2.5), panel = $("panel").offsetWidth;
     const shift = panel < stage.clientWidth ? panel / 2 / zoom : 0;
     fg.centerAt(n.x + shift, n.y, still ? 0 : 280);
     fg.zoom(zoom, still ? 0 : 280);
   }
-  $("p-title").focus({ preventScroll: true });
+  if (move) $("p-title").focus({ preventScroll: true });
 }
 $("p-links").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) select(byId.get(b.dataset.id)); });
 $("p-close").addEventListener("click", () => select(null));
@@ -725,10 +758,9 @@ document.addEventListener("keydown", (e) => {
 
 /* ---------- replay ---------- */
 let replaying = false;
-const days = [...new Set(docs.map((n) => n.added).filter(Boolean))].sort();
-if (days.length < 2) $("replay").hidden = true;
 $("replay").addEventListener("click", () => {
   if (replaying) return;
+  const days = [...new Set(docs.map((n) => n.added).filter(Boolean))].sort();
   replaying = true; select(null);
   const step = Math.max(60, Math.min(400, 6000 / days.length));
   let i = 0;
@@ -743,12 +775,33 @@ $("replay").addEventListener("click", () => {
 });
 
 /* ---------- start ---------- */
-if (!docs.length) {
-  const e = Object.assign(document.createElement("div"), { className: "empty" });
-  e.innerHTML = "<h2>No notes yet</h2><p>Tell your agent something worth remembering. It shows up here as the first dot.</p>";
-  document.querySelector(".stage").append(e);
-}
+renderHeader(); setFoot(live ? "live" : "static");
 renderGapButton(); renderProgress(); renderFilters(); applyFilter();
+
+/* ---------- live: when keel serves the page, follow changes to the notes ---------- */
+function refresh(data) {
+  const keep = selected && selected.id;
+  ingest(data);
+  renderHeader(); renderGapButton(); renderProgress(); renderFilters(); applyFilter();
+  const again = keep && byId.get(keep);
+  if (again) select(again, false); else if (keep) select(null);
+  toast("Updated from your notes.");
+}
+if (live) {
+  let version = KB.version;
+  setInterval(async () => {
+    try {
+      const next = await (await fetch("version", { cache: "no-store" })).text();
+      if ($("foot").dataset.state !== "live") setFoot("live");
+      if (next === version) return;
+      const data = await (await fetch("data.json", { cache: "no-store" })).json();
+      version = data.version;
+      refresh(data);
+    } catch {
+      setFoot("stopped");
+    }
+  }, 2000);
+}
 const stage = document.querySelector(".stage");
 fg.d3Force("charge").strength(-110);
 fg.d3Force("link").distance(36);

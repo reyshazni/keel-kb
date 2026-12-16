@@ -1,4 +1,4 @@
-# 17. Graph view: one offline page with a vendored graph library
+# 17. Graph view: a live local page with a vendored graph library
 
 Date: 2026-12-16. Status: accepted.
 
@@ -8,7 +8,9 @@ Date: 2026-12-16. Status: accepted.
 - `keel/` is stdlib-only in Python. A KB can live on a laptop with no network, and its notes can be internal.
 
 ## Decision
-- `keel graph view` writes `.index/graph.html`: one HTML file with the page, the data, and the graph library inline. It loads nothing from the network.
+- `keel graph view` serves the page from a stdlib HTTP server on `127.0.0.1`, port 17072 or the next free one. The page asks for a short version hash every 2 seconds. When the notes change, it loads the new data and keeps the place of every note it already drew.
+- The server binds to `127.0.0.1` only, so no other machine can read the notes.
+- `keel graph view --save` writes `.index/graph.html`: one HTML file with the page, the data, and the graph library inline. It loads nothing from the network.
 - The graph library is force-graph 1.52.1 (MIT), vendored as `keel/assets/vendor/force-graph.min.js` with its license. It draws on a canvas, which stays fast with thousands of nodes.
 - Python reads the docs, the graph, and the date git first saw each note, and writes them into the page as JSON. Every `<` in the JSON is escaped, so no note can close the script tag.
 - The page shows only what the KB already holds: missing link targets, notes with no links, notes past `review_by`, aliases, and dates. Each gap has a prompt for a `kb-*` skill to copy to the agent.

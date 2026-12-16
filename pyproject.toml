@@ -125,4 +125,5 @@ ancestors = ["keel"]
 [tool.vulture]
 paths = ["keel", "tests"]
 min_confidence = 60
-ignore_names = ["whitespace_split", "whitespace", "commenters"]  # shlex reads these
+# shlex reads the first three. http.server calls do_GET and log_message.
+ignore_names = ["whitespace_split", "whitespace", "commenters", "do_GET", "log_message"]

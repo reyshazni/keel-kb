@@ -4,8 +4,10 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from threading import Thread
+from urllib.request import ProxyHandler, build_opener
 
-from keel import graph
+from keel import graph, graph_view
 from keel.db import has_duckdb
 from keel.fts import SearchIndex
 from keel.kb import Kb
@@ -142,7 +144,7 @@ class GraphEdgeTest(TempKb):
 
     def test_view_marks_missing_notes_and_stays_one_safe_file(self) -> None:
         self.note("ops-a", "See [[ops-gone]].", title="A </script><b>")
-        code, out = self.keel("graph", "view")
+        code, out = self.keel("graph", "view", "--save")
         self.assertEqual(code, 0)
         page = Path(out.strip()).read_text(encoding="utf-8")
         self.assertNotIn("/*KEEL_DATA*/", page)
@@ -150,6 +152,25 @@ class GraphEdgeTest(TempKb):
         self.assertNotIn('src="http', page)
         self.assertIn('"id": "ops-gone", "kind": "ghost"', page)
         self.assertIn('"wantedBy": ["ops-a"]', page)
+
+    def test_live_view_serves_the_page_and_a_version_that_follows_edits(self) -> None:
+        note = self.note("ops-a", "First.")
+        # Port 0 asks the system for any free port, so the test never clashes with a running view.
+        server = graph_view.serve(Kb.load(self.home), 0)
+        Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        # No proxy: a system proxy would answer for 127.0.0.1 instead of the test server.
+        get = build_opener(ProxyHandler({})).open
+        try:
+            page = get(f"{base}/").read().decode()
+            before = get(f"{base}/version").read().decode()
+            note.write_text(note.read_text().replace("First.", "Second, longer."))
+            after = get(f"{base}/version").read().decode()
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertIn('"id": "ops-a"', page)
+        self.assertNotEqual(before, after)
 
     def test_a_damaged_cache_is_rebuilt(self) -> None:
         self.note("ops-a", "See [[ops-b|the b note]].")

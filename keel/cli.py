@@ -389,7 +389,7 @@ def _graph(kb: Kb, args: argparse.Namespace) -> int:
         print(f"graph: {len(built['nodes'])} nodes, {len(built['edges'])} edges")
         return 0
     if args.action == "view":
-        return _graph_view(kb)
+        return _graph_view(kb, args)
     loaded = graph.load_graph(kb)
     if args.action in {"neighbors", "path"}:
         print(_graph_walk(kb, loaded, args))
@@ -403,13 +403,29 @@ def _graph(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
-def _graph_view(kb: Kb) -> int:
-    page = graph_view.write_view(kb)
-    print(page)
+def _graph_view(kb: Kb, args: argparse.Namespace) -> int:
+    if args.save:
+        page = graph_view.write_view(kb)
+        print(page)
+        _open(page.as_uri())
+        return 0
+    server = graph_view.serve(kb, args.port)
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    print(f"graph view: {url} (live, Ctrl-C to stop)", flush=True)
+    _open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        server.server_close()
+    return 0
+
+
+def _open(url: str) -> None:
     # Open the page only for a person at a terminal, never in CI or for an agent.
     if sys.stdout.isatty():
-        webbrowser.open(page.as_uri())
-    return 0
+        webbrowser.open(url)
 
 
 def _graph_walk(kb: Kb, loaded: graph.Graph, args: argparse.Namespace) -> str:
@@ -864,6 +880,10 @@ def _add_data_commands(command: AddCommand) -> None:
         "--limit", type=_positive, default=15, help="max nodes expanded per depth level"
     )
     sub.add_argument("--format", choices=["mermaid", "dot", "json"], default="mermaid")
+    sub.add_argument("--port", type=_positive, default=17072, help="port for `view`")
+    sub.add_argument(
+        "--save", action="store_true", help="`view` writes one offline file instead of serving"
+    )
 
 
 def _add_upkeep_commands(command: AddCommand) -> None:

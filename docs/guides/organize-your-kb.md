@@ -143,12 +143,22 @@ The type is a field. `keel new <type> --domain <d> --slug <s>` puts the file in 
 keel graph view
 ```
 
-keel writes `.index/graph.html` and opens it in your browser. The page works offline.
+keel opens `http://127.0.0.1:17072/` in your browser. The page updates when you or your agent change a note. Press Ctrl-C in the terminal to stop it.
 
-![keel graph view: the demo KB drawn as a graph, colored by domain, with missing notes as dashed circles](../assets/graph-view.png)
+To share the graph, run `keel graph view --save`. keel writes `.index/graph.html`, one file that works offline.
+
+![keel graph view: the demo KB drawn as a graph, colored by domain, with missing notes as dashed circles](../assets/graph-view-light.png)
 
 - Each dot is a note, colored by domain. A note that many notes link to is bigger.
 - A dashed circle is a missing note: other notes link to it, but it does not exist yet.
 - "Gaps to fill" steps through missing notes, notes with no links, and notes due for review. Each one has a prompt to copy to your agent.
 - Health is the share of notes that are linked and reviewed on time. A note with no links, or a note past its `review_by` date, counts as not healthy.
 - "Replay growth" shows the KB grow, by the date git first saw each note.
+
+Click "Gaps to fill" to step through the gaps. Each gap says why it is a gap and gives a prompt to copy to your agent.
+
+![A gap in the side panel: the note is past its review date and has no links, with a prompt for kb-review and kb-connect](../assets/graph-view-gap.png)
+
+Click any dot to open its note. The panel shows the owner, the dates, the sources, and how the note relates to other notes, in plain words.
+
+![A note in the side panel: its owner, dates, sources, the notes it links to, the notes that link to it, and the glossary terms it uses](../assets/graph-view-note.png)
