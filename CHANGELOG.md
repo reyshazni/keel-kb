@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `AGENTS.md` is half as long: 7.3 KB, down from 13.8 KB. The answer rules stay. The writing rules moved into the `kb-add` skill, which loads only when the agent saves a fact. Every question now pays for about 1,600 fewer instruction tokens. On a 1,000-page KB, an agent with keel now costs about the same per question as one with plain markdown, down from ~13% more. Run `keel upgrade`.
+
 ## 1.1.1 (2026-12-15)
 
 Fixes from moving a 130-note team KB from keel 0.0.4 to 1.1.0. Run `keel upgrade` and `keel index` in each KB.
