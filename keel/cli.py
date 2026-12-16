@@ -18,7 +18,7 @@ from keel.evals import run_eval
 from keel.importer import Importer
 from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
-from keel.kb import EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
+from keel.kb import EXTERNAL_SOURCE, MODES, PUBLISH, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, by_dimension, check_period, match_metrics, metric_query
 from keel.migrate import migrate
@@ -523,10 +523,12 @@ def _sync(kb: Kb, args: argparse.Namespace) -> int:
 
 def _propose(kb: Kb, args: argparse.Namespace) -> int:
     print(propose(kb, args.branch, args.message, args.summary))
-    print(
-        f"Next: git push -u origin {args.branch}, then open a pull request (gh pr create --fill)."
-    )
-    print("If the pull request shows a conflict: run keel sync on this branch, then git push.")
+    if kb.config.publish == "pr":
+        print(
+            f"Next: git push -u origin {args.branch}, then open a pull request "
+            "(gh pr create --fill)."
+        )
+        print("If the pull request shows a conflict: run keel sync on this branch, then git push.")
     return 0
 
 
@@ -574,10 +576,13 @@ def _eval(kb: Kb, args: argparse.Namespace) -> int:
 def _init(args: argparse.Namespace) -> int:
     target = Path(args.folder)
     mode, agents = _init_choices(args)
+    publish = _ask_publish(args, mode)
     kept = project.kept_files(target)
     replace = _ask_replace(kept)
     written = project.init(target, mode, args.name, demo=args.demo, agents=agents)
     written += project.replace_starters(target, replace)
+    if publish != "pr":
+        project.set_publish(target, publish)
     # Build the index now, so search, graph, and sql answer the first question.
     build_index(Kb.load(target))
     ui.ok(f"made {target}", f"{len(written)} files, mode {mode}, agents {', '.join(agents)}")
@@ -592,6 +597,16 @@ def _init(args: argparse.Namespace) -> int:
 def _is_starter(rel: str) -> bool:
     """Tell README.md and AGENTS.local.md, which keel can write again, from user content."""
     return rel in project.WRITE_ONCE
+
+
+def _ask_publish(args: argparse.Namespace, mode: str) -> str:
+    """Use --publish; in a terminal, ask how a git-mode KB sends approved changes."""
+    if args.publish or args.demo or mode != "git" or not ui.interactive():
+        return args.publish or "pr"
+    question = (
+        "Approved changes: pr (a branch for review) or push (straight to the default branch)?"
+    )
+    return ui.choose(question, PUBLISH, "pr")
 
 
 def _ask_replace(kept: list[str]) -> tuple[str, ...]:
@@ -778,6 +793,9 @@ def _add_setup_commands(standalone: AddStandalone) -> None:
     sub.add_argument("--name", help="KB name, default the folder name")
     sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
     sub.add_argument(
+        "--publish", choices=PUBLISH, help="git mode: pr (default) or push; asks in a terminal"
+    )
+    sub.add_argument(
         "--agents",
         help=f"comma list of {', '.join(AGENTS)} (default all); asks in a terminal",
     )
@@ -937,8 +955,12 @@ def _add_git_commands(command: AddCommand) -> None:
     stop.add_argument("--continue", dest="resume", action="store_true", help="after a conflict")
     stop.add_argument("--abort", action="store_true", help="undo a sync that stopped")
 
-    sub = command("propose", _propose, "git mode: commit KB changes on a new branch for review")
-    sub.add_argument("--branch", required=True, help="new branch name, for example kb/refund-limit")
+    sub = command(
+        "propose", _propose, "git mode: send KB changes as a branch for review, or push them"
+    )
+    sub.add_argument(
+        "--branch", help="new branch name when publish is pr, for example kb/refund-limit"
+    )
     sub.add_argument("--message", default="docs: update knowledge base")
     sub.add_argument(
         "--summary",

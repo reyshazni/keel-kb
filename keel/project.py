@@ -229,6 +229,13 @@ def kept_files(target: Path) -> list[str]:
     return [rel for rel in KEEPS if (target / rel).is_file()]
 
 
+def set_publish(target: Path, publish: str) -> None:
+    """Write the chosen publish value into a new KB's keel.yaml."""
+    path = target / CONFIG
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("\npublish: pr\n", f"\npublish: {publish}\n", 1), encoding="utf-8")
+
+
 def replace_starters(target: Path, rels: tuple[str, ...]) -> list[str]:
     """Write keel's starter over each of these README.md or AGENTS.local.md files."""
     return _write_once(target, rels)

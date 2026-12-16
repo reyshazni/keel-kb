@@ -73,6 +73,33 @@ class SyncTest(unittest.TestCase):
     def sync(self, *flags: str) -> tuple[int, str]:
         return keel("-C", str(self.bob), "sync", *flags)
 
+    def use_push(self, home: Path) -> None:
+        config = home / "keel.yaml"
+        config.write_text(config.read_text().replace("\npublish: pr\n", "\npublish: push\n"))
+        git(home, "commit", "-q", "-am", "chore: publish by push")
+
+    def test_push_publish_merges_the_team_and_pushes(self) -> None:
+        write_note(self.alice, "a", "from alice")
+        commit_all(self.alice, "docs: add ops-a")
+        git(self.alice, "push", "-q")
+        self.use_push(self.bob)
+        write_note(self.bob, "b", "from bob")
+        code, out = keel("-C", str(self.bob), "propose", "--message", "docs: add ops-b")
+        self.assertEqual(code, 0, out)
+        self.assertIn("pushed to main", out)
+        self.assertTrue((self.bob / "kb" / "docs" / "ops" / "ops-a.md").exists())
+        self.assertEqual(keel("-C", str(self.alice), "sync")[0], 0)
+        self.assertTrue((self.alice / "kb" / "docs" / "ops" / "ops-b.md").exists())
+        code, out = keel("-C", str(self.bob), "propose", "--message", "docs: nothing")
+        self.assertEqual(code, 1, out)
+        self.assertIn("nothing to propose", out)
+
+    def test_pr_publish_still_needs_a_branch(self) -> None:
+        write_note(self.bob, "b", "from bob")
+        code, out = keel("-C", str(self.bob), "propose")
+        self.assertEqual(code, 1, out)
+        self.assertIn("--branch is required", out)
+
     def test_brings_in_a_teammates_note(self) -> None:
         write_note(self.alice, "a", "from alice")
         commit_all(self.alice, "docs: add ops-a")

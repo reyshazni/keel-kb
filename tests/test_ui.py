@@ -47,9 +47,9 @@ class PromptTest(unittest.TestCase):
             self.assertIn("mode: local", config)
             self.assertIn("agents: [codex]", config)
         with tempfile.TemporaryDirectory() as tmp, answers():
-            self.assertEqual(
-                cli.main(["init", f"{tmp}/kb", "--mode", "git", "--agents", "codex"]), 0
-            )
+            argv = ["init", f"{tmp}/kb", "--mode", "git", "--agents", "codex", "--publish", "push"]
+            self.assertEqual(cli.main(argv), 0)
+            self.assertIn("publish: push", (Path(tmp) / "kb" / "keel.yaml").read_text())
 
 
 if __name__ == "__main__":

@@ -4,6 +4,8 @@ apiVersion: keel/v1
 name: Acme Bikes KB
 # git: changes are diffs you approve and commit (teams). local: the agent saves directly, no git (personal).
 mode: git
+# git mode: how keel propose sends a change you approved. pr: a branch for a pull or merge request. push: straight to the default branch.
+publish: pr
 domains: [company, sales, operations, finance, hr, it]
 review_months: 6
 # Data masking: secrets, payment data, contact details, infra details, and national IDs.

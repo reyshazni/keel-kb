@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `publish` in `keel.yaml` picks how `keel propose` sends a change you approved: `pr` (the default, a branch for a pull or merge request) or `push` (commit on the default branch, merge the team's changes, push). `keel init` asks for it, or takes `--publish`. In an existing KB, add `publish: push` to `keel.yaml` to switch, and remove any push rule you added to `AGENTS.local.md`. See ADR 0016.
+
 ## 1.3.0 (2026-12-16)
 
 - A quiet chat by default: the agent answers without narrating its steps or pasting command output. Claude Code starts in focus view with the Concise output style. Codex hides its reasoning and keeps replies short through a new managed `.codex/config.toml`. Every agent follows a new chat rule in `AGENTS.md`. See [A quiet chat](https://reyshazni.github.io/keel-kb/guides/agents/#a-quiet-chat). Run `keel upgrade`.

@@ -21,6 +21,7 @@ PACKAGE = Path(__file__).resolve().parent
 CONFIG = "keel.yaml"
 API_VERSION = 1  # keel.yaml apiVersion keel/v1, the layout of the KB this keel reads
 MODES = ("git", "local")
+PUBLISH = ("pr", "push")  # how keel propose sends an approved change in git mode
 # Lowest to highest. "restricted" never lives in a KB.
 CLASSIFICATIONS = ("public", "internal", "confidential")
 SKIP_NAMES = frozenset({"index.md", "README.md"})
@@ -230,6 +231,7 @@ class Config:
     api_version: int
     max_classification: str
     agents: tuple[str, ...] = AGENTS
+    publish: str = "pr"
     repos: tuple[str, ...] = ()
     search: SearchSettings = SearchSettings()
     masking: MaskingSettings = MaskingSettings()
@@ -249,6 +251,7 @@ class Config:
             api_version=_api_version(raw),
             max_classification=_text(raw, "max_classification", "confidential"),
             agents=_items(raw, "agents", AGENTS),
+            publish=_text(raw, "publish", "pr"),
             repos=tuple(as_list(raw.get("repos"))),
             search=SearchSettings.load(raw),
             masking=MaskingSettings.load(raw),
@@ -262,6 +265,7 @@ class Config:
             raise KeelError(msg)
         check_agents(self.agents, "keel.yaml agents")
         _check_choice("max_classification", self.max_classification, CLASSIFICATIONS)
+        _check_choice("publish", self.publish, PUBLISH)
         if self.api_version > API_VERSION:
             msg = f"this KB uses apiVersion keel/v{self.api_version}, "
             msg += f"keel reads up to keel/v{API_VERSION}. Run: uv tool upgrade keel-kb"
