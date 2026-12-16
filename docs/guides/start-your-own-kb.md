@@ -83,9 +83,9 @@ The agent runs these steps. You can run them too.
 | When | Command |
 |---|---|
 | Session start | `keel sync`: merges the team's latest KB. After a merged proposal, it switches to `main` |
-| After a knowledge change | `keel propose --branch kb/<topic> --summary "<change>, source: <source>"` |
-| After propose | `git -C team-kb push -u origin kb/<topic>`, then `gh pr create --fill` in `team-kb` |
-| Pull request conflict | `keel sync` on that branch, then `git -C team-kb push` |
+| After a knowledge change, `publish: pr` | `keel propose --branch kb/<topic> --summary "<change>, source: <source>"`, then `git -C team-kb push -u origin kb/<topic>` and `gh pr create --fill` in `team-kb` |
+| After a knowledge change, `publish: push` | `keel propose --summary "<change>, source: <source>"`: commits, merges the team's changes, and pushes to the default branch |
+| Conflict | `keel sync` shows both versions. Pick one, then `keel sync --continue`. With `publish: push`, run `keel propose` again |
 | New entry in `repos:` | `keel sync`, then `keel workspace` |
 
 `keel sync` needs a remote named `origin` and no uncommitted KB changes.

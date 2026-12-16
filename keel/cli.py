@@ -4,12 +4,13 @@ import argparse
 import json
 import re
 import sys
+import webbrowser
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import NamedTuple, TextIO
 
-from keel import __version__, db, graph, guard, project, ui, workspace
+from keel import __version__, db, graph, graph_view, guard, project, ui, workspace
 from keel.agents import AGENTS, agents_named
 from keel.connectors import is_connector
 from keel.doctor import copy_to_clipboard, doctor
@@ -18,7 +19,7 @@ from keel.evals import run_eval
 from keel.importer import Importer
 from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
-from keel.kb import EXTERNAL_SOURCE, MODES, Doc, Kb, user_name
+from keel.kb import EXTERNAL_SOURCE, MODES, PUBLISH, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
 from keel.metrics import bind_period, by_dimension, check_period, match_metrics, metric_query
 from keel.migrate import migrate
@@ -387,6 +388,8 @@ def _graph(kb: Kb, args: argparse.Namespace) -> int:
         graph.save_graph(kb, built)
         print(f"graph: {len(built['nodes'])} nodes, {len(built['edges'])} edges")
         return 0
+    if args.action == "view":
+        return _graph_view(kb, args)
     loaded = graph.load_graph(kb)
     if args.action in {"neighbors", "path"}:
         print(_graph_walk(kb, loaded, args))
@@ -398,6 +401,31 @@ def _graph(kb: Kb, args: argparse.Namespace) -> int:
         export = graph.to_mermaid if args.format == "mermaid" else graph.to_dot
         print("\n".join(export(loaded)))
     return 0
+
+
+def _graph_view(kb: Kb, args: argparse.Namespace) -> int:
+    if args.save:
+        page = graph_view.write_view(kb)
+        print(page)
+        _open(page.as_uri())
+        return 0
+    server = graph_view.serve(kb, args.port)
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    print(f"graph view: {url} (live, Ctrl-C to stop)", flush=True)
+    _open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        server.server_close()
+    return 0
+
+
+def _open(url: str) -> None:
+    # Open the page only for a person at a terminal, never in CI or for an agent.
+    if sys.stdout.isatty():
+        webbrowser.open(url)
 
 
 def _graph_walk(kb: Kb, loaded: graph.Graph, args: argparse.Namespace) -> str:
@@ -523,10 +551,12 @@ def _sync(kb: Kb, args: argparse.Namespace) -> int:
 
 def _propose(kb: Kb, args: argparse.Namespace) -> int:
     print(propose(kb, args.branch, args.message, args.summary))
-    print(
-        f"Next: git push -u origin {args.branch}, then open a pull request (gh pr create --fill)."
-    )
-    print("If the pull request shows a conflict: run keel sync on this branch, then git push.")
+    if kb.config.publish == "pr":
+        print(
+            f"Next: git push -u origin {args.branch}, then open a pull request "
+            "(gh pr create --fill)."
+        )
+        print("If the pull request shows a conflict: run keel sync on this branch, then git push.")
     return 0
 
 
@@ -574,10 +604,13 @@ def _eval(kb: Kb, args: argparse.Namespace) -> int:
 def _init(args: argparse.Namespace) -> int:
     target = Path(args.folder)
     mode, agents = _init_choices(args)
+    publish = _ask_publish(args, mode)
     kept = project.kept_files(target)
     replace = _ask_replace(kept)
     written = project.init(target, mode, args.name, demo=args.demo, agents=agents)
     written += project.replace_starters(target, replace)
+    if publish != "pr":
+        project.set_publish(target, publish)
     # Build the index now, so search, graph, and sql answer the first question.
     build_index(Kb.load(target))
     ui.ok(f"made {target}", f"{len(written)} files, mode {mode}, agents {', '.join(agents)}")
@@ -592,6 +625,16 @@ def _init(args: argparse.Namespace) -> int:
 def _is_starter(rel: str) -> bool:
     """Tell README.md and AGENTS.local.md, which keel can write again, from user content."""
     return rel in project.WRITE_ONCE
+
+
+def _ask_publish(args: argparse.Namespace, mode: str) -> str:
+    """Use --publish; in a terminal, ask how a git-mode KB sends approved changes."""
+    if args.publish or args.demo or mode != "git" or not ui.interactive():
+        return args.publish or "pr"
+    question = (
+        "Approved changes: pr (a branch for review) or push (straight to the default branch)?"
+    )
+    return ui.choose(question, PUBLISH, "pr")
 
 
 def _ask_replace(kept: list[str]) -> tuple[str, ...]:
@@ -778,6 +821,9 @@ def _add_setup_commands(standalone: AddStandalone) -> None:
     sub.add_argument("--name", help="KB name, default the folder name")
     sub.add_argument("--demo", action="store_true", help="copy the Acme Bikes demo KB")
     sub.add_argument(
+        "--publish", choices=PUBLISH, help="git mode: pr (default) or push; asks in a terminal"
+    )
+    sub.add_argument(
         "--agents",
         help=f"comma list of {', '.join(AGENTS)} (default all); asks in a terminal",
     )
@@ -840,8 +886,10 @@ def _add_data_commands(command: AddCommand) -> None:
     sub.add_argument("query", nargs="+")
     sub.add_argument("--limit", type=int, default=SQL_LIMIT)
 
-    sub = command("graph", _graph, "traverse relations: neighbors, path, orphans, export, build")
-    sub.add_argument("action", choices=["neighbors", "path", "orphans", "export", "build"])
+    sub = command(
+        "graph", _graph, "traverse relations: neighbors, path, orphans, export, build, view"
+    )
+    sub.add_argument("action", choices=["neighbors", "path", "orphans", "export", "build", "view"])
     sub.add_argument("ref", nargs="?", help="doc id or glossary term")
     sub.add_argument("--to", help="target for `path`")
     sub.add_argument("--depth", type=_positive, default=1)
@@ -850,6 +898,10 @@ def _add_data_commands(command: AddCommand) -> None:
         "--limit", type=_positive, default=15, help="max nodes expanded per depth level"
     )
     sub.add_argument("--format", choices=["mermaid", "dot", "json"], default="mermaid")
+    sub.add_argument("--port", type=_positive, default=17072, help="port for `view`")
+    sub.add_argument(
+        "--save", action="store_true", help="`view` writes one offline file instead of serving"
+    )
 
 
 def _add_upkeep_commands(command: AddCommand) -> None:
@@ -937,8 +989,12 @@ def _add_git_commands(command: AddCommand) -> None:
     stop.add_argument("--continue", dest="resume", action="store_true", help="after a conflict")
     stop.add_argument("--abort", action="store_true", help="undo a sync that stopped")
 
-    sub = command("propose", _propose, "git mode: commit KB changes on a new branch for review")
-    sub.add_argument("--branch", required=True, help="new branch name, for example kb/refund-limit")
+    sub = command(
+        "propose", _propose, "git mode: send KB changes as a branch for review, or push them"
+    )
+    sub.add_argument(
+        "--branch", help="new branch name when publish is pr, for example kb/refund-limit"
+    )
     sub.add_argument("--message", default="docs: update knowledge base")
     sub.add_argument(
         "--summary",

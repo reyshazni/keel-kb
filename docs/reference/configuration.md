@@ -9,6 +9,7 @@
 | `name` | string | `Knowledge base` | Title of `kb/index.md` |
 | `apiVersion` | `keel/v1` | `keel/v1` | Layout of `keel.yaml` and the KB. `keel init` sets it. Do not edit. keel refuses a newer one and tells you to upgrade keel |
 | `mode` | `git` or `local` | `git` | `git`: changes are diffs you approve and commit, and 11 frontmatter fields are required. `local`: the agent saves directly, with no git, and 5 fields are required. Change it with `keel mode`, see [Switch between local and git](../guides/start-your-own-kb.md#switch-mode) |
+| `publish` | `pr` or `push` | `pr` | Git mode: how `keel propose` sends a change you approved. `pr`: a new branch for a pull or merge request. `push`: commit on the default branch, merge the team's changes, and push. Use `pr` when the default branch is protected |
 | `agents` | list of `claude`, `codex`, `antigravity` | all 3 | Agents keel writes instructions, skills, and a write guard for. See [Choose your agents](../guides/agents.md) |
 | `repos` | list of git URLs | `[]` | The team's code repositories. `keel workspace` clones each one next to the KB |
 | `kb_root` | path | `.` | Folder that holds `kb/`, `raw/`, `evals/`, and `inbox/`, relative to `keel.yaml` |

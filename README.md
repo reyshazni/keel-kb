@@ -30,6 +30,17 @@
 
 Your agent (Claude Code, Codex, or Antigravity) reads and writes your team's knowledge through one small CLI. keel stores each original unchanged, checks it for secrets, and turns it into notes and tables. Your agent then searches, reads one section, computes numbers in SQL, and cites its sources. You review every change, as you review code.
 
+## See your KB
+
+`keel graph view` draws every note on a live page in your browser. A dashed circle is a note that other notes link to, but that nobody wrote yet. Click it to copy a prompt for your agent.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/graph-view-dark.png">
+    <img src="docs/assets/graph-view-light.png" alt="keel graph view: the demo KB drawn as a graph, colored by domain, with missing notes as dashed circles" width="900">
+  </picture>
+</p>
+
 ## How it works
 
 ```mermaid

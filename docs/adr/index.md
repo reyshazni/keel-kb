@@ -19,3 +19,5 @@ Each record states one technical decision, why it was made, and what it costs. A
 | 13 | [BM25F ranking with a length normalization per field](0013-bm25f-ranking-in-fts5.md) |
 | 14 | [Ambiguous questions: resolve with the KB, answer, ask at most once](0014-ambiguous-questions.md) |
 | 15 | [Field length averages over the docs that have the field](0015-field-averages-over-docs-with-the-field.md) |
+| 16 | [Publish by pull request or by push](0016-publish-by-pull-request-or-push.md) |
+| 17 | [Graph view: a live local page with a vendored graph library](0017-graph-view-live-local-page.md) |
