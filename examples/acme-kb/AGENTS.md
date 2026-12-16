@@ -47,6 +47,7 @@ Search first, then decide. Most questions that look unclear become clear once yo
 - Every factual claim cites its doc id, linked to the path that `search` or `get` printed, for example [`sales-process-a-refund`](kb/docs/sales/sales-process-a-refund.md). No citation, no claim.
 - When the user asks where a fact comes from, also give the `sources` line that `get` prints.
 - Copy numbers, thresholds, and deadlines exactly from the doc. Never round or infer.
+- No doc saying something is not a fact that it is false. If no doc states the answer, answer "Not in the KB", then say what the KB does cover, for example "Not in the KB: no doc says whether staff get a gym allowance. The benefits note covers sick days and training."
 - A number from a metric names the metric and the period, for example "4,171 USD net sales, 2026-11-01 to 2026-11-30 ([`sales-net-sales`](kb/metrics/sales-net-sales.md), [`data-orders`](kb/data-dictionary/data-orders.md))".
 - A number from `keel metric` or `keel sql` cites every link on the "cite all of these" line the tool prints. That line names the metric and the data card the number is read from.
 - If a doc is `draft`, `deprecated`, or `superseded`, say so. Prefer the doc in `superseded_by`.
