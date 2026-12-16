@@ -73,6 +73,7 @@
 }
 :root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
 body {
   background: var(--page); color: var(--text);
@@ -195,12 +196,28 @@ body:has(.panel.open) .bar { right: calc(min(26rem, 100vw) + var(--s4)); }
 .kind i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .kind i.ghost { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
 .summary { font-size: var(--step-1); line-height: 1.45; margin: 0; max-inline-size: 60ch; text-wrap: pretty; }
-.nudge { background: var(--page); border-radius: var(--r-md); padding: var(--s4); display: grid; gap: var(--s3); }
-.nudge p { margin: 0; text-wrap: pretty; }
-.nudge pre { margin: 0; white-space: pre-wrap; font: var(--step--1)/1.5 var(--font-mono); color: var(--quiet); }
-.actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.actions .primary { flex: 1; }
-.actions .btn { box-shadow: none; }
+.nudge {
+  background: color-mix(in oklch, var(--accent) 7%, var(--rail));
+  border: 1px solid color-mix(in oklch, var(--accent) 35%, var(--line));
+  border-radius: var(--r-md); padding: var(--s4); display: grid; gap: var(--s3);
+}
+.nudge-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.nudge-head h3 { margin: 0; font: 600 var(--step--1)/1.4 var(--font-body); color: var(--accent); font-variant-numeric: tabular-nums; }
+.pager { display: flex; gap: var(--s1); }
+.pager button {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--line); background: var(--rail); font-size: 1.25rem; line-height: 1;
+}
+.pager button:disabled { color: var(--faint); cursor: default; }
+@media (hover: hover) { .pager button:not(:disabled):hover { border-color: var(--faint); } }
+.nudge > p { margin: 0; text-wrap: pretty; }
+.prompt h4 { margin: 0 0 var(--s1); font: 600 var(--step--1)/1.4 var(--font-body); color: var(--quiet); }
+.prompt pre {
+  margin: 0; padding: var(--s3); white-space: pre-wrap; overflow-wrap: anywhere;
+  font: var(--step--1)/1.5 var(--font-mono); color: var(--text);
+  background: var(--page); border: 1px solid var(--line); border-radius: var(--r-sm);
+}
+.btn.wide { width: 100%; box-shadow: none; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s4); margin: 0; font-size: var(--step--1); }
 .facts dt { color: var(--quiet); }
 .facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -317,14 +334,21 @@ body:has(.panel.open) .bar { right: calc(min(26rem, 100vw) + var(--s4)); }
     <p class="kind" id="p-kind"></p>
   </header>
   <p class="summary" id="p-summary"></p>
-  <div class="nudge" id="p-nudge" hidden>
-    <p id="p-nudge-text"></p>
-    <pre id="p-prompt"></pre>
-    <div class="actions">
-      <button class="btn primary" id="p-copy" type="button">Copy prompt</button>
-      <button class="btn" id="p-next" type="button">Next gap</button>
+  <section class="nudge" id="p-nudge" aria-labelledby="p-gap-count" hidden>
+    <div class="nudge-head">
+      <h3 id="p-gap-count"></h3>
+      <div class="pager">
+        <button type="button" id="p-prev" aria-label="Previous gap">&#x2039;</button>
+        <button type="button" id="p-next" aria-label="Next gap">&#x203A;</button>
+      </div>
     </div>
-  </div>
+    <p id="p-nudge-text"></p>
+    <div class="prompt">
+      <h4 id="p-prompt-label">Prompt for your agent</h4>
+      <pre id="p-prompt" aria-labelledby="p-prompt-label"></pre>
+    </div>
+    <button class="btn primary wide" id="p-copy" type="button">Copy prompt</button>
+  </section>
   <dl class="facts" id="p-facts"></dl>
   <div class="links" id="p-links"></div>
 </aside>
@@ -503,7 +527,6 @@ function renderFilters() {
 }
 
 const gaps = () => nodes.filter((n) => n.kind === "ghost" || n.orphan || n.stale);
-let gapIndex = 0;
 function renderGapButton() {
   const count = gaps().length;
   $("gaps").textContent = count ? `${plural(count, "gap")} to fill` : "No gaps";
@@ -663,6 +686,9 @@ function select(n) {
   const help = nudges(n);
   $("p-nudge").hidden = !help.length;
   $("p-nudge-text").textContent = help.map((h) => h.text).join(" ");
+  const list = gaps(), at = list.indexOf(n);
+  $("p-gap-count").textContent = `Gap ${at + 1} of ${list.length}`;
+  $("p-prev").disabled = $("p-next").disabled = list.length < 2;
   $("p-prompt").textContent = help.map((h, i) => (i ? "Then " : "") + h.prompt.charAt(0)[i ? "toLowerCase" : "toUpperCase"]() + h.prompt.slice(1)).join(" ");
   $("p-facts").innerHTML = n.kind === "ghost" ? fact("Id", n.id, true) :
     fact("Owner", n.owner) + fact("Added", n.added) + fact("Reviewed", n.reviewed) + fact("Review by", n.reviewBy) +
@@ -708,9 +734,15 @@ $("find").addEventListener("change", (e) => {
   const n = docs.find((d) => (d.title || d.id).toLowerCase() === q) || docs.find((d) => `${d.title} ${d.id}`.toLowerCase().includes(q));
   if (n) select(n); else if (q) toast(`No note matches “${e.target.value.trim()}”.`);
 });
-const nextGap = () => { const list = gaps(); if (list.length) select(list[gapIndex++ % list.length]); };
-$("gaps").addEventListener("click", nextGap);
-$("p-next").addEventListener("click", nextGap);
+const stepGap = (by) => {
+  const list = gaps();
+  if (!list.length) return;
+  const at = selected ? list.indexOf(selected) : -1;
+  select(list[at < 0 ? 0 : (at + by + list.length) % list.length]);
+};
+$("gaps").addEventListener("click", () => stepGap(0));
+$("p-prev").addEventListener("click", () => stepGap(-1));
+$("p-next").addEventListener("click", () => stepGap(1));
 document.addEventListener("keydown", (e) => {
   if (e.key === "/" && document.activeElement !== $("find")) { e.preventDefault(); $("find").focus(); }
   if (e.key === "Escape") select(null);
