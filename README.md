@@ -75,7 +75,7 @@ flowchart LR
 
 ## Measured, not claimed
 
-- Same answer accuracy as an agent with plain markdown and an index, in ~41% to ~50% fewer steps.
+- At least the answer accuracy of an agent with plain markdown and an index, in ~50% fewer steps and with ~8% lower cost per question on a 1,000-page KB.
 - A cited source on every answer.
 - Multilingual search: ~16% above rank_bm25 on MIRACL subsets in 5 languages, ~43% on Chinese. On English BEIR, level with BM25.
 

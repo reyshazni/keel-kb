@@ -7,7 +7,8 @@ Two questions, measured on keel 1.1.0:
 
 ## Results in short
 
-- Answers: parity on correctness. Both setups score near the ceiling, and the gaps are 1 question. With keel, the agent needs ~41% fewer steps on a 1,000-page KB and ~50% fewer on a 100,000-row table (p below 0.01). Tokens show no significant difference. On text KBs, keel costs ~13% to ~26% more per question.
+- Answers: on a 1,000-page KB, keel answered 104 of 104 questions over two runs, and index-only 100 of 104. Both are near the ceiling, so read this as parity or a small edge. With keel, the agent needs ~51% fewer steps, ~34% fewer tokens, and ~8% less money per question (p below 0.01). It is slower: 16.6 s against 9.9 s median per question.
+- The table and demo-only rows were measured with the longer `AGENTS.md` of keel 1.1.1, which cost ~13% to ~26% more per question on text KBs.
 - Search: level with BM25 on English BEIR, and below Lucene BM25 (Pyserini) by 0.005 to 0.023. Above rank_bm25 on the multilingual MIRACL subsets, with p below 0.05 on en, es, ja, and zh. The CJK gains come mostly from tokenization.
 
 ## Answers: keel against an index-only agent
@@ -19,20 +20,21 @@ Both setups get the same KB: the Acme Bikes demo, plus 1,000 Kubernetes pages as
 | keel | The KB as `keel init` makes it: `AGENTS.md`, skills, the guard, and the `keel` CLI |
 | index-only | The same markdown and raw files, `kb/index.md`, and a short `CLAUDE.md`: read the index, open pages, answer with sources. Its shell can run any command, `duckdb` included |
 
-| KB | Runs | Setup | Correct | Cited | Steps, mean (SD) | Tokens, median | USD per question |
-|---|---|---|---|---|---|---|---|
-| Demo + 1,000 Kubernetes pages | 1 | keel | 52/52 | 52/52 | 4.4 (1.5) | 117 k | 0.0046 |
-| | | index-only | 51/52 | 52/52 | 7.5 (2.3) | 121 k | 0.0041 |
-| Orders table, 100,000 rows | 2 | keel | 15/16 | 16/16 | 6.3 (1.6) | 177 k, 209 k | 0.0055, 0.0064 |
-| | | index-only | 14/16 | 16/16 | 12.8 (3.5) | 204 k, 250 k | 0.0063, 0.0067 |
-| Demo only, 18 notes | 1 | keel | 52/52 | 52/52 | 3.9 (1.1) | 116 k | 0.0043 |
-| | | index-only | 52/52 | 52/52 | 6.4 (2.1) | 96 k | 0.0034 |
+| KB | keel `AGENTS.md` | Runs | Setup | Correct | Cited | Steps, mean (SD) | Tokens, median | USD per question | Seconds, median |
+|---|---|---|---|---|---|---|---|---|---|
+| Demo + 1,000 Kubernetes pages | 7.3 KB | 2 | keel | 104/104 | 104/104 | 3.6 (0.9) | 80 k | 0.0037 | 16.6 |
+| | | | index-only | 100/104 | 103/104 | 7.3 (1.9) | 121 k | 0.0040 | 9.9 |
+| Orders table, 100,000 rows | 13.8 KB | 2 | keel | 15/16 | 16/16 | 6.3 (1.6) | 177 k, 209 k | 0.0055, 0.0064 | not measured |
+| | | | index-only | 14/16 | 16/16 | 12.8 (3.5) | 204 k, 250 k | 0.0063, 0.0067 | not measured |
+| Demo only, 18 notes | 13.8 KB | 1 | keel | 52/52 | 52/52 | 3.9 (1.1) | 116 k | 0.0043 | not measured |
+| | | | index-only | 52/52 | 52/52 | 6.4 (2.1) | 96 k | 0.0034 | not measured |
 
 Paired by question, keel minus index-only, with a 95% bootstrap CI and a paired randomization test:
 
 | KB | Steps | Tokens | USD per question |
 |---|---|---|---|
-| Demo + 1,000 pages | -3.1 [-3.7, -2.4], p 0.0002 | -2.8 k [-13 k, +8 k], p 0.62 | +0.0005 [+0.0003, +0.0008], p 0.0002 |
+| Demo + 1,000 pages, run 1 | -3.6 [-4.0, -3.1], p 0.0002 | -25 k [-33 k, -18 k], p 0.0002 | -0.0003 [-0.0005, -0.0001], p 0.001 |
+| Demo + 1,000 pages, run 2 | -3.8 [-4.3, -3.2], p 0.0002 | -33 k [-40 k, -25 k], p 0.0002 | -0.0003 [-0.0006, -0.0001], p 0.004 |
 | Orders table, run 1 | -6.9 [-9.5, -4.1], p 0.008 | -43 k [-103 k, +21 k], p 0.23 | -0.0008 [-0.0025, +0.0008], p 0.45 |
 | Orders table, run 2 | -6.0 [-8.9, -3.8], p 0.008 | -24 k [-55 k, +5 k], p 0.23 | -0.0003 [-0.0013, +0.0006], p 0.59 |
 | Demo only | -2.5 [-3.1, -1.9], p 0.0002 | +3.8 k [-6 k, +13 k], p 0.44 | +0.0009 [+0.0007, +0.0011], p 0.0002 |
@@ -45,10 +47,11 @@ Paired by question, keel minus index-only, with a 95% bootstrap CI and a paired 
 
 Limits of this eval:
 
-- One run per text KB and two per table. Run 3 to 5 before you trust a small gap.
+- Two runs on the large KB and the table, one on the demo-only KB. Run 3 to 5 before you trust a small gap.
 - The judge and the agent are from the same model family. Nobody hand-checked a sample of the judgments yet.
 - The keel authors wrote the 52 questions while they built keel. There is no held-out set from someone else.
-- A step is one agent turn. Tokens and USD are what you pay. keel's longer `AGENTS.md` adds prompt tokens to every question, which is why it costs more on text KBs.
+- A step is one agent turn. Tokens and USD are what you pay. Every question pays for the instructions in `AGENTS.md`, so keel after 1.1.1 cuts that file from 13.8 KB to 7.3 KB. The table and demo-only rows still use the longer file.
+- keel is slower per question. Each `keel` command and the write guard hook start a Python process, about 0.35 s each, and a search over 1,000 docs takes about 0.7 s.
 
 ## Search: nDCG@10 against BM25
 
