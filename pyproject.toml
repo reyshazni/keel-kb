@@ -108,7 +108,7 @@ layers = [
   "keel.doctor : keel.migrate : keel.mode : keel.propose",
   "keel.lint",
   "keel.evals : keel.metrics : keel.importer : keel.move : keel.sync",
-  "keel.search : keel.workspace : keel.guard : keel.ingest : keel.index",
+  "keel.search : keel.workspace : keel.guard : keel.ingest : keel.index : keel.graph_view",
   "keel.connectors : keel.db : keel.fts : keel.git : keel.graph : keel.project : keel.scaffold",
   "keel.kb",
   "keel.pii",

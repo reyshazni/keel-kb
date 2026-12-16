@@ -140,6 +140,17 @@ class GraphEdgeTest(TempKb):
         for edge in ("<--links_to--", "--depends_on-->", "--part_of-->"):
             self.assertIn(edge, lines)
 
+    def test_view_marks_missing_notes_and_stays_one_safe_file(self) -> None:
+        self.note("ops-a", "See [[ops-gone]].", title="A </script><b>")
+        code, out = self.keel("graph", "view")
+        self.assertEqual(code, 0)
+        page = Path(out.strip()).read_text(encoding="utf-8")
+        self.assertNotIn("/*KEEL_DATA*/", page)
+        self.assertNotIn("A </script>", page)
+        self.assertNotIn('src="http', page)
+        self.assertIn('"id": "ops-gone", "kind": "ghost"', page)
+        self.assertIn('"wantedBy": ["ops-a"]', page)
+
     def test_a_damaged_cache_is_rebuilt(self) -> None:
         self.note("ops-a", "See [[ops-b|the b note]].")
         self.note("ops-b", "B.")

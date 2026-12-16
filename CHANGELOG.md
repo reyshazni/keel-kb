@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `keel graph view` writes `.index/graph.html` and opens it: one offline page that draws every note, colored by domain. It shows the gaps to fill (missing notes that other notes link to, notes with no links, notes due for review), each with a prompt to copy to your agent. It also shows a health ring, a level, a weekly streak, and a replay of how the KB grew.
+
 ## 1.3.0 (2026-12-16)
 
 - A quiet chat by default: the agent answers without narrating its steps or pasting command output. Claude Code starts in focus view with the Concise output style. Codex hides its reasoning and keeps replies short through a new managed `.codex/config.toml`. Every agent follows a new chat rule in `AGENTS.md`. See [A quiet chat](https://reyshazni.github.io/keel-kb/guides/agents/#a-quiet-chat). Run `keel upgrade`.
