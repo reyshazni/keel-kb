@@ -12,7 +12,7 @@ Date: 2026-12-16. Status: accepted.
 - The graph library is force-graph 1.52.1 (MIT), vendored as `keel/assets/vendor/force-graph.min.js` with its license. It draws on a canvas, which stays fast with thousands of nodes.
 - Python reads the docs, the graph, and the date git first saw each note, and writes them into the page as JSON. Every `<` in the JSON is escaped, so no note can close the script tag.
 - The page shows only what the KB already holds: missing link targets, notes with no links, notes past `review_by`, aliases, and dates. Each gap has a prompt for a `kb-*` skill to copy to the agent.
-- The streak is weekly, and this week never breaks it. One empty week inside a run is forgiven. The page sends no notifications.
+- The page shows one health number: the share of notes that are linked and reviewed on time. It has no levels, streaks, or notifications, so it reports the state of the KB and does not push people.
 
 ## Consequences
 - The page works offline and can be sent as one file. It holds the titles, summaries, owners, and source paths of every note, so share it only with people who can read the KB.

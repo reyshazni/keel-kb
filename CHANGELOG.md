@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `keel graph view` writes `.index/graph.html` and opens it: one offline page that draws every note, colored by domain. It shows the gaps to fill (missing notes that other notes link to, notes with no links, notes due for review), each with a prompt to copy to your agent. It also shows a health ring, a level, a weekly streak, and a replay of how the KB grew.
+- `keel graph view` writes `.index/graph.html` and opens it: one offline page that draws every note, colored by domain. It shows the gaps to fill (missing notes that other notes link to, notes with no links, notes due for review), each with a prompt to copy to your agent. It also shows the share of healthy notes, linked and reviewed on time, and a replay of how the KB grew.
 
 ## 1.3.0 (2026-12-16)
 

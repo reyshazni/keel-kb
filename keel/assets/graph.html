@@ -106,23 +106,16 @@ button { cursor: pointer; }
 
 .progress-top { display: flex; gap: var(--s4); align-items: center; }
 .ring { width: 76px; height: 76px; flex: none; }
-.ring circle { fill: none; stroke-width: 6; stroke-linecap: round; }
+.ring circle { fill: none; stroke-width: 8; stroke-linecap: round; }
 .ring .track { stroke: var(--line); }
-.level { font: 700 var(--step-1)/1.2 var(--font-display); }
+.health-value { font: 700 var(--step-1)/1.2 var(--font-display); }
 .grow { flex: 1; }
-.level-next { color: var(--quiet); font-size: var(--step--1); margin-top: var(--s1); }
+.health-note { color: var(--quiet); font-size: var(--step--1); margin-top: var(--s1); }
 .meters { display: grid; margin: var(--s4) 0 0; }
 .meters div { display: flex; align-items: center; gap: var(--s3); min-height: 32px; font-size: var(--row); }
-.meters div::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 .meters dt { flex: 1; color: var(--text); }
 .meters dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--quiet); }
 
-.weeks { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin: var(--s4) 0 var(--s2); }
-.weeks span { height: 8px; border-radius: 2px; background: var(--line); }
-.weeks span.on { background: var(--accent); }
-.weeks span.skip { background: none; box-shadow: inset 0 0 0 1px var(--faint); }
-.streak-text { margin: 0; color: var(--quiet); font-size: var(--step--1); text-wrap: pretty; }
-.streak-text strong { color: var(--text); font-weight: 600; }
 
 .filters { list-style: none; margin: 0; padding: 0; display: grid; }
 .filter {
@@ -277,7 +270,7 @@ body:has(.panel.open) .bar { right: calc(min(26rem, 100vw) + var(--s4)); }
     padding: var(--s4); gap: var(--s4); max-height: 52dvh;
   }
   .rail > section + section { padding-top: var(--s4); }
-  .rail:not(.expanded) > :not(.progress), .rail:not(.expanded) .meters, .rail:not(.expanded) .streak, .rail:not(.expanded) h2 { display: none; }
+  .rail:not(.expanded) > :not(.progress), .rail:not(.expanded) .meters, .rail:not(.expanded) h2 { display: none; }
   .rail:not(.expanded) > section.progress { border-top: 0; padding-top: 0; }
   .ring { width: 56px; height: 56px; }
   .search { flex: 1 1 100%; order: 3; }
@@ -302,20 +295,16 @@ body:has(.panel.open) .bar { right: calc(min(26rem, 100vw) + var(--s4)); }
   </section>
 
   <section class="progress" aria-labelledby="progress-title">
-    <h2 id="progress-title">Progress</h2>
+    <h2 id="progress-title">Health</h2>
     <div class="progress-top">
       <svg class="ring" viewBox="0 0 76 76" aria-hidden="true" id="ring"></svg>
       <div class="grow">
-        <div class="level" id="level"></div>
-        <div class="level-next" id="level-next"></div>
+        <div class="health-value" id="health"></div>
+        <div class="health-note" id="health-note"></div>
       </div>
       <button class="btn more" id="more" type="button" aria-expanded="false" aria-controls="rail">More</button>
     </div>
     <dl class="meters" id="meters"></dl>
-    <div class="streak">
-      <div class="weeks" id="weeks" title="Recent weeks, newest on the right" aria-hidden="true"></div>
-      <p class="streak-text" id="streak-text"></p>
-    </div>
   </section>
 
   <section aria-labelledby="show-title">
@@ -383,7 +372,6 @@ const KB = /*KEEL_DATA*/;
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const today = KB.today;
-const LEVELS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
 const SLOTS = 7;
 // How a relation reads from this note (OUT) and from the other end (IN).
 const OUT = { links_to: "links to", wants: "links to", related: "related", depends_on: "read first", part_of: "part of", next: "comes next", uses: "uses", supersedes: "replaces", superseded_by: "replaced by", contradicts: "conflicts with" };
@@ -465,63 +453,22 @@ $("more").addEventListener("click", () => {
   $("more").textContent = open ? "Less" : "More";
 });
 
-function weekStart(iso) {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return d.toISOString().slice(0, 10);
-}
-function addDays(iso, days) {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-function streak() {
-  const active = new Set();
-  for (const n of docs) for (const day of [n.added, n.reviewed]) if (day) active.add(weekStart(day));
-  const now = weekStart(today);
-  // This week is still open, so it never breaks the run. One empty week inside a run is forgiven.
-  let count = 0, skipped = false, week = active.has(now) ? now : addDays(now, -7);
-  const skips = new Set();
-  while (true) {
-    if (active.has(week)) count++;
-    else if (!skipped && active.has(addDays(week, -7))) { skipped = true; skips.add(week); }
-    else break;
-    week = addDays(week, -7);
-  }
-  // Show every week of the run, at least 12 and at most 26.
-  const span = Math.min(26, Math.max(12, count + skips.size + (active.has(now) ? 0 : 1)));
-  const weeks = Array.from({ length: span }, (_, i) => addDays(now, (i - span + 1) * 7));
-  return { count, weeks, active, now, skips };
-}
+// A note is healthy when other notes can reach it and it is not past its review date.
 function renderProgress() {
   const total = docs.length || 1;
-  const pct = (f) => Math.round((100 * docs.filter(f).length) / total);
-  const meters = [
-    { name: "Linked", mix: 100, v: pct((n) => !n.orphan) },
-    { name: "Reviewed on time", mix: 72, v: pct((n) => !n.stale) },
-    { name: "Has aliases", mix: 60, v: pct((n) => n.aliases > 0) },
+  const count = (f) => docs.filter(f).length;
+  const healthy = count((n) => !n.orphan && !n.stale);
+  const pct = Math.round((100 * healthy) / total);
+  const len = 2 * Math.PI * 32;
+  $("ring").innerHTML = `<circle class="track" cx="38" cy="38" r="32"></circle>` +
+    `<circle cx="38" cy="38" r="32" style="stroke: var(--accent)" stroke-dasharray="${(len * pct) / 100} ${len}" transform="rotate(-90 38 38)"></circle>`;
+  $("health").textContent = `${pct}% healthy`;
+  $("health-note").textContent = `${healthy} of ${plural(docs.length, "note")} linked and up to date`;
+  const rows = [
+    ["Linked", Math.round((100 * count((n) => !n.orphan)) / total)],
+    ["Reviewed on time", Math.round((100 * count((n) => !n.stale)) / total)],
   ];
-  const shade = (m) => `color-mix(in oklch, var(--accent) ${m.mix}%, transparent)`;
-  $("ring").innerHTML = meters.map((m, i) => {
-    const r = 33 - i * 9, len = 2 * Math.PI * r;
-    return `<circle class="track" cx="38" cy="38" r="${r}"></circle>` +
-      `<circle cx="38" cy="38" r="${r}" style="stroke:${shade(m)}" stroke-dasharray="${(len * m.v) / 100} ${len}" transform="rotate(-90 38 38)"></circle>`;
-  }).join("");
-  $("meters").innerHTML = meters.map((m) => `<div style="--c:${shade(m)}"><dt>${m.name}</dt><dd>${m.v}%</dd></div>`).join("");
-  const level = LEVELS.filter((t) => docs.length >= t).length;
-  const next = LEVELS[level];
-  $("level").textContent = `Level ${level + 1}`;
-  $("level-next").textContent = next ? `${plural(next - docs.length, "note")} to level ${level + 2}` : "Top level";
-  const s = streak();
-  $("weeks").replaceChildren(...s.weeks.map((w) => {
-    const el = document.createElement("span");
-    if (s.active.has(w)) el.className = "on"; else if (s.skips.has(w)) el.className = "skip";
-    return el;
-  }));
-  const thisWeek = s.active.has(s.now);
-  $("streak-text").innerHTML = s.count
-    ? `<strong>${s.count}-week streak.</strong> ${thisWeek ? "This week counts already." : "Add or review a note this week to keep it."}${s.skips.size ? " The outlined week was skipped, and one skip is forgiven." : ""}`
-    : "Add or review a note this week to start a streak.";
+  $("meters").innerHTML = rows.map(([name, v]) => `<div><dt>${name}</dt><dd>${v}%</dd></div>`).join("");
 }
 
 function filterRow(label, count, dot, pressed, onToggle) {
