@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 (2026-12-16)
 
 - `publish` in `keel.yaml` picks how `keel propose` sends a change you approved: `pr` (the default, a branch for a pull or merge request) or `push` (commit on the default branch, merge the team's changes, push). `keel init` asks for it, or takes `--publish`. In an existing KB, add `publish: push` to `keel.yaml` to switch, and remove any push rule you added to `AGENTS.local.md`. See ADR 0016.
+- `keel graph view` opens a live page at `http://127.0.0.1:17072/` that draws every note, colored by domain, and updates when a note changes. `--save` writes one offline file, `.index/graph.html`, to share. It shows the gaps to fill (missing notes that other notes link to, notes with no links, notes due for review), each with a prompt to copy to your agent. It also shows the share of healthy notes, linked and reviewed on time, and a replay of how the KB grew.
 
 ## 1.3.0 (2026-12-16)
 

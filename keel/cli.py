@@ -4,12 +4,13 @@ import argparse
 import json
 import re
 import sys
+import webbrowser
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import NamedTuple, TextIO
 
-from keel import __version__, db, graph, guard, project, ui, workspace
+from keel import __version__, db, graph, graph_view, guard, project, ui, workspace
 from keel.agents import AGENTS, agents_named
 from keel.connectors import is_connector
 from keel.doctor import copy_to_clipboard, doctor
@@ -387,6 +388,8 @@ def _graph(kb: Kb, args: argparse.Namespace) -> int:
         graph.save_graph(kb, built)
         print(f"graph: {len(built['nodes'])} nodes, {len(built['edges'])} edges")
         return 0
+    if args.action == "view":
+        return _graph_view(kb, args)
     loaded = graph.load_graph(kb)
     if args.action in {"neighbors", "path"}:
         print(_graph_walk(kb, loaded, args))
@@ -398,6 +401,31 @@ def _graph(kb: Kb, args: argparse.Namespace) -> int:
         export = graph.to_mermaid if args.format == "mermaid" else graph.to_dot
         print("\n".join(export(loaded)))
     return 0
+
+
+def _graph_view(kb: Kb, args: argparse.Namespace) -> int:
+    if args.save:
+        page = graph_view.write_view(kb)
+        print(page)
+        _open(page.as_uri())
+        return 0
+    server = graph_view.serve(kb, args.port)
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    print(f"graph view: {url} (live, Ctrl-C to stop)", flush=True)
+    _open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        server.server_close()
+    return 0
+
+
+def _open(url: str) -> None:
+    # Open the page only for a person at a terminal, never in CI or for an agent.
+    if sys.stdout.isatty():
+        webbrowser.open(url)
 
 
 def _graph_walk(kb: Kb, loaded: graph.Graph, args: argparse.Namespace) -> str:
@@ -858,8 +886,10 @@ def _add_data_commands(command: AddCommand) -> None:
     sub.add_argument("query", nargs="+")
     sub.add_argument("--limit", type=int, default=SQL_LIMIT)
 
-    sub = command("graph", _graph, "traverse relations: neighbors, path, orphans, export, build")
-    sub.add_argument("action", choices=["neighbors", "path", "orphans", "export", "build"])
+    sub = command(
+        "graph", _graph, "traverse relations: neighbors, path, orphans, export, build, view"
+    )
+    sub.add_argument("action", choices=["neighbors", "path", "orphans", "export", "build", "view"])
     sub.add_argument("ref", nargs="?", help="doc id or glossary term")
     sub.add_argument("--to", help="target for `path`")
     sub.add_argument("--depth", type=_positive, default=1)
@@ -868,6 +898,10 @@ def _add_data_commands(command: AddCommand) -> None:
         "--limit", type=_positive, default=15, help="max nodes expanded per depth level"
     )
     sub.add_argument("--format", choices=["mermaid", "dot", "json"], default="mermaid")
+    sub.add_argument("--port", type=_positive, default=17072, help="port for `view`")
+    sub.add_argument(
+        "--save", action="store_true", help="`view` writes one offline file instead of serving"
+    )
 
 
 def _add_upkeep_commands(command: AddCommand) -> None:

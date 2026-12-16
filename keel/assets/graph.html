@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>document.documentElement.dataset.theme = localStorage.getItem("keel-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
+<title>Knowledge graph</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='192 192 640 640'><path fill='%231A2123' fill-rule='evenodd' d='M511.882 216.29C675.37 216.15 807.96 348.68 807.9 512.17C807.83 675.66 675.14 808.09 511.646 807.82C348.446 807.55 216.307 675.14 216.372 511.94C216.437 348.74 348.681 216.43 511.882 216.29Z M513.057 280.92C531.829 280.9 547.819 283.42 565.691 287.3C582.123 290.87 598.012 296.75 613.15 304.07C625.073 309.83 638.449 317.29 648.92 325.34C658.06 332.35 669.83 341.77 678.35 350.58C687.04 359.56 691.73 364.89 698.78 374.43C705.08 382.95 710.89 391.81 716.19 400.98C723.41 413.48 728.8 426.96 733.7 440.55C740.27 458.77 744.57 482.69 745.36 501.9C745.93 515.8 745.57 529.75 743.16 543.49C740.74 557.31 734.19 569.02 722.57 577.15C713.13 583.75 703.54 586.48 692.1 586.78C686.94 586.92 681.77 586.94 676.6 586.95C665 586.95 653.41 586.9 641.821 586.43C618.923 585.52 602.931 577.21 586.648 561.42C574.532 549.67 564.14 532.82 557.003 517.84C547.597 498.1 541.949 480.12 536.785 459.43C530.144 432.81 525.823 408.53 523.366 380.77C523.366 380.77 523.28 379.71 523.28 379.71C523.216 378.85 523.159 377.99 523.085 377.13C522.627 371.84 522.417 366.56 522.069 361.27C521.86 358.1 521.835 354.91 521.583 351.75C521.582 351.75 521.551 351.4 521.551 351.4C520.926 345.39 514.265 341.65 508.711 343.81C504.128 345.6 503.02 348.64 502.8 353.28C502.537 358.8 502.586 364.33 502.148 369.84C500.572 389.71 498.755 409.59 494.987 429.16C491.29 448.36 487.363 463.54 481.639 482.04C476.881 497.42 470.297 512.53 462.816 526.77C455.374 540.93 444.078 556.41 431.888 566.78C430.521 567.94 429.139 569.09 427.74 570.21C407.646 586.36 389.928 586.21 364.909 586.62C364.907 586.62 362.796 586.65 362.794 586.65C353.161 586.78 343.526 586.88 333.893 586.75C332.717 586.73 331.543 586.7 330.368 586.65C313.672 586.02 298.709 578.34 289.312 564.36C283.118 555.15 281.52 546.67 280.384 535.85C279.964 531.86 279.572 527.87 279.349 523.87C276.252 468.34 295.58 410.96 330.687 367.87C343.751 351.84 358.958 336.57 375.92 324.68C388.095 316.13 399.476 309.32 412.755 303.21C412.757 303.21 414.716 302.34 414.717 302.34C422.543 298.95 430.418 295.67 438.467 292.85C460.796 285.04 489.878 280.95 513.057 280.92Z M446.796 733.5C445.786 733.27 444.785 733.02 443.788 732.74C432.661 729.62 420.489 725.34 410.023 720.37C405.031 718 400.014 715.66 395.272 712.82C386.001 707.27 376.938 701.34 368.423 694.69C356.325 685.24 347.858 677.15 337.756 666.18C329.293 656.98 322.23 647.59 315.612 636.99C312.171 631.47 309.916 625.3 312.56 618.91C315.76 611.19 323.269 605.74 331.66 605.64C338.396 605.56 345.132 605.73 351.868 605.64C351.87 605.64 354.568 605.6 354.57 605.6C365.186 605.4 375.801 605.11 386.408 604.64C400.435 604.02 413.387 600.78 425.765 594.03C438.205 587.25 450.55 576.48 459.413 565.47C473.666 547.77 483.313 529.5 491.856 508.38C496.452 497.01 499.998 485.25 503.367 473.47C503.477 473.08 503.66 472.72 503.796 472.35C503.721 475.07 503.571 477.79 503.565 480.51C503.515 501.97 503.843 523.44 503.558 544.9C503.202 571.76 503.422 598.63 503.157 625.49C503.044 636.83 503.142 648.19 502.954 659.53C502.798 668.86 503.021 678.19 502.88 687.52C502.829 690.92 502.694 694.3 501.961 697.63C498.606 712.85 489.011 724.47 474.694 730.61C466.394 734.17 455.835 735.57 446.796 733.5Z M520.743 471.96C520.93 472.57 521.072 473.19 521.22 473.81C521.22 473.81 521.411 474.52 521.411 474.52C523.178 480.89 525.298 487.17 527.391 493.43C531.772 506.55 537.059 519.26 543.092 531.7C550.027 545.99 560.325 561.6 571.386 573C576.921 578.7 584.582 585.26 591.15 589.67C604.772 598.79 619.594 603.72 635.947 604.64C644.906 605.14 653.88 605.32 662.85 605.57C662.85 605.57 664.02 605.6 664.03 605.6C673.19 605.8 682.35 605.59 691.52 605.75C695.14 605.82 698.49 606.43 701.76 608.04C709.61 611.92 713.86 619.36 712.85 628.07C712.19 633.77 706.76 640.78 703.43 645.18C699.31 650.64 695.24 656.14 690.75 661.3C679.29 674.47 666.19 687.31 652.21 697.49C633.18 711.34 612.325 722.91 589.871 729.96C585.939 731.2 581.723 732.71 577.674 733.48C570.96 734.77 564.277 734.72 557.596 733.25C548.492 731.24 539.931 726.19 533.574 719.38C525.682 710.92 521.426 700.23 521.318 688.7C521.3 686.74 521.313 684.78 521.32 682.82C521.507 634.14 521.553 585.47 521.406 536.79C521.406 536.79 521.398 534.79 521.398 534.79C521.376 530.56 521.352 526.33 521.294 522.1C521.1 508.12 521.259 494.14 520.923 480.16C520.857 477.43 520.696 474.69 520.743 471.96Z'/></svg>">
+<style>
+:root {
+  /* primitive: warm paper by day, blue night by night, one amber accent */
+  --paper-0: oklch(0.99 0.004 85);
+  --paper-1: oklch(0.965 0.007 85);
+  --paper-2: oklch(0.9 0.01 85);
+  --ink-9: oklch(0.25 0.02 265);
+  --ink-6: oklch(0.46 0.02 265);
+  --ink-4: oklch(0.6 0.015 265);
+  --night-0: oklch(0.19 0.014 265);
+  --night-1: oklch(0.23 0.016 265);
+  --night-2: oklch(0.31 0.018 265);
+  --star-9: oklch(0.95 0.01 85);
+  --star-6: oklch(0.76 0.015 265);
+  --star-4: oklch(0.6 0.015 265);
+  --amber-dim: oklch(0.5 0.13 60);
+  --amber-lit: oklch(0.8 0.13 75);
+
+  /* semantic, light */
+  --page: var(--paper-1);
+  --rail: var(--paper-0);
+  --raised: var(--paper-0);
+  --text: var(--ink-9);
+  --quiet: var(--ink-6);
+  --faint: var(--ink-4);
+  --line: var(--paper-2);
+  --edge: oklch(0.46 0.02 265 / 0.42);
+  --accent: var(--amber-dim);
+  --on-accent: oklch(0.99 0.004 85);
+  /* status: reserved for health, never for a domain, always with a word */
+  --good: #0a8f0a; --warn: #b87a00; --bad: #c93535;
+  /* domain colors, order checked for color vision deficiency in both schemes */
+  --d1: #2a78d6; --d2: #d4561f; --d3: #12895f; --d4: #4a3aa7;
+  --d5: #c94a7e; --d6: #008300; --d7: #d23a39;
+
+  --font-display: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --step--1: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
+  --step-0: 1rem;
+  --step-1: clamp(1.125rem, 1.08rem + 0.2vw, 1.25rem);
+  --step-2: clamp(1.375rem, 1.3rem + 0.4vw, 1.5625rem);
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --r-sm: 8px; --r-md: 12px; --r-pill: 999px;
+  --shadow-1: 0 1px 2px oklch(0.25 0.02 265 / 0.06), 0 4px 12px oklch(0.25 0.02 265 / 0.08);
+  --rail-w: 300px;
+  --row: 0.9375rem;
+  --z-bar: 10; --z-panel: 20; --z-toast: 30;
+  --fast: 140ms; --slow: 280ms; --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: var(--night-0);
+  --rail: var(--night-1);
+  --raised: var(--night-1);
+  --text: var(--star-9);
+  --quiet: var(--star-6);
+  --faint: var(--star-4);
+  --line: var(--night-2);
+  --edge: oklch(0.76 0.015 265 / 0.4);
+  --accent: var(--amber-lit);
+  --on-accent: var(--night-0);
+  --good: #2fb52f; --warn: #fab219; --bad: #e05555;
+  --d1: #3987e5; --d2: #d95926; --d3: #199e70; --d4: #9085e9;
+  --d5: #d55181; --d6: #2f9a2f; --d7: #e66767;
+  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.3), 0 6px 18px oklch(0 0 0 / 0.3);
+}
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--page); color: var(--text);
+  font: var(--step-0)/1.5 var(--font-body);
+  display: grid; grid-template-columns: var(--rail-w) 1fr;
+  overflow: hidden;
+}
+body.rail-off { grid-template-columns: 0 1fr; }
+body.rail-off .rail { visibility: hidden; border: 0; padding: 0; overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- rail ---------- */
+.rail {
+  background: var(--rail); border-right: 1px solid var(--line);
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--s5); display: flex; flex-direction: column; gap: var(--s5);
+}
+.rail > section + section { border-top: 1px solid var(--line); padding-top: var(--s5); }
+.brand { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s3); align-items: center; }
+.brand .logo { grid-row: 1 / 3; width: 44px; height: 44px; }
+.logo { width: 32px; height: 32px; flex: none; color: var(--text); }
+.logo.small { width: 16px; height: 16px; color: var(--quiet); margin-top: 2px; }
+.brand h1 { font: 700 var(--step-2)/1.15 var(--font-display); margin: 0; text-wrap: balance; }
+.brand p { grid-column: 2; margin: 2px 0 0; color: var(--quiet); font-size: var(--step--1); font-variant-numeric: tabular-nums; }
+.rail h2 { font: 600 var(--step--1)/1.4 var(--font-body); color: var(--quiet); margin: 0 0 var(--s3); }
+
+.progress-top { display: flex; gap: var(--s4); align-items: center; }
+.ring { width: 76px; height: 76px; flex: none; }
+.ring circle { fill: none; stroke-width: 8; stroke-linecap: round; }
+.ring .track { stroke: var(--line); }
+.health-value { font: 700 var(--step-1)/1.2 var(--font-display); }
+.grow { flex: 1; }
+.status { display: inline-flex; align-items: center; gap: var(--s1); font: 600 var(--step--1)/1 var(--font-body); color: var(--text); vertical-align: middle; }
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.health-note { color: var(--quiet); font-size: var(--step--1); margin-top: var(--s1); }
+.meters { display: grid; margin: var(--s4) 0 0; }
+.meters div { display: flex; align-items: center; gap: var(--s3); min-height: 32px; font-size: var(--row); }
+.meters dt { flex: 1; color: var(--text); }
+.meters dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--quiet); }
+
+
+.filters { list-style: none; margin: 0; padding: 0; display: grid; }
+.filter {
+  min-height: 32px; font-size: var(--row); padding: 0 var(--s2); margin: 0 calc(-1 * var(--s2));
+  width: calc(100% + 2 * var(--s2));
+  display: flex; align-items: center; gap: var(--s3);
+  background: none; border: 0; border-radius: var(--r-sm); text-align: left;
+  transition: background-color var(--fast) var(--ease);
+}
+@media (hover: hover) { .filter:hover, .links button:hover { background: var(--page); } }
+.filter i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.filter i.ghost { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.filter i.term { width: 6px; height: 6px; margin: 0 1px; background: var(--faint); }
+.filter span { flex: 1; }
+.filter small { color: var(--quiet); font-size: var(--row); font-variant-numeric: tabular-nums; }
+.filter[aria-pressed="false"] span { color: var(--quiet); }
+.filter[aria-pressed="false"] i { background: none; box-shadow: inset 0 0 0 1.5px var(--c); }
+.filter[aria-pressed="false"] i.term { background: none; box-shadow: inset 0 0 0 1px var(--faint); }
+.key { cursor: default; color: var(--quiet); }
+.nowrap { white-space: nowrap; }
+.rail-foot { margin-top: auto; padding-top: var(--s4); color: var(--quiet); font-size: var(--step--1); margin-bottom: 0; display: flex; gap: var(--s2); align-items: flex-start; }
+
+/* ---------- stage ---------- */
+.stage { position: relative; min-width: 0; }
+#graph { position: absolute; inset: 0; }
+.bar {
+  position: absolute; z-index: var(--z-bar); top: var(--s4); right: var(--s4); left: var(--s4);
+  display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; pointer-events: none;
+}
+.bar > * { pointer-events: auto; }
+body:has(.panel.open) .bar { right: calc(min(26rem, 100vw) + var(--s4)); }
+@media (max-width: 899px) { body:has(.panel.open) .bar { visibility: hidden; } }
+.search { flex: 0 1 18rem; min-width: 7rem; }
+@media (min-width: 900px) { .bar { flex-wrap: nowrap; } }
+.search input {
+  width: 100%; min-height: 40px; padding: 0 var(--s4);
+  background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-pill);
+  box-shadow: var(--shadow-1);
+}
+.search input::placeholder { color: var(--faint); }
+.btn {
+  min-height: 40px; padding: 0 var(--s4); border-radius: var(--r-pill);
+  background: var(--raised); border: 1px solid var(--line); box-shadow: var(--shadow-1);
+  white-space: nowrap;
+  transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+.btn:hover { border-color: var(--faint); }
+.seg {
+  display: flex; gap: 2px; margin: 0; padding: 3px; min-width: 0;
+  background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-pill); box-shadow: var(--shadow-1);
+}
+.seg label {
+  width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
+  color: var(--quiet); cursor: pointer; transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.seg label svg { width: 18px; height: 18px; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seg label:has(input:checked) { background: var(--line); color: var(--text); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (hover: hover) { .seg label:not(:has(input:checked)):hover { color: var(--text); } }
+.btn.icon { width: 40px; padding: 0; display: grid; place-items: center; margin-right: auto; }
+.btn.icon svg { width: 20px; height: 20px; }
+.btn:active { background: var(--page); }
+.btn:disabled { cursor: default; color: var(--faint); box-shadow: none; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+.btn.primary:hover { background: color-mix(in oklch, var(--accent) 88%, var(--text)); }
+
+/* ---------- panel ---------- */
+.panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: var(--z-panel);
+  width: min(26rem, 100vw); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--rail); border-left: 1px solid var(--line); box-shadow: var(--shadow-1);
+  padding: var(--s5); display: grid; gap: var(--s5); align-content: start;
+  transform: translateX(100%); visibility: hidden;
+  transition: transform var(--slow) var(--ease), visibility 0s linear var(--slow);
+}
+.panel.open { transform: none; visibility: visible; transition: transform var(--slow) var(--ease); }
+.panel header { display: grid; grid-template-columns: 1fr auto; gap: var(--s1) var(--s3); align-items: start; }
+.panel h2 { font: 700 var(--step-2)/1.2 var(--font-display); margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+#p-title:focus { outline: none; }
+.close { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: none; }
+.close:hover { border-color: var(--faint); }
+.kind { grid-column: 1 / -1; color: var(--quiet); font-size: var(--step--1); margin: 0; display: flex; gap: var(--s2); align-items: center; }
+.kind i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.kind i.ghost { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.summary { font-size: var(--step-1); line-height: 1.45; margin: 0; max-inline-size: 60ch; text-wrap: pretty; }
+.nudge {
+  background: color-mix(in oklch, var(--accent) 7%, var(--rail));
+  border: 1px solid color-mix(in oklch, var(--accent) 35%, var(--line));
+  border-radius: var(--r-md); padding: var(--s4); display: grid; gap: var(--s3);
+}
+.nudge-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.nudge-head h3 { margin: 0; font: 600 var(--step--1)/1.4 var(--font-body); color: var(--accent); font-variant-numeric: tabular-nums; }
+.pager { display: flex; gap: var(--s1); }
+.pager button {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--line); background: var(--rail); font-size: 1.25rem; line-height: 1;
+}
+.pager button:disabled { color: var(--faint); cursor: default; }
+@media (hover: hover) { .pager button:not(:disabled):hover { border-color: var(--faint); } }
+.nudge > p { margin: 0; text-wrap: pretty; }
+.prompt h4 { margin: 0 0 var(--s1); font: 600 var(--step--1)/1.4 var(--font-body); color: var(--quiet); }
+.prompt pre {
+  margin: 0; padding: var(--s3); white-space: pre-wrap; overflow-wrap: anywhere;
+  font: var(--step--1)/1.5 var(--font-mono); color: var(--text);
+  background: var(--page); border: 1px solid var(--line); border-radius: var(--r-sm);
+}
+.btn.wide { width: 100%; box-shadow: none; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s4); margin: 0; font-size: var(--step--1); }
+.facts dt { color: var(--quiet); }
+.facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); }
+.links { display: grid; gap: var(--s4); }
+.links h3 { font: 600 var(--step--1)/1.4 var(--font-body); color: var(--quiet); margin: 0 0 var(--s1); }
+.links ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.links button {
+  width: calc(100% + 2 * var(--s2)); margin: 0 calc(-1 * var(--s2)); padding: var(--s1) var(--s2); min-height: 36px;
+  background: none; border: 0; border-radius: var(--r-sm); text-align: left;
+  display: flex; gap: var(--s3); align-items: center;
+}
+.links button i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.links button i.ghost { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.links button span { flex: 1; }
+.links small { color: var(--quiet); font-size: var(--step--1); }
+
+.replay-date {
+  position: absolute; left: 50%; bottom: var(--s6); translate: -50% 0;
+  font: 700 var(--step-2)/1 var(--font-display); font-variant-numeric: tabular-nums;
+  padding: var(--s2) var(--s4); border-radius: var(--r-pill);
+  background: var(--raised); border: 1px solid var(--line); box-shadow: var(--shadow-1);
+}
+.hint { position: absolute; left: 50%; bottom: var(--s4); translate: -50% 0; margin: 0; padding: var(--s1) var(--s3); border-radius: var(--r-pill); background: var(--page); color: var(--quiet); font-size: var(--step--1); white-space: nowrap; pointer-events: none; }
+@media (max-width: 899px) { .hint { white-space: normal; width: max-content; max-width: calc(100% - 2 * var(--s4)); text-align: center; } }
+.none-shown { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; margin: 0; color: var(--quiet); }
+.toast {
+  position: fixed; left: 50%; bottom: var(--s5); translate: -50% 0; z-index: var(--z-toast);
+  padding: var(--s2) var(--s4); border-radius: var(--r-pill);
+  background: var(--text); color: var(--page); font-size: var(--step--1);
+  opacity: 0; transition: opacity var(--fast) var(--ease); pointer-events: none;
+}
+.toast.show { opacity: 1; }
+.empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: var(--s5); gap: var(--s2); }
+.empty h2 { font: 700 var(--step-2)/1.2 var(--font-display); margin: 0; }
+.empty p { margin: 0; color: var(--quiet); max-inline-size: 40ch; }
+
+/* ---------- small screens: the rail becomes a sheet under the graph ---------- */
+@media (max-width: 899px) {
+  body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  .stage { grid-row: 1; }
+  .rail {
+    grid-row: 2; border-right: 0; border-top: 1px solid var(--line);
+    padding: var(--s4); gap: var(--s4); max-height: 52dvh;
+  }
+  .rail > section + section { padding-top: var(--s4); }
+  .rail:not(.expanded) > :not(.progress), .rail:not(.expanded) .meters, .rail:not(.expanded) h2 { display: none; }
+  .rail:not(.expanded) > section.progress { border-top: 0; padding-top: 0; }
+  .ring { width: 56px; height: 56px; }
+  .search { flex: 1 1 100%; order: 3; }
+  #graph { top: 120px; }
+  #rail-toggle { display: none; }
+  body.rail-off { grid-template-columns: 1fr; }
+  body.rail-off .rail { visibility: visible; border-top: 1px solid var(--line); padding: var(--s4); }
+  .btn, .search input, .filter, .close { min-height: 44px; }
+  .seg label { width: 38px; height: 38px; }
+}
+@media (min-width: 900px) { .more { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true"><symbol id="keel-logo" viewBox="192 192 640 640"><path fill="currentColor" fill-rule="evenodd" d="M511.882 216.29C675.37 216.15 807.96 348.68 807.9 512.17C807.83 675.66 675.14 808.09 511.646 807.82C348.446 807.55 216.307 675.14 216.372 511.94C216.437 348.74 348.681 216.43 511.882 216.29Z M513.057 280.92C531.829 280.9 547.819 283.42 565.691 287.3C582.123 290.87 598.012 296.75 613.15 304.07C625.073 309.83 638.449 317.29 648.92 325.34C658.06 332.35 669.83 341.77 678.35 350.58C687.04 359.56 691.73 364.89 698.78 374.43C705.08 382.95 710.89 391.81 716.19 400.98C723.41 413.48 728.8 426.96 733.7 440.55C740.27 458.77 744.57 482.69 745.36 501.9C745.93 515.8 745.57 529.75 743.16 543.49C740.74 557.31 734.19 569.02 722.57 577.15C713.13 583.75 703.54 586.48 692.1 586.78C686.94 586.92 681.77 586.94 676.6 586.95C665 586.95 653.41 586.9 641.821 586.43C618.923 585.52 602.931 577.21 586.648 561.42C574.532 549.67 564.14 532.82 557.003 517.84C547.597 498.1 541.949 480.12 536.785 459.43C530.144 432.81 525.823 408.53 523.366 380.77C523.366 380.77 523.28 379.71 523.28 379.71C523.216 378.85 523.159 377.99 523.085 377.13C522.627 371.84 522.417 366.56 522.069 361.27C521.86 358.1 521.835 354.91 521.583 351.75C521.582 351.75 521.551 351.4 521.551 351.4C520.926 345.39 514.265 341.65 508.711 343.81C504.128 345.6 503.02 348.64 502.8 353.28C502.537 358.8 502.586 364.33 502.148 369.84C500.572 389.71 498.755 409.59 494.987 429.16C491.29 448.36 487.363 463.54 481.639 482.04C476.881 497.42 470.297 512.53 462.816 526.77C455.374 540.93 444.078 556.41 431.888 566.78C430.521 567.94 429.139 569.09 427.74 570.21C407.646 586.36 389.928 586.21 364.909 586.62C364.907 586.62 362.796 586.65 362.794 586.65C353.161 586.78 343.526 586.88 333.893 586.75C332.717 586.73 331.543 586.7 330.368 586.65C313.672 586.02 298.709 578.34 289.312 564.36C283.118 555.15 281.52 546.67 280.384 535.85C279.964 531.86 279.572 527.87 279.349 523.87C276.252 468.34 295.58 410.96 330.687 367.87C343.751 351.84 358.958 336.57 375.92 324.68C388.095 316.13 399.476 309.32 412.755 303.21C412.757 303.21 414.716 302.34 414.717 302.34C422.543 298.95 430.418 295.67 438.467 292.85C460.796 285.04 489.878 280.95 513.057 280.92Z M446.796 733.5C445.786 733.27 444.785 733.02 443.788 732.74C432.661 729.62 420.489 725.34 410.023 720.37C405.031 718 400.014 715.66 395.272 712.82C386.001 707.27 376.938 701.34 368.423 694.69C356.325 685.24 347.858 677.15 337.756 666.18C329.293 656.98 322.23 647.59 315.612 636.99C312.171 631.47 309.916 625.3 312.56 618.91C315.76 611.19 323.269 605.74 331.66 605.64C338.396 605.56 345.132 605.73 351.868 605.64C351.87 605.64 354.568 605.6 354.57 605.6C365.186 605.4 375.801 605.11 386.408 604.64C400.435 604.02 413.387 600.78 425.765 594.03C438.205 587.25 450.55 576.48 459.413 565.47C473.666 547.77 483.313 529.5 491.856 508.38C496.452 497.01 499.998 485.25 503.367 473.47C503.477 473.08 503.66 472.72 503.796 472.35C503.721 475.07 503.571 477.79 503.565 480.51C503.515 501.97 503.843 523.44 503.558 544.9C503.202 571.76 503.422 598.63 503.157 625.49C503.044 636.83 503.142 648.19 502.954 659.53C502.798 668.86 503.021 678.19 502.88 687.52C502.829 690.92 502.694 694.3 501.961 697.63C498.606 712.85 489.011 724.47 474.694 730.61C466.394 734.17 455.835 735.57 446.796 733.5Z M520.743 471.96C520.93 472.57 521.072 473.19 521.22 473.81C521.22 473.81 521.411 474.52 521.411 474.52C523.178 480.89 525.298 487.17 527.391 493.43C531.772 506.55 537.059 519.26 543.092 531.7C550.027 545.99 560.325 561.6 571.386 573C576.921 578.7 584.582 585.26 591.15 589.67C604.772 598.79 619.594 603.72 635.947 604.64C644.906 605.14 653.88 605.32 662.85 605.57C662.85 605.57 664.02 605.6 664.03 605.6C673.19 605.8 682.35 605.59 691.52 605.75C695.14 605.82 698.49 606.43 701.76 608.04C709.61 611.92 713.86 619.36 712.85 628.07C712.19 633.77 706.76 640.78 703.43 645.18C699.31 650.64 695.24 656.14 690.75 661.3C679.29 674.47 666.19 687.31 652.21 697.49C633.18 711.34 612.325 722.91 589.871 729.96C585.939 731.2 581.723 732.71 577.674 733.48C570.96 734.77 564.277 734.72 557.596 733.25C548.492 731.24 539.931 726.19 533.574 719.38C525.682 710.92 521.426 700.23 521.318 688.7C521.3 686.74 521.313 684.78 521.32 682.82C521.507 634.14 521.553 585.47 521.406 536.79C521.406 536.79 521.398 534.79 521.398 534.79C521.376 530.56 521.352 526.33 521.294 522.1C521.1 508.12 521.259 494.14 520.923 480.16C520.857 477.43 520.696 474.69 520.743 471.96Z"/></symbol></svg>
+<aside class="rail" id="rail" aria-label="Knowledge base summary">
+  <section class="brand">
+    <svg class="logo" aria-hidden="true"><use href="#keel-logo"/></svg>
+    <h1 id="kb-name"></h1>
+    <p id="kb-count"></p>
+  </section>
+
+  <section class="progress" aria-labelledby="progress-title">
+    <h2 id="progress-title">Health</h2>
+    <div class="progress-top">
+      <svg class="ring" viewBox="0 0 76 76" aria-hidden="true" id="ring"></svg>
+      <div class="grow">
+        <div class="health-value"><span id="health"></span> <span class="status" id="status"></span></div>
+        <div class="health-note" id="health-note"></div>
+      </div>
+      <button class="btn more" id="more" type="button" aria-expanded="false" aria-controls="rail">More</button>
+    </div>
+    <dl class="meters" id="meters"></dl>
+  </section>
+
+  <section aria-labelledby="show-title">
+    <h2 id="show-title">Show</h2>
+    <ul class="filters" id="filters"></ul>
+  </section>
+
+  <p class="rail-foot"><svg class="logo small" aria-hidden="true"><use href="#keel-logo"/></svg><span id="foot"></span></p>
+</aside>
+
+<main class="stage">
+  <div id="graph" role="img" aria-label="Graph of the notes and their links"></div>
+  <div class="bar">
+    <button class="btn icon" id="rail-toggle" type="button" aria-controls="rail" aria-expanded="true" aria-label="Hide sidebar" title="Hide sidebar"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 3.5v13" stroke="currentColor" stroke-width="1.5"/></svg></button>
+    <label class="search">
+      <span class="visually-hidden">Find a note</span>
+      <input id="find" type="search" placeholder="Find a note" list="titles" autocomplete="off">
+      <datalist id="titles"></datalist>
+    </label>
+    <button class="btn" id="gaps" type="button"></button>
+    <button class="btn" id="replay" type="button">Replay growth</button>
+    <fieldset class="seg" id="theme">
+      <legend class="visually-hidden">Colors</legend>
+      <label title="Light"><input type="radio" name="theme" value="light"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="visually-hidden">Light</span></label>
+      <label title="Dark"><input type="radio" name="theme" value="dark"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.4A6 6 0 0 1 7.6 4.5a6 6 0 1 0 7.9 7.9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="visually-hidden">Dark</span></label>
+    </fieldset>
+  </div>
+  <div class="empty" id="empty" hidden><h2>No notes yet</h2><p>Tell your agent something worth remembering. It shows up here as the first dot.</p></div>
+  <p class="hint" id="hint">Click a dot to open its note. Click empty space to close it. Drag to move, scroll to zoom.</p>
+  <p class="none-shown" id="none-shown" hidden>Every domain is hidden. Turn one on in Show.</p>
+  <div class="replay-date" id="replay-date" aria-live="polite" hidden></div>
+</main>
+
+<aside class="panel" id="panel" aria-labelledby="p-title" tabindex="-1">
+  <header>
+    <h2 id="p-title" tabindex="-1"></h2>
+    <button class="close" id="p-close" type="button" aria-label="Close">&#x2715;</button>
+    <p class="kind" id="p-kind"></p>
+  </header>
+  <p class="summary" id="p-summary"></p>
+  <section class="nudge" id="p-nudge" aria-labelledby="p-gap-count" hidden>
+    <div class="nudge-head">
+      <h3 id="p-gap-count"></h3>
+      <div class="pager">
+        <button type="button" id="p-prev" aria-label="Previous gap">&#x2039;</button>
+        <button type="button" id="p-next" aria-label="Next gap">&#x203A;</button>
+      </div>
+    </div>
+    <p id="p-nudge-text"></p>
+    <div class="prompt">
+      <h4 id="p-prompt-label">Prompt for your agent</h4>
+      <pre id="p-prompt" aria-labelledby="p-prompt-label"></pre>
+    </div>
+    <button class="btn primary wide" id="p-copy" type="button">Copy prompt</button>
+  </section>
+  <dl class="facts" id="p-facts"></dl>
+  <div class="links" id="p-links"></div>
+</aside>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>/*FORCE_GRAPH*/</script>
+<script>
+"use strict";
+let KB = /*KEEL_DATA*/;
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let today = KB.today;
+const SLOTS = 7;
+// How a relation reads from this note (OUT) and from the other end (IN).
+const OUT = { links_to: "links to", wants: "links to", related: "related", depends_on: "read first", part_of: "part of", next: "comes next", uses: "uses", supersedes: "replaces", superseded_by: "replaced by", contradicts: "conflicts with" };
+const IN = { links_to: "links here", wants: "links here", related: "related", depends_on: "needed by", part_of: "step in this", next: "comes before", uses: "used by", supersedes: "replaced by", superseded_by: "replaces", contradicts: "conflicts with" };
+const KINDS = { sop: "SOP", faq: "FAQ", "data-dictionary": "Data dictionary", term: "Glossary term", ghost: "Missing note" };
+const kindName = (k) => KINDS[k] || (k.charAt(0).toUpperCase() + k.slice(1)).replaceAll("-", " ");
+const FONT = getComputedStyle(document.body).fontFamily;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const coarse = matchMedia("(pointer: coarse)").matches;
+
+/* ---------- data ---------- */
+const isDoc = (n) => n.kind !== "term" && n.kind !== "ghost";
+let nodes = [], byId = new Map(), links = [], docs = [], domainCount = new Map(), domains = [];
+// Read new page data. A note that was already drawn keeps its place, so a live update does not jump.
+function ingest(data) {
+  const before = byId;
+  KB = data; today = data.today;
+  nodes = data.nodes.map((n) => {
+    const was = before.get(n.id);
+    return was ? { ...n, x: was.x, y: was.y, vx: was.vx, vy: was.vy, fx: was.fx, fy: was.fy } : { ...n };
+  });
+  byId = new Map(nodes.map((n) => [n.id, n]));
+  links = data.links.filter((l) => byId.has(l.source) && byId.has(l.target)).map((l) => ({ ...l }));
+  for (const n of nodes) { n.inn = []; n.out = []; }
+  for (const l of links) { byId.get(l.source).out.push(l); byId.get(l.target).inn.push(l); }
+  docs = nodes.filter(isDoc);
+  for (const n of docs) {
+    n.orphan = n.inn.length + n.out.length === 0 && !n.path.endsWith("glossary.md");
+    n.stale = n.status === "active" && !!n.reviewBy && n.reviewBy < today;
+  }
+  domainCount = new Map();
+  for (const n of docs) domainCount.set(n.domain || "none", (domainCount.get(n.domain || "none") || 0) + 1);
+  domains = [...domainCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map((e) => e[0]);
+}
+ingest(KB);
+const slot = (d) => { const i = domains.indexOf(d || "none"); return i >= 0 && i < SLOTS ? `--d${i + 1}` : null; };
+const hidden = new Set();
+let showTerms = false;
+const id = (end) => (typeof end === "object" ? end.id : end);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`;
+
+/* ---------- colors, read again on theme change ---------- */
+let C = {};
+function readColors() {
+  C = { edge: css("--edge"), text: css("--text"), quiet: css("--quiet"), faint: css("--faint"), accent: css("--accent"), page: css("--page") };
+  for (let i = 1; i <= SLOTS; i++) C[`--d${i}`] = css(`--d${i}`);
+}
+const colorOf = (n) => (n.kind === "term" ? C.faint : C[slot(n.domain)] || C.faint);
+const dotVar = (n) => (n.kind === "term" ? "var(--faint)" : slot(n.domain) ? `var(${slot(n.domain)})` : "var(--faint)");
+
+/* ---------- theme ---------- */
+const root = document.documentElement;
+function setTheme(theme) {
+  root.dataset.theme = theme;
+  document.querySelector(`#theme input[value="${theme}"]`).checked = true;
+  readColors();
+}
+setTheme(root.dataset.theme);
+$("theme").addEventListener("change", (e) => {
+  const next = e.target.value;
+  localStorage.setItem("keel-theme", next);
+  setTheme(next);
+  repaint();
+});
+
+/* ---------- rail ---------- */
+const live = location.protocol.startsWith("http");
+function renderHeader() {
+  document.title = `${KB.name}: knowledge graph`;
+  $("kb-name").textContent = KB.name;
+  $("kb-count").textContent = `${plural(docs.length, "note")}, ${plural(links.filter((l) => l.rel !== "wants" && l.rel !== "mentions").length, "link")}`;
+  $("titles").replaceChildren(...docs.map((n) => Object.assign(document.createElement("option"), { value: n.title || n.id })));
+  $("empty").hidden = docs.length > 0;
+  $("replay").hidden = new Set(docs.map((n) => n.added).filter(Boolean)).size < 2;
+}
+function setFoot(state) {
+  const text = {
+    static: `Drawn by keel-kb on <span class="nowrap">${today}</span>.`,
+    live: "Live. Updates when a note changes.",
+    stopped: "Stopped. Run <code>keel graph view</code> again.",
+  }[state];
+  $("foot").innerHTML = text;
+  $("foot").dataset.state = state;
+}
+function setRail(on) {
+  document.body.classList.toggle("rail-off", !on);
+  const label = on ? "Hide sidebar" : "Show sidebar";
+  $("rail-toggle").setAttribute("aria-expanded", String(on));
+  $("rail-toggle").setAttribute("aria-label", label);
+  $("rail-toggle").title = label;
+}
+setRail(localStorage.getItem("keel-rail") !== "off");
+$("rail-toggle").addEventListener("click", () => {
+  const on = document.body.classList.contains("rail-off");
+  localStorage.setItem("keel-rail", on ? "on" : "off");
+  setRail(on);
+});
+$("more").addEventListener("click", () => {
+  const open = $("rail").classList.toggle("expanded");
+  $("more").setAttribute("aria-expanded", String(open));
+  $("more").textContent = open ? "Less" : "More";
+});
+
+// A note is healthy when other notes can reach it and it is not past its review date.
+function renderProgress() {
+  const total = docs.length || 1;
+  const count = (f) => docs.filter(f).length;
+  const healthy = count((n) => !n.orphan && !n.stale);
+  const pct = Math.round((100 * healthy) / total);
+  const len = 2 * Math.PI * 32;
+  // Green from 95%, yellow from 80%, red below. The word carries the meaning, the color repeats it.
+  const level = pct >= 95 ? { c: "--good", word: "Good" } : pct >= 80 ? { c: "--warn", word: "Needs care" } : { c: "--bad", word: "Needs work" };
+  $("ring").innerHTML = `<circle class="track" cx="38" cy="38" r="32"></circle>` +
+    `<circle cx="38" cy="38" r="32" style="stroke: var(${level.c})" stroke-dasharray="${(len * pct) / 100} ${len}" transform="rotate(-90 38 38)"></circle>`;
+  $("health").textContent = `${pct}% healthy`;
+  $("status").textContent = level.word;
+  $("status").style.setProperty("--c", `var(${level.c})`);
+  $("health-note").textContent = `${healthy} of ${plural(docs.length, "note")} linked and up to date`;
+  const rows = [
+    ["Linked", Math.round((100 * count((n) => !n.orphan)) / total)],
+    ["Reviewed on time", Math.round((100 * count((n) => !n.stale)) / total)],
+  ];
+  $("meters").innerHTML = rows.map(([name, v]) => `<div><dt>${name}</dt><dd>${v}%</dd></div>`).join("");
+}
+
+function filterRow(label, count, dot, pressed, onToggle) {
+  const li = document.createElement("li");
+  const b = document.createElement(onToggle ? "button" : "div");
+  b.className = onToggle ? "filter" : "filter key";
+  if (onToggle) { b.type = "button"; b.setAttribute("aria-pressed", String(pressed)); }
+  b.innerHTML = `${dot}<span>${esc(label)}</span><small>${count}</small>`;
+  if (onToggle) b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(onToggle())); applyFilter(); });
+  li.append(b);
+  return li;
+}
+function renderFilters() {
+  const rows = domains.slice(0, SLOTS).map((d) => filterRow(d === "none" ? "No domain" : d, domainCount.get(d),
+    `<i style="--c:var(${slot(d)})"></i>`, !hidden.has(d), () => { hidden.has(d) ? hidden.delete(d) : hidden.add(d); return !hidden.has(d); }));
+  const terms = nodes.filter((n) => n.kind === "term").length;
+  if (terms) rows.push(filterRow("Glossary terms", terms, '<i class="term"></i>', showTerms, () => (showTerms = !showTerms)));
+  const ghosts = nodes.filter((n) => n.kind === "ghost").length;
+  if (ghosts) rows.push(filterRow("Missing notes", ghosts, '<i class="ghost"></i>', true, null));
+  $("filters").replaceChildren(...rows);
+}
+
+const gaps = () => nodes.filter((n) => n.kind === "ghost" || n.orphan || n.stale);
+function renderGapButton() {
+  const count = gaps().length;
+  $("gaps").textContent = count ? `${plural(count, "gap")} to fill` : "No gaps";
+  $("gaps").disabled = !count;
+  $("gaps").classList.toggle("primary", !!count);
+}
+
+/* ---------- graph ---------- */
+let selected = null, hovered = null, focusSet = new Set(), labels = [];
+const radius = (n) => (n.kind === "term" ? 2.5 : n.kind === "ghost" ? 4.5 : 4 + Math.sqrt(n.inn.length) * 2.2);
+// The graph stops drawing once it settles. Wake it for one moment after a change it cannot see.
+let repaintTimer;
+function repaint() {
+  fg.autoPauseRedraw(false);
+  clearTimeout(repaintTimer);
+  repaintTimer = setTimeout(() => fg.autoPauseRedraw(true), 120);
+}
+function setFocus(n) {
+  focusSet = new Set();
+  repaint();
+  if (!n) return;
+  focusSet.add(n.id);
+  for (const l of [...n.inn, ...n.out]) { focusSet.add(id(l.source)); focusSet.add(id(l.target)); }
+}
+const lit = (l) => focusSet.size && focusSet.has(id(l.source)) && focusSet.has(id(l.target));
+
+const fg = ForceGraph()($("graph"))
+  .backgroundColor("rgba(0,0,0,0)")
+  .nodeId("id")
+  .nodeLabel(() => "")
+  .nodeVal((n) => radius(n) ** 2 / 4)
+  .linkColor((l) => (lit(l) ? C.quiet : C.edge))
+  .linkWidth((l) => (lit(l) ? 1.5 : 0.8))
+  .linkLineDash((l) => (l.rel === "wants" ? [3, 3] : l.rel === "mentions" ? [1, 2] : null))
+  .linkDirectionalParticles((l) => (!still && selected && lit(l) && l.rel !== "mentions" ? 2 : 0))
+  .linkDirectionalParticleWidth(2.5)
+  .linkDirectionalParticleColor(() => C.accent)
+  .nodeCanvasObject(drawNode)
+  .nodePointerAreaPaint((n, color, ctx) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(n.x, n.y, radius(n) + (coarse ? 10 : 3), 0, 2 * Math.PI); ctx.fill();
+  })
+  .onRenderFramePre(() => { labels = []; })
+  .onRenderFramePost(drawLabels)
+  .onNodeHover((n) => { hovered = n; $("graph").style.cursor = n ? "pointer" : ""; if (!selected) setFocus(n); })
+  .onNodeClick((n) => select(selected === n ? null : n))
+  .onBackgroundClick(() => select(null))
+  .cooldownTicks(200);
+
+function drawNode(n, ctx, scale) {
+  const r = radius(n);
+  const dim = focusSet.size && !focusSet.has(n.id);
+  ctx.globalAlpha = dim ? 0.15 : n.stale ? 0.4 : 1;
+  ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 2 * Math.PI);
+  if (n.kind === "ghost") {
+    ctx.setLineDash([2, 2]); ctx.lineWidth = 1.2; ctx.strokeStyle = C.faint; ctx.stroke(); ctx.setLineDash([]);
+  } else {
+    ctx.fillStyle = colorOf(n); ctx.fill();
+    if (n.orphan) {
+      ctx.globalAlpha = dim ? 0.15 : 1;
+      ctx.beginPath(); ctx.arc(n.x, n.y, r + 2.5, 0, 2 * Math.PI);
+      ctx.setLineDash([2, 2]); ctx.lineWidth = 1; ctx.strokeStyle = C.accent; ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  if (selected === n) {
+    ctx.beginPath(); ctx.arc(n.x, n.y, r + 3, 0, 2 * Math.PI);
+    ctx.lineWidth = 2; ctx.strokeStyle = C.accent; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const focus = hovered === n || selected === n || focusSet.has(n.id);
+  if (focus || scale > (n.kind === "term" ? 3.5 : coarse ? 0.8 : 1.2)) {
+    const rank = selected === n ? 1e6 : hovered === n ? 1e5 : focus ? 1e4 : n.kind === "term" ? 0 : 10 + n.inn.length;
+    labels.push({ n, r, rank, dim });
+  }
+}
+
+// Labels go on after the nodes, most linked first. Each tries below, above, right, then left of
+// its dot, and takes the first spot that no other label and no dot holds.
+function drawLabels(ctx, scale) {
+  const size = 12 / scale, pad = 2 / scale, gap = 3 / scale;
+  const hits = (box, list) => list.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+  const dots = fg.graphData().nodes.map((o) => { const r = radius(o); return [o.x - r, o.y - r, o.x + r, o.y + r]; });
+  const placed = [];
+  ctx.lineJoin = "round"; ctx.lineWidth = 3 / scale; ctx.strokeStyle = C.page;
+  for (const { n, r, dim } of labels.sort((a, b) => b.rank - a.rank)) {
+    const text = n.title || n.id;
+    ctx.font = `${n.kind === "ghost" ? "italic " : ""}${size}px ${FONT}`;
+    const w = ctx.measureText(text).width, off = r + (selected === n ? 4 : n.orphan ? 3 : 0) + gap;
+    const spots = [
+      [n.x - w / 2, n.y + off], [n.x + off, n.y - size / 2],
+      [n.x - off - w, n.y - size / 2], [n.x - w / 2, n.y - off - size],
+    ];
+    const spot = spots.map(([x, y]) => [x - pad, y - pad, x + w + pad, y + size + pad])
+      .find((box) => !hits(box, placed) && !hits(box, dots));
+    if (!spot) continue;
+    placed.push(spot);
+    ctx.globalAlpha = dim ? 0.25 : n.stale ? 0.55 : 1;
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.strokeText(text, spot[0] + pad, spot[1] + pad);
+    ctx.fillStyle = n.kind === "ghost" || n.kind === "term" ? C.quiet : C.text;
+    ctx.fillText(text, spot[0] + pad, spot[1] + pad);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function visible(n) {
+  if (n.kind === "term") return showTerms;
+  return n.kind === "ghost" || !hidden.has(n.domain || "none");
+}
+function applyFilter(until) {
+  if (selected && !visible(selected)) select(null);
+  $("none-shown").hidden = docs.some(visible) || !docs.length;
+  const keep = nodes.filter((n) => visible(n) && (!until || (isDoc(n) && n.added && n.added <= until)));
+  const ids = new Set(keep.map((n) => n.id));
+  fg.graphData({ nodes: keep, links: links.filter((l) => ids.has(id(l.source)) && ids.has(id(l.target))) });
+}
+
+/* ---------- panel ---------- */
+// Every reason a note needs work, each with a prompt for the agent.
+function nudges(n) {
+  if (n.kind === "ghost") {
+    const from = n.wantedBy.map((w) => byId.get(w)?.title || w).join(", ");
+    const who = n.wantedBy.length === 1 ? "One note links" : `${n.wantedBy.length} notes link`;
+    return [{ text: `${who} here, but this note does not exist yet.`,
+      prompt: `Use kb-add to write the note "${n.id}". These notes link to it: ${from}. Ask me what it should say.` }];
+  }
+  const list = [];
+  if (n.stale) list.push({ text: `This note was due for review on ${n.reviewBy}.`, prompt: `use kb-review to review "${n.id}" (${n.title}) with me.` });
+  if (n.orphan) list.push({ text: "No other note links here, and this note links to no other note.", prompt: `use kb-connect to link "${n.id}" (${n.title}) to the notes it relates to.` });
+  return list;
+}
+const fact = (dt, dd, mono) => (dd ? `<dt>${dt}</dt><dd${mono ? ' class="mono"' : ""}>${esc(dd)}</dd>` : "");
+// One row per other note. A typed relation hides the plain link to the same note.
+function linkRows(list, end) {
+  const rows = new Map();
+  for (const l of list) {
+    const other = id(l[end]);
+    const words = (end === "target" ? OUT : IN)[l.rel] || l.rel.replaceAll("_", " ");
+    const row = rows.get(other) || { other, typed: [], plain: false };
+    if (l.rel === "links_to" || l.rel === "wants") row.plain = words; else if (!row.typed.includes(words)) row.typed.push(words);
+    rows.set(other, row);
+  }
+  return [...rows.values()].map((r) => ({ other: byId.get(r.other), words: r.typed.length ? r.typed.join(", ") : r.plain }));
+}
+function linkList(title, rows) {
+  if (!rows.length) return "";
+  const items = rows.map(({ other: o, words }) => {
+    const dot = o.kind === "ghost" ? '<i class="ghost"></i>' : `<i style="--c:${dotVar(o)}"></i>`;
+    return `<li><button type="button" data-id="${esc(o.id)}">${dot}<span>${esc(o.title || o.id)}</span><small>${esc(words)}</small></button></li>`;
+  });
+  return `<div><h3>${title}</h3><ul>${items.join("")}</ul></div>`;
+}
+function select(n, move = true) {
+  selected = n; setFocus(n);
+  if (n) $("hint").hidden = true;
+  if (!n) {
+    if ($("panel").classList.contains("open") && $("panel").contains(document.activeElement)) $("gaps").focus({ preventScroll: true });
+    $("panel").classList.remove("open");
+    return;
+  }
+  $("p-title").textContent = n.title || n.id;
+  const dot = n.kind === "ghost" ? '<i class="ghost"></i>' : `<i style="--c:${dotVar(n)}"></i>`;
+  const kind = kindName(n.kind);
+  const status = n.status && n.status !== "active" ? `, ${esc(n.status)}` : "";
+  $("p-kind").innerHTML = `${dot}${esc(kind)}${n.domain ? ` in ${esc(n.domain)}` : ""}${status}`;
+  $("p-summary").textContent = n.summary || "";
+  $("p-summary").hidden = !n.summary;
+  const help = nudges(n);
+  $("p-nudge").hidden = !help.length;
+  $("p-nudge-text").textContent = help.map((h) => h.text).join(" ");
+  const list = gaps(), at = list.indexOf(n);
+  $("p-gap-count").textContent = `Gap ${at + 1} of ${list.length}`;
+  $("p-prev").disabled = $("p-next").disabled = list.length < 2;
+  $("p-prompt").textContent = help.map((h, i) => (i ? "Then " : "") + h.prompt.charAt(0)[i ? "toLowerCase" : "toUpperCase"]() + h.prompt.slice(1)).join(" ");
+  $("p-facts").innerHTML = n.kind === "ghost" ? fact("Id", n.id, true) :
+    fact("Owner", n.owner) + fact("Added", n.added) + fact("Reviewed", n.reviewed) + fact("Review by", n.reviewBy) +
+    fact("Sources", (n.sources || []).join(", "), true) + fact("File", n.path, true);
+  const isTerm = (l) => l.rel === "mentions";
+  $("p-links").innerHTML = n.kind === "term"
+    ? linkList("Used in", linkRows(n.inn, "source").map((r) => ({ ...r, words: "" })))
+    : linkList("Links to", linkRows(n.out.filter((l) => !isTerm(l)), "target")) +
+      linkList("Linked from", linkRows(n.inn, "source")) +
+      linkList("Glossary terms used", linkRows(n.out.filter(isTerm), "target").map((r) => ({ ...r, words: "" })));
+  $("panel").classList.add("open");
+  if (move && n.x !== undefined) {
+    // Center the note in the part of the graph the panel leaves visible.
+    const zoom = Math.max(fg.zoom(), 2.5), panel = $("panel").offsetWidth;
+    const shift = panel < stage.clientWidth ? panel / 2 / zoom : 0;
+    fg.centerAt(n.x + shift, n.y, still ? 0 : 280);
+    fg.zoom(zoom, still ? 0 : 280);
+  }
+  if (move) $("p-title").focus({ preventScroll: true });
+}
+$("p-links").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) select(byId.get(b.dataset.id)); });
+$("p-close").addEventListener("click", () => select(null));
+$("p-copy").addEventListener("click", () => copy($("p-prompt").textContent));
+
+function copy(text) {
+  const done = () => toast("Copied. Paste it to your agent.");
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, () => fallback(text, done));
+  else fallback(text, done);
+}
+function fallback(text, done) {
+  const t = Object.assign(document.createElement("textarea"), { value: text });
+  document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); done();
+}
+let toastTimer;
+function toast(text) {
+  $("toast").textContent = text; $("toast").classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 1800);
+}
+
+/* ---------- find, gaps, keys ---------- */
+$("find").addEventListener("change", (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  const n = docs.find((d) => (d.title || d.id).toLowerCase() === q) || docs.find((d) => `${d.title} ${d.id}`.toLowerCase().includes(q));
+  if (n) select(n); else if (q) toast(`No note matches “${e.target.value.trim()}”.`);
+});
+const stepGap = (by) => {
+  const list = gaps();
+  if (!list.length) return;
+  const at = selected ? list.indexOf(selected) : -1;
+  select(list[at < 0 ? 0 : (at + by + list.length) % list.length]);
+};
+$("gaps").addEventListener("click", () => stepGap(0));
+$("p-prev").addEventListener("click", () => stepGap(-1));
+$("p-next").addEventListener("click", () => stepGap(1));
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && document.activeElement !== $("find")) { e.preventDefault(); $("find").focus(); }
+  if (e.key === "Escape") select(null);
+});
+
+/* ---------- replay ---------- */
+let replaying = false;
+$("replay").addEventListener("click", () => {
+  if (replaying) return;
+  const days = [...new Set(docs.map((n) => n.added).filter(Boolean))].sort();
+  replaying = true; select(null);
+  const step = Math.max(60, Math.min(400, 6000 / days.length));
+  let i = 0;
+  $("replay-date").hidden = false;
+  const tick = () => {
+    if (i >= days.length) { replaying = false; $("replay-date").hidden = true; applyFilter(); return; }
+    $("replay-date").textContent = days[i];
+    applyFilter(days[i++]);
+    setTimeout(tick, step);
+  };
+  tick();
+});
+
+/* ---------- start ---------- */
+renderHeader(); setFoot(live ? "live" : "static");
+renderGapButton(); renderProgress(); renderFilters(); applyFilter();
+
+/* ---------- live: when keel serves the page, follow changes to the notes ---------- */
+function refresh(data) {
+  const keep = selected && selected.id;
+  ingest(data);
+  renderHeader(); renderGapButton(); renderProgress(); renderFilters(); applyFilter();
+  const again = keep && byId.get(keep);
+  if (again) select(again, false); else if (keep) select(null);
+  toast("Updated from your notes.");
+}
+if (live) {
+  let version = KB.version;
+  setInterval(async () => {
+    try {
+      const next = await (await fetch("version", { cache: "no-store" })).text();
+      if ($("foot").dataset.state !== "live") setFoot("live");
+      if (next === version) return;
+      const data = await (await fetch("data.json", { cache: "no-store" })).json();
+      version = data.version;
+      refresh(data);
+    } catch {
+      setFoot("stopped");
+    }
+  }, 2000);
+}
+const stage = document.querySelector(".stage");
+fg.d3Force("charge").strength(-110);
+fg.d3Force("link").distance(36);
+// Pull every node gently to the center, so small islands and lone notes stay in view.
+let placedNodes = [];
+const gravity = (alpha) => { for (const n of placedNodes) { n.vx -= n.x * 0.04 * alpha; n.vy -= n.y * 0.04 * alpha; } };
+gravity.initialize = (list) => { placedNodes = list; };
+fg.d3Force("gravity", gravity);
+let fitted = false, refit, lastWidth = 0;
+const pad = () => Math.min(72, stage.clientWidth * 0.08);
+const fit = () => { if (!fitted) { fitted = true; fg.zoomToFit(still ? 0 : 280, pad()); } };
+fg.onEngineStop(fit);
+setTimeout(fit, 1200);
+new ResizeObserver(() => {
+  fg.width(stage.clientWidth).height(stage.clientHeight);
+  if (stage.clientWidth === lastWidth) return;
+  lastWidth = stage.clientWidth;
+  clearTimeout(refit); refit = setTimeout(() => fg.zoomToFit(still ? 0 : 280, pad()), 300);
+}).observe(stage);
+</script>
+</body>
+</html>
