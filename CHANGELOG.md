@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 (2026-12-16)
+
+- A quiet chat by default: the agent answers without narrating its steps or pasting command output. Claude Code starts in focus view with the Concise output style. Codex hides its reasoning and keeps replies short through a new managed `.codex/config.toml`. Every agent follows a new chat rule in `AGENTS.md`. See [A quiet chat](https://reyshazni.github.io/keel-kb/guides/agents/#a-quiet-chat). Run `keel upgrade`.
+- `keel lint` prints errors and a warning count. `keel lint --warnings` lists each warning, as CI and `kb-review` do.
+- `keel eval` is a tool for keel developers now. `keel init` no longer makes `evals/golden.jsonl`, CI no longer runs it, and the skills no longer ask for golden questions. The command still works. Run `keel upgrade` to drop the eval step from CI.
+- In git mode, `kb-add` shows a short list of what changes, old value to new, instead of the raw diff. The full diff comes when you ask.
+
 ## 1.2.0 (2026-12-16)
 
 - `AGENTS.md` is half as long: 7.3 KB, down from 13.8 KB. The answer rules stay. The writing rules moved into the `kb-add` skill, which loads only when the agent saves a fact. Every question now pays for about 1,600 fewer instruction tokens. On a 1,000-page KB, an agent with keel now costs about the same per question as one with plain markdown, down from ~13% more. Run `keel upgrade`.
