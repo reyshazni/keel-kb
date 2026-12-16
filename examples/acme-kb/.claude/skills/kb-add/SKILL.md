@@ -19,6 +19,8 @@ Goal: turn the user's input into a correct, reviewed KB doc with a traceable sou
 - Is this information live data or personal data (contact lists, pay, ID numbers, health data, account balances)? Then do not create a content doc. Create a pointer card instead: `keel new source --domain <d> --slug <s>`.
 
 ## 2. Find what already exists
+In `mode: git`, if the KB has a remote, run `keel sync` once per session before you write. If it fails, show the error and go on. If it reports a conflict in a note, show both versions, ask which is right, keep that one, then run `keel sync --continue`.
+
 `keel search "<key terms>" --also "<the same terms in the other languages the team uses>" -n 5`. Open the best hits with `keel get <id>`.
 
 ## 3. Decide
@@ -30,7 +32,8 @@ Goal: turn the user's input into a correct, reviewed KB doc with a traceable sou
 ## 4. Write rules
 - Only what the source says. Copy numbers, amounts, deadlines, approvers, commands, and step order exactly.
 - More than one source: mark each claim with a footnote whose definition is one of `sources`, for example `[^1]: raw/chat/2026-11-02-limit.md`. Unknown fields stay `TODO` and you tell the user.
-- One topic per doc, under about 800 words. Split bigger sources into several docs that link with `[[id]]`.
+- One topic per doc, under about 800 words. Lint warns above 1,500 words. Split by topic into docs that link with `[[id]]`, never into "part 1, part 2". SOP titles start with a verb.
+- An `id` never changes. Rename the title, not the id.
 - `summary`: one specific line (who, what, when). `aliases`: synonyms that people type, in every language the team uses. Add the words of the situation, not only the name of the process: an expense claim note also gets "get my money back" and "paid for it myself".
 - `status: active` only if the user confirms the content is current and approved. Otherwise `draft`.
 - Fill graph relations with existing ids (check with `keel search`): `part_of` (parent process), `depends_on` (must happen or be known first), `next` (following step), `uses` (pointer card or data table), `related`. For a multi-step process create one parent doc and link each step with `part_of` and `next`.
