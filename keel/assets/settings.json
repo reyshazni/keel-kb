@@ -1,4 +1,6 @@
 {
+  "viewMode": "focus",
+  "outputStyle": "Concise",
   "permissions": {
     "allow": [
       "Bash(keel search:*)",
@@ -12,6 +14,7 @@
       "Bash(keel hints:*)",
       "Bash(keel index)",
       "Bash(keel lint)",
+      "Bash(keel lint --warnings)",
       "Bash(keel stale:*)",
       "Bash(keel eval:*)",
       "Bash(git status:*)",

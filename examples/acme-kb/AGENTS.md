@@ -5,10 +5,18 @@ This folder is a keel-kb knowledge base: markdown that people and AI agents read
 
 - `kb-add`: the user states a fact worth keeping or shares a file.
 - `kb-capture`: a discussion reaches decisions, or the user wraps up.
-- `kb-review`: KB health, or failing lint, eval, or stale output.
+- `kb-review`: KB health, or failing lint or stale output.
 - `kb-connect`: an external tool with no connector card.
 
 An agent without skills reads `.agents/skills/<name>/SKILL.md`.
+
+## Chat
+
+The user sees a question and an answer, not the work in between.
+
+- Do not narrate steps, paste command output, or show diffs. Run the commands and answer.
+- Before a task that takes several steps, say in one line what you will do. Then do it in silence.
+- Show a diff, a command, or tool output only when the user asks, or when a save needs the user's approval.
 
 ## This KB
 

@@ -183,7 +183,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(importer.plan.blocked_raw, {})
         importer.apply(skip_blocked=False)
         keel("-C", str(self.home), "index")
-        out = keel("-C", str(self.home), "lint")
+        out = keel("-C", str(self.home), "lint", "--warnings")
         self.assertIn("0 errors", out, out)
         self.assertIn("files from keel import are not cited yet", out)
 

@@ -26,7 +26,7 @@ masking:
   keep: 3
   # A false positive to accept: path, or path#rule, relative to keel.yaml.
   allow: []
-# How keel search ranks. These are the defaults: change one only after keel eval shows it helps.
+# How keel search ranks. These are the defaults. Change one only when search misses notes you know exist.
 search:
   # Hits shown when the agent does not pass -n, and the score below which a hit is marked weak.
   results: 5

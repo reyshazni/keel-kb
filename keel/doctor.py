@@ -374,8 +374,7 @@ def _lint_quality(report: Report, kb: Kb) -> None:
 
 def _eval_quality(report: Report, kb: Kb) -> None:
     evals = run_eval(kb, EVAL_K)
-    if evals is None or not evals.cases:
-        report.check("info", "eval", "no questions in evals/golden.jsonl yet")
+    if evals is None or not evals.cases:  # a developer check: no golden file, no line
         return
     recall = f"recall@{EVAL_K} {evals.recall:.0%} on {evals.cases} questions"
     if evals.recall < MIN_RECALL:

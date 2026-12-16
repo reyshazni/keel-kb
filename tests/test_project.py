@@ -380,6 +380,7 @@ class ProposeTest(unittest.TestCase):
             self.assertEqual(code, 1, out)
             self.assertIn("nothing to propose", out)
             self.assertEqual(now, "main")
+            (home / "evals").mkdir(exist_ok=True)
             (home / "evals" / "golden.jsonl").write_text('{"q": "x"}\n')
             hook = home / ".git" / "hooks" / "pre-commit"
             hook.write_text("#!/bin/sh\nexit 1\n")

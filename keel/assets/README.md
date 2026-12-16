@@ -26,7 +26,6 @@ Ask your agent a question in plain words. It searches these notes, reads only th
 | `kb/glossary.md` | Terms and their aliases |
 | `raw/` | Original files. Notes cite them. Never edited by hand |
 | `inbox/` | Files waiting to be added |
-| `evals/golden.jsonl` | Questions that check search |
 | `keel.yaml` | Settings for this knowledge base |
 | `AGENTS.local.md` | Your own rules for the agent |
 
@@ -34,7 +33,6 @@ Ask your agent a question in plain words. It searches these notes, reads only th
 
 ```sh
 keel lint     # broken links, missing sources, personal data, stale notes
-keel eval     # search still finds the right note for each test question
 ```
 
 ---
