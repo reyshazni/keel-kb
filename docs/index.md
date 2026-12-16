@@ -54,6 +54,10 @@ flowchart LR
 
 These come from the demo KB, a fictional 12-person bike shop.
 
+`keel graph view` draws the KB on one offline page. Each gap has a prompt to copy to your agent. See [See the graph](guides/organize-your-kb.md#see-the-graph).
+
+![keel graph view: the demo KB drawn as a graph, colored by domain, with missing notes as dashed circles](assets/graph-view.png)
+
 ## Try it
 
 ```sh
