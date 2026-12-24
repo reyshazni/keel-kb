@@ -23,15 +23,16 @@ def propose(kb: Kb, branch: str | None, message: str, summary: list[str] | None 
     git.require_identity(kb)
     paths = [p for p in KB_PATHS if (kb.root / p).exists()]
     changed = bool(git.output(kb.root, "status", "--porcelain", "-z", "--", *paths))
+    commit = Commit(message, summary, paths)
     if kb.config.publish == "push":
-        return _push(kb, Commit(message, summary, paths), changed=changed)
+        return _push(kb, commit, changed=changed)
     if not changed:
         msg = f"nothing to propose under {', '.join(paths)}"
         raise KeelError(msg)
     if not branch:
         msg = "--branch is required when publish is pr, for example --branch kb/refund-limit"
         raise KeelError(msg)
-    _commit_on_branch(kb, branch, message, summary, paths)
+    _commit_on_branch(kb, branch, commit)
     return git.output(kb.root, "show", "--stat", "--format=%h %B", "HEAD")
 
 
@@ -41,15 +42,20 @@ class Commit(NamedTuple):
     paths: list[str]
 
 
+def _commit(kb: Kb, commit: Commit) -> None:
+    """Commit only the KB paths: other files the user staged stay staged and out of it."""
+    body = ["-m", "\n".join(f"- {line}" for line in commit.summary)] if commit.summary else []
+    git.output(kb.root, "add", "--", *commit.paths)
+    git.output(kb.root, "commit", "-q", "-m", commit.message, *body, "--", *commit.paths)
+
+
 def _push(kb: Kb, commit: Commit, *, changed: bool) -> str:
     """Commit on the default branch, merge the team's changes, then push it."""
     main = git.team_branch(kb).split("/", 1)[1]
     if git.current_branch(kb.root) != main:
         git.output(kb.root, "switch", "-q", main)  # uncommitted changes come along
     if changed:
-        body = ["-m", "\n".join(f"- {line}" for line in commit.summary)] if commit.summary else []
-        git.output(kb.root, "add", "--", *commit.paths)
-        git.output(kb.root, "commit", "-q", "-m", commit.message, *body, "--", *commit.paths)
+        _commit(kb, commit)
     result = sync(kb)
     if result.stopped:
         steps = "Resolve it, run keel sync --continue, then keel propose again to push."
@@ -66,17 +72,12 @@ def _push(kb: Kb, commit: Commit, *, changed: bool) -> str:
     return f"pushed to {main}\n" + git.output(kb.root, "show", "--stat", "--format=%h %B", "HEAD")
 
 
-def _commit_on_branch(
-    kb: Kb, branch: str, message: str, summary: list[str] | None, paths: list[str]
-) -> None:
-    """Commit paths on a new branch; on failure go back and delete the branch."""
+def _commit_on_branch(kb: Kb, branch: str, commit: Commit) -> None:
+    """Commit on a new branch; on failure go back and delete the branch."""
     start = git.current_branch(kb.root) or git.head(kb.root)
     git.output(kb.root, "switch", "-c", branch)
     try:
-        git.output(kb.root, "add", "--", *paths)
-        # Only KB paths: other files the user staged stay staged and out of this commit.
-        body = ["-m", "\n".join(f"- {line}" for line in summary)] if summary else []
-        git.output(kb.root, "commit", "-q", "-m", message, *body, "--", *paths)
+        _commit(kb, commit)
     except KeelError:
         # Both branches point at the same commit, so the changes come back along.
         git.output(kb.root, "checkout", "-q", start)
