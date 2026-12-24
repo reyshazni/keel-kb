@@ -13,8 +13,9 @@ from pathlib import Path
 from keel import cli, workspace
 from keel.errors import KeelError
 from keel.kb import Kb, today
-from keel.own.block import BEGIN, END, block_body, strip_block
+from keel.own.block import BEGIN, END, block_body, put_block, strip_block
 from keel.own.record import RECORD, load_record, save_record
+from keel.own.safeio import write_text
 
 
 def keel(*argv: str) -> tuple[int, str]:
@@ -122,7 +123,7 @@ class AgentsMdTest(unittest.TestCase):
         self.assertEqual(self.run_keel("workspace")[0], 0)
         text = self.md.read_text()
         self.assertNotIn("EDITED", text)
-        self.assertEqual(strip_block(text, "AGENTS.md"), "mine\nz\n")
+        self.assertEqual(strip_block(text, "AGENTS.md"), "mine\n\nz\n")
 
     def test_backup_never_overwrites_an_earlier_one(self) -> None:
         taken = self.root / self.stamp()
@@ -245,6 +246,43 @@ class AgentsMdTest(unittest.TestCase):
         self.assertEqual(len(run.notes), 1)
         self.assertIn("AGENTS.md", run.notes[0])
         self.assertEqual(workspace.workspace(Kb.load(self.kb_home), check=False).notes, [])
+
+    def test_strip_block_keeps_the_eol_before_a_block_that_has_user_text_after_it(self) -> None:
+        text = put_block("A\n", "body", "x")
+        self.assertEqual(strip_block(text + "B\n", "x"), "A\n\nB\n")
+        self.assertEqual(strip_block(text, "x"), "A\n")
+
+    @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "needs a folder that refuses writes")
+    def test_a_read_only_folder_is_a_keel_error_and_the_file_is_unchanged(self) -> None:
+        folder = Path(self.tmp.name) / "locked"
+        folder.mkdir()
+        (folder / "a.md").write_text("mine\n")
+        folder.chmod(0o500)
+        try:
+            with self.assertRaises(KeelError) as caught:
+                write_text(folder / "a.md", "new\n")
+            with self.assertRaises(KeelError):
+                write_text(folder / "sub" / "b.md", "new\n")
+        finally:
+            folder.chmod(0o700)
+        self.assertIn("unchanged", str(caught.exception))
+        self.assertEqual((folder / "a.md").read_text(), "mine\n")
+
+    def test_the_record_keeps_legacy_and_added_around_a_crash(self) -> None:
+        self.run_keel("workspace")
+        path = self.root / RECORD
+        record = json.loads(path.read_text())
+        record["legacy"] = True
+        record["added"] = {".claude/settings.json": ["old entry"]}
+        path.write_text(json.dumps(record))
+        self.md.write_text("mine\n")
+        with unittest.mock.patch("keel.workspace.apply_changes", side_effect=KeelError("boom")):
+            self.assertEqual(self.run_keel("workspace")[0], 1)
+        crashed = json.loads(path.read_text())
+        self.assertTrue(crashed["legacy"])
+        self.assertEqual(crashed["added"], record["added"])
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.assertFalse(json.loads(path.read_text())["legacy"])
 
 
 if __name__ == "__main__":

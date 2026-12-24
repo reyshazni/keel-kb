@@ -27,17 +27,19 @@ def _mode(target: Path) -> int:
 def write_text(path: Path, text: str) -> None:
     """Replace the file in one step. A link stays a link and its target changes. Mode is kept."""
     target = path.resolve()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    mode = _mode(target)
-    fd, temp = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.keel-")
+    temp = None
     try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        mode = _mode(target)
+        fd, temp = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.keel-")
         with os.fdopen(fd, "wb") as handle:
             handle.write(text.encode(**_ENC))
         Path(temp).chmod(mode)
         Path(temp).replace(target)
     except OSError as err:
-        with contextlib.suppress(OSError):
-            Path(temp).unlink()
+        if temp:
+            with contextlib.suppress(OSError):
+                Path(temp).unlink()
         msg = f"cannot write {path}: {err.strerror or err}. The file is unchanged"
         raise KeelError(msg) from err
 

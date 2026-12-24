@@ -48,14 +48,14 @@ def put_block(text: str, body: str, name: str) -> str:
 
 
 def strip_block(text: str, name: str) -> str:
-    """Return text without the block, and without the one EOL that keel put before it."""
+    """Return text without the block. The one EOL before it goes too, when the block ends the text."""
     span = find_block(text, name)
     if not span:
         return text
-    head = text[: span[0]]
-    if head:
+    head, tail = text[: span[0]], text[span[1] :]
+    if head and not tail:
         head = head.removesuffix(_eol(text))
-    return head + text[span[1] :]
+    return head + tail
 
 
 def block_body(text: str, name: str) -> str | None:
