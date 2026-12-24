@@ -65,7 +65,11 @@ def _clone(root: Path, url: str) -> str:
 
 
 def plan(kb: Kb) -> tuple[Plan, Record]:
-    """Return what `keel workspace` would change in the workspace folder. Writes nothing."""
+    """Return what `keel workspace` would change in the workspace folder. Writes nothing.
+
+    Every refusal is raised here, so a caller that plans first refuses before its first write.
+    """
+    _check_workspace(kb)
     root = kb.home.parent
     record = load_record(root)
     if record:
@@ -147,7 +151,6 @@ class Run:
 
 def workspace(kb: Kb, *, check: bool) -> Run:
     """Clone missing repositories from keel.yaml, then write the workspace's agent files."""
-    _check_workspace(kb)
     plan(kb)  # stops on a broken block or a user file keel would replace, before any clone
     cloned, skipped = _repos(kb, check=check)
     result, record = plan(kb)

@@ -12,19 +12,24 @@ import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
-from typing import Any
 
 from keel import cli
 from keel.agents import AGENTS
 from keel.own.block import block_body, strip_block
-from keel.own.merge import unmerge_settings
-from keel.own.record import RECORD, load_record
+from keel.own.record import RECORD, Record, save_record
 from keel.own.safeio import read_text, write_text
 from keel.project import managed_files
 from tests.test_workspace import GIT_ENV
 
 CLAUDE_SETTINGS = ".claude/settings.json"
-USER_SETTINGS = {"model": "my-model", "permissions": {"allow": ["Bash(ls)"]}}
+USER_HOOK = {"matcher": "Bash", "hooks": [{"type": "command", "command": "echo mine"}]}
+USER_SETTINGS = {
+    "model": "my-model",
+    "permissions": {"allow": ["Bash(ls)", "Bash(cat)"], "deny": ["Bash(rm)"]},
+    "hooks": {"PreToolUse": [USER_HOOK]},
+}
+BEGIN = b"<!-- BEGIN:keel -->"
+END = b"<!-- END:keel -->"
 USER_CLAUDE = b"\xef\xbb\xbfmy claude rules\r\nsecond line\r\n"
 USER_AGENTS = b"my rules\nlast line \xff has no final newline"
 BROKEN_BLOCK = b"my rules\n<!-- BEGIN:keel -->\nnever closed\n"
@@ -73,14 +78,30 @@ class UpgradeWorkspaceTest(unittest.TestCase):
             if p.is_file() and ".git" not in p.parts
         }
 
-    def user_parts(self) -> dict[str, Any]:
-        record = load_record(self.root)
-        owned = record.added.get(CLAUDE_SETTINGS, []) if record else []
-        return {
-            "CLAUDE.md": strip_block(read_text(self.claude_md), "CLAUDE.md"),
-            "AGENTS.md": strip_block(read_text(self.agents_md), "AGENTS.md"),
-            "settings": unmerge_settings(json.loads(self.settings.read_text()), owned),
-        }
+    def assert_user_bytes_kept(self, path: Path, user: bytes, eol: bytes, *, block: bool) -> None:
+        """Compare with the literal fixture bytes: the user text, then keel's block or nothing."""
+        data = path.read_bytes()
+        if block:
+            self.assertEqual(data[: len(user)], user, path.name)
+            rest = data[len(user) :]
+            self.assertTrue(rest.startswith(eol + BEGIN + eol), (path.name, rest[:40]))
+            self.assertTrue(rest.endswith(END + eol), (path.name, rest[-40:]))
+            self.assertEqual(rest.count(BEGIN), 1)
+        else:
+            self.assertEqual(data, user, path.name)
+
+    def assert_settings_kept(self, *, keel_entries: bool) -> None:
+        """Compare the user's entries and their order with the literal fixture."""
+        data = json.loads(self.settings.read_text())
+        if not keel_entries:
+            self.assertEqual(json.dumps(data), json.dumps(USER_SETTINGS))
+            return
+        self.assertEqual(list(data)[:3], ["model", "permissions", "hooks"])
+        self.assertEqual(data["model"], "my-model")
+        self.assertEqual(data["permissions"]["allow"][:2], ["Bash(ls)", "Bash(cat)"])
+        self.assertEqual(data["permissions"]["deny"][:1], ["Bash(rm)"])
+        self.assertEqual(data["hooks"]["PreToolUse"][0], USER_HOOK)
+        self.assertGreater(len(data["hooks"]["PreToolUse"]), 1)
 
     def clone_source(self) -> Path:
         src = Path(self.tmp.name) / "src" / "payments-service"
@@ -102,8 +123,6 @@ class UpgradeWorkspaceTest(unittest.TestCase):
 
     def test_user_text_survives_the_four_commands_and_a_second_run_changes_nothing(self) -> None:
         self.put_user_files()
-        original = self.user_parts()
-        self.assertEqual(original["AGENTS.md"].encode("utf-8", "surrogateescape"), USER_AGENTS)
         steps = [
             (AGENTS, ("workspace",)),
             (AGENTS, ("upgrade",)),
@@ -114,10 +133,27 @@ class UpgradeWorkspaceTest(unittest.TestCase):
             self.set_agents(*agents)
             code, out = self.run_keel(*argv)
             self.assertEqual(code, 0, out)
-            self.assertEqual(self.user_parts(), original, (agents, argv))
+            with_claude = "claude" in agents
+            self.assert_user_bytes_kept(self.claude_md, USER_CLAUDE, b"\r\n", block=with_claude)
+            self.assert_user_bytes_kept(self.agents_md, USER_AGENTS, b"\n", block=True)
+            self.assert_settings_kept(keel_entries=with_claude)
             after = self.snapshot()
             code, out = self.run_keel(*argv)
             self.assertEqual((code, self.snapshot()), (0, after), (agents, argv, out))
+
+    @staticmethod
+    def changed_paths(before: dict[str, str], after: dict[str, str]) -> set[str]:
+        """Paths added, deleted, or edited. The record and backups are not listed by --check."""
+        return {
+            p
+            for p in before.keys() | after.keys()
+            if before.get(p) != after.get(p) and p != RECORD and ".keel-backup-" not in p
+        }
+
+    @staticmethod
+    def upgrade_listed(out: str) -> set[str]:
+        found = re.findall(r"(?m)^(?:--- a/|removed: |new file: )(.+)$", out)
+        return {p[3:] if p.startswith("../") else f"team-kb/{p}" for p in found}
 
     def test_check_lists_the_paths_the_run_changes(self) -> None:
         self.put_user_files()
@@ -125,14 +161,9 @@ class UpgradeWorkspaceTest(unittest.TestCase):
         code, out = self.run_keel("workspace", "--check")
         self.assertEqual(code, 1, out)
         listed = {line.split(": ", 1)[1] for line in out.splitlines() if ": " in line}
+        self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.run_keel("workspace")[0], 0)
-        after = self.snapshot()
-        changed = {
-            p
-            for p in after
-            if after[p] != before.get(p) and p != RECORD and ".keel-backup-" not in p
-        }
-        self.assertEqual(listed, changed)
+        self.assertEqual(listed, self.changed_paths(before, self.snapshot()))
 
         # Upgrade lists KB files and workspace files together.
         skill = next(iter(managed_files("local", AGENTS)))
@@ -141,17 +172,24 @@ class UpgradeWorkspaceTest(unittest.TestCase):
         before = self.snapshot()
         code, out = self.run_keel("upgrade", "--check")
         self.assertEqual(code, 1, out)
-        found = re.findall(r"(?m)^(?:--- a/|removed: |new file: )(.+)$", out)
-        listed = {p[3:] if p.startswith("../") else f"team-kb/{p}" for p in found}
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(self.run_keel("upgrade")[0], 0)
+        self.assertEqual(self.upgrade_listed(out), self.changed_paths(before, self.snapshot()))
+
+    def test_check_lists_the_paths_a_run_deletes_when_an_agent_is_removed(self) -> None:
+        self.put_user_files()
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.set_agents(*(a for a in AGENTS if a != "claude"))
+        before = self.snapshot()
+        code, out = self.run_keel("upgrade", "--check")
+        self.assertEqual(code, 1, out)
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.run_keel("upgrade")[0], 0)
         after = self.snapshot()
-        changed = {
-            p
-            for p in after
-            if after[p] != before.get(p) and p != RECORD and ".keel-backup-" not in p
-        }
-        self.assertEqual(listed, changed)
+        deleted = before.keys() - after.keys()
+        self.assertTrue(deleted, "removing an agent must delete files")
+        self.assertEqual(self.upgrade_listed(out), self.changed_paths(before, after))
+        self.assertLessEqual(deleted, self.upgrade_listed(out))
 
     @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_a_broken_block_stops_workspace_before_any_clone_or_write(self) -> None:
@@ -211,6 +249,31 @@ class UpgradeWorkspaceTest(unittest.TestCase):
         code, out = keel("-C", str(other), "workspace")
         self.assertEqual(code, 1, out)
         self.assertIn("team-kb", out)
+
+    def stale_kb_file(self, kb_home: Path) -> None:
+        """Delete a managed KB file, so that upgrade has a KB file to write back."""
+        (kb_home / next(iter(managed_files("local", AGENTS)))).unlink()
+
+    def test_upgrade_in_a_workspace_with_an_unsafe_folder_name_refuses_before_any_write(
+        self,
+    ) -> None:
+        kb_home = self.root / "my kb"
+        keel("init", str(kb_home), "--mode", "local")
+        save_record(self.root, Record(kb="my kb"))
+        self.stale_kb_file(kb_home)
+        before = self.snapshot()
+        code, out = keel("-C", str(kb_home), "upgrade")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_upgrade_in_the_home_folder_refuses_before_any_write(self) -> None:
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.stale_kb_file(self.kb_home)
+        before = self.snapshot()
+        with unittest.mock.patch.object(Path, "home", return_value=self.root.resolve()):
+            code, out = self.run_keel("upgrade")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(self.snapshot(), before)
 
 
 if __name__ == "__main__":
