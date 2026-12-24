@@ -15,8 +15,7 @@ from keel.project import Change, managed_files, outside_link
 from keel.wsplan import Plan
 
 HOOK = "keel hook pre-tool"  # the command in the KB asset, before it is pointed at the KB
-# Agent settings at the workspace root, which the guard keeps away from the agent.
-# AGENTS.md and CLAUDE.md are not here: the user and the agent edit those.
+# Settings the guard keeps from the agent. AGENTS.md and CLAUDE.md are not here: both edit those.
 ROOT_RULES = [
     "Edit(/.claude/settings.json)",
     "Edit(/.claude/settings.local.json)",
@@ -97,15 +96,11 @@ def _legacy_templates(kb: Kb, root: Path, agent: Agent, text: str) -> list[dict[
 
 
 def _removal_plan(kb: Kb, root: Path, record: Record, plan: Plan) -> None:
-    """Take keel's entries out of the settings file of each agent no longer in keel.yaml.
-
-    The file goes when nothing else is in it. A file that keel never recorded entries in stays,
-    because keel cannot tell who wrote it.
-    """
+    """Take keel's entries out of the settings file of each agent no longer in keel.yaml."""
     for agent in REGISTRY.values():
         rel = agent.hook_file
         if agent.name in kb.config.agents or not (record.legacy or rel in record.added):
-            continue
+            continue  # a file that keel never recorded stays: keel cannot tell who wrote it
         old = read_text(root / rel)
         try:
             user = _parse(rel, old)

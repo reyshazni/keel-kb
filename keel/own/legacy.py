@@ -70,17 +70,12 @@ _TEXT = (
 
 
 def strip_legacy_md(text: str) -> tuple[str, bool]:
-    """Remove the lines keel 1.4.0 or older wrote, and say if the user's own text remains.
-
-    A line goes only when it matches what keel wrote, word for word, once per file. A line the
-    user changed or repeated stays. Without the marker line on top, the KB folder is unknown and
-    no line that names it goes.
-    """
+    """Remove the lines keel 1.4.0 or older wrote, word for word, and say if user text remains."""
+    # Without the marker line on top the KB folder is unknown, so no line that names it goes.
     kb = legacy_owner(text)
     keel_lines = {t.replace("{kb}", kb or "") for t in _TEXT if kb is not None or "{kb}" not in t}
     lines = _LINE.findall(text)
-    # keel wrote each fixed line once, and the separator only under its own header, so a second
-    # copy or a separator under the user's table is the user's.
+    # keel wrote each line once, the separator only under its header: a second copy is the user's.
     ours: list[bool] = []
     seen: set[str] = set()
     for ln in lines:

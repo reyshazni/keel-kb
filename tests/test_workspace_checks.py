@@ -12,7 +12,7 @@ from pathlib import Path
 from keel import cli
 from keel.kb import Kb
 from keel.own.block import BEGIN
-from keel.wsplan.checks import warnings
+from keel.wsplan.checks import findings
 from keel.wsplan.markdown import block_status
 
 REPO = Path(__file__).resolve().parent.parent
@@ -47,7 +47,7 @@ class WorkspaceChecksTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
     def warnings(self) -> list[str]:
-        return warnings(Kb.load(self.kb_home))
+        return [text for text, _ in findings(Kb.load(self.kb_home))]
 
     def doctor(self) -> tuple[int, str]:
         return keel("-C", str(self.kb_home), "doctor")

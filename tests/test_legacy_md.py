@@ -15,8 +15,7 @@ from keel.kb import Kb, today
 from keel.own.block import BEGIN, END, block_body, strip_block
 from keel.own.record import RECORD, load_record
 
-# Text keel wrote, harvested from the git history of keel/assets/workspace-AGENTS.md and
-# keel/workspace.py. Each tuple is (versions, the text with {kb} and {repos} to fill in).
+# Text keel wrote, from the git history of keel/assets/workspace-AGENTS.md and keel/workspace.py.
 MARKER = "<!-- Managed by keel. `keel workspace` writes this file from {kb}/keel.yaml. -->\n"
 _HEAD = (
     "# Workspace\n\n"

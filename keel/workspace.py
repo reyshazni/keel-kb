@@ -65,10 +65,7 @@ def _clone(root: Path, url: str) -> str:
 
 
 def plan(kb: Kb) -> tuple[Plan, Record]:
-    """Return what `keel workspace` would change in the workspace folder. Writes nothing.
-
-    Every refusal is raised here, so a caller that plans first refuses before its first write.
-    """
+    """Return what `keel workspace` would change and write nothing: every refusal is raised here."""
     _check_workspace(kb)
     root = kb.home.parent
     record = load_record(root)

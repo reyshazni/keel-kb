@@ -46,8 +46,3 @@ def findings(kb: Kb) -> list[tuple[str, str]]:
         if agents.is_file() and agents.stat().st_size > CODEX_LIMIT:
             found.append(("AGENTS.md is over 32 KiB: Codex does not read all of it", ""))
     return found
-
-
-def warnings(kb: Kb) -> list[str]:
-    """Return one line for each problem with the block and the Codex limits."""
-    return [text for text, _ in findings(kb)]

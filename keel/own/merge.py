@@ -21,14 +21,11 @@ def merge_settings(
     owned: list[Entry],
     name: str,
 ) -> tuple[dict[str, Any], list[Entry]]:
-    """Return the user's settings with the template added, and the entries keel now owns.
-
-    A list element or scalar that keel adds is owned. One the user already had is not,
-    unless an earlier merge owned it. Entries in owned that the template dropped are removed.
-    """
+    """Return the user's settings with the template added, and the entries keel now owns."""
     if user is not None and not isinstance(user, dict):
         raise _mismatch(name, ["(top level)"])
-    stale = [e for e in owned if not _in_template(template, e)]
+    stale = [e for e in owned if not _in_template(template, e)]  # the template dropped these
+    # A value keel adds is owned. One the user had is not, unless an earlier merge owned it.
     merger = _Merger(owned, name)
     tree = unmerge_settings(user or {}, stale)
     merger.merge(tree, template, [])
@@ -90,10 +87,7 @@ class _Merger:
 
 
 def unmerge_settings(user: dict[str, Any], owned: list[Entry]) -> dict[str, Any]:
-    """Return the settings without the owned entries that are still there.
-
-    A list or dict that this empties is removed too.
-    """
+    """Return the settings without the owned entries still there, and any list or dict emptied."""
     tree = copy.deepcopy(user)
     for entry in owned:
         trail = _trail(tree, entry["at"])
@@ -135,17 +129,14 @@ def _prune(tree: dict[str, Any], at: list[str]) -> None:
 
 
 def adopt(user: dict[str, Any], templates: list[dict[str, Any]]) -> tuple[list[Entry], bool]:
-    """Return the entries of a file that match a template, and whether it holds anything else.
-
-    Used once, on a file an older keel wrote whole. An entry that no template holds is the user's.
-    """
+    """Return the entries of a file that match a template, and whether it holds anything else."""
     owned: list[Entry] = []
     extra = False
     for entry in _entries(user, []):
         if any(_in_template(t, entry) for t in templates):
             owned.append(entry)
         else:
-            extra = True
+            extra = True  # an entry that no template holds is the user's
     return owned, extra
 
 

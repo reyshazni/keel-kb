@@ -87,12 +87,9 @@ def agents_named(names: tuple[str, ...]) -> tuple[Agent, ...]:
 
 
 def md_files(agents: tuple[str, ...], claude: str | None) -> frozenset[str]:
-    """Return the workspace .md files that some agent in agents reads.
-
-    claude is how Claude Code loads AGENTS.md: it reads that file too when the mode is "imports"
-    or "user", and not when it is "own".
-    """
+    """Return the workspace .md files that some agent in agents reads."""
     found = {agent.md_file for agent in agents_named(agents)}
+    # Claude Code reads AGENTS.md too when claude is "imports" or "user", and not when it is "own".
     if CLAUDE.name in agents and claude in {"imports", "user"}:
         found.add("AGENTS.md")
     return frozenset(found)

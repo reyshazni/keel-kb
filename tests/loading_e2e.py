@@ -1,8 +1,6 @@
 """Live check: Claude Code still follows a workspace AGENTS.md rule after keel workspace."""
 
-# Run: .venv/bin/python3 -m tests.loading_e2e [--control]. Needs a signed-in claude CLI.
-# Each case builds its own temp workspace and asks Claude Code, with its tools off, for a
-# codeword that only AGENTS.md or CLAUDE.md holds. A run that errors or times out fails.
+# Run: .venv/bin/python3 -m tests.loading_e2e [--control], with a signed-in claude CLI.
 
 import argparse
 import json
@@ -130,6 +128,7 @@ def outside_files(ws: Path) -> list[Path]:
     return found
 
 
+# Claude Code runs with its tools off and must name a codeword that only a workspace file holds.
 def ask(ws: Path) -> Result:
     """Run Claude Code headless in ws with its tools off; a failed or empty run is a failure."""
     cmd = [

@@ -67,13 +67,10 @@ def _decide(root: Path, record: Record) -> str | None:
 
 
 def _wanted(kb: Kb, root: Path, record: Record) -> tuple[dict[str, str], str | None]:
-    """Return the block body of each file keel owns a block in, and a notice for the user.
-
-    A file that no remaining agent reads has no block.
-    """
+    """Return the block body of each file keel owns a block in, and a notice for the user."""
     has_claude = CLAUDE.name in kb.config.agents
     notice = _decide(root, record) if has_claude else None
-    reads = md_files(kb.config.agents, record.claude)
+    reads = md_files(kb.config.agents, record.claude)  # a file that no agent reads has no block
     # One file under two names holds one block, and it must not import itself.
     linked = _linked(root)
     wanted = {}
@@ -87,10 +84,7 @@ def _wanted(kb: Kb, root: Path, record: Record) -> tuple[dict[str, str], str | N
 
 
 def _convert_legacy(old: str, body: str, rel: str) -> tuple[str, bool]:
-    """Put the block in a 1.4.0 file, drop the lines keel wrote around it, keep the rest.
-
-    Return the new text and whether the user's own text remains in it.
-    """
+    """Return a 1.4.0 file with the block and without keel's lines, and if user text remains."""
     new = put_block(old, body, rel)
     start, end = find_block(new, rel) or (0, 0)  # put_block just made the block
     head, in_head = strip_legacy_md(new[:start])
@@ -99,10 +93,7 @@ def _convert_legacy(old: str, body: str, rel: str) -> tuple[str, bool]:
 
 
 def md_plan(kb: Kb, root: Path, record: Record) -> Plan:
-    """Plan AGENTS.md and CLAUDE.md so that each holds one block, and the user's text as it was.
-
-    A 1.4.0 file loses the lines keel wrote and keeps every other line.
-    """
+    """Plan AGENTS.md and CLAUDE.md so that each holds one block, and the user's text as it was."""
     if record.legacy:
         record.claude = "imports"  # 1.4.0 wrote @AGENTS.md in CLAUDE.md, so Claude Code loads it
     wanted, notice = _wanted(kb, root, record)
@@ -152,14 +143,11 @@ def _is_linked_twin(root: Path, rel: str) -> bool:
 
 
 def _removal(root: Path, rel: str, record: Record) -> Change | None:
-    """Plan a file that no agent reads: take out keel's part, and delete the file if none is left.
-
-    A 1.4.0 file has no block: the lines keel wrote go, and the user's lines stay.
-    """
+    """Plan a file no agent reads: remove keel's part, and delete the file if nothing is left."""
     old = read_text(root / rel)
     new = strip_block(old, rel)
     keeps = bool(new)
-    if record.legacy:
+    if record.legacy:  # a 1.4.0 file has no block: the lines keel wrote go, the user's stay
         new, keeps = strip_legacy_md(new)
     if new == old:
         return None
