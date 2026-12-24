@@ -173,6 +173,13 @@ class GraphEdgeTest(TempKb):
         self.assertIn('"id": "ops-gone", "kind": "ghost"', page)
         self.assertIn('"wantedBy": ["ops-a"]', page)
 
+    def test_links_in_code_make_no_edge_and_no_missing_note(self) -> None:
+        self.note("ops-a", "Write `[[ops-gone]]` or:\n```md\n[[ops-b]]\n```\n")
+        self.note("ops-b", "B.")
+        data = graph_view.page_data(Kb.load(self.home))
+        self.assertEqual({n["id"] for n in data["nodes"]}, {"ops-a", "ops-b", "glossary"})
+        self.assertEqual(data["links"], [])
+
     def test_live_view_serves_the_page_and_a_version_that_follows_edits(self) -> None:
         note = self.note("ops-a", "First.")
         # Port 0 asks the system for any free port, so the test never clashes with a running view.

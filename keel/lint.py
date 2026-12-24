@@ -6,7 +6,6 @@ import re
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from functools import cached_property
 from pathlib import Path
 
 from keel import git
@@ -14,7 +13,17 @@ from keel.connectors import connector_problems, is_connector
 from keel.frontmatter import Meta
 from keel.graph import RELATIONS, WIKILINK
 from keel.ingest import sha256
-from keel.kb import CLASSIFICATIONS, DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, parse_date, today
+from keel.kb import (
+    CLASSIFICATIONS,
+    CODE_BLOCK,
+    DATE,
+    EXTERNAL_SOURCE,
+    PINNED_REPO,
+    Doc,
+    Kb,
+    parse_date,
+    today,
+)
 from keel.metrics import ENGINES, metric_query
 from keel.pii import KEYCHAIN_HINT, Level
 from keel.text import conflict_marker_lines
@@ -57,8 +66,7 @@ KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 TODO = re.compile(r"\bTODO\b")
 FOOTNOTE_DEF = re.compile(r"^\[\^([^\]]+)\]:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 FOOTNOTE_REF = re.compile(r"\[\^([^\]]+)\](?!:)")
-CODE_BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
-INLINE_CODE = re.compile(r"`[^`\n]*`")
+
 RAW_SKIP = frozenset({"MANIFEST.csv", ".gitkeep"})
 _CODE_PREVIEW_CHARS = 60
 
@@ -84,11 +92,6 @@ class _Context:
     doc: Doc
     where: str
     ids: dict[str, list[str]]
-
-    @cached_property
-    def prose(self) -> str:
-        """The body without code, where links and footnotes are only examples."""
-        return INLINE_CODE.sub("", CODE_BLOCK.sub("", self.doc.body))
 
 
 _DocCheck = Callable[[_Context], Iterator[Issue]]
@@ -280,7 +283,7 @@ def _check_source(kb: Kb, source: str) -> Iterator[Issue]:
 
 
 def _check_md_links(ctx: _Context) -> Iterator[Issue]:
-    for link in MD_LINK.findall(ctx.prose):
+    for link in MD_LINK.findall(ctx.doc.prose):
         if link.startswith(("http://", "https://")):
             continue
         if any(char.isspace() for char in link):
@@ -297,16 +300,16 @@ def _check_relations(ctx: _Context) -> Iterator[Issue]:
 
 
 def _check_wikilinks(ctx: _Context) -> Iterator[Issue]:
-    for ref in WIKILINK.findall(ctx.prose):
+    for ref in WIKILINK.findall(ctx.doc.prose):
         if ref not in ctx.ids:
             yield "error", f"unknown [[{ref}]]"
 
 
 def _check_footnotes(ctx: _Context) -> Iterator[Issue]:
     """Each claim can name its source with a footnote [^n] whose definition is one of `sources`."""
-    defined = dict(FOOTNOTE_DEF.findall(ctx.prose))
+    defined = dict(FOOTNOTE_DEF.findall(ctx.doc.prose))
     sources = set(ctx.doc.items("sources"))
-    for label in sorted(set(FOOTNOTE_REF.findall(ctx.prose)) - set(defined)):
+    for label in sorted(set(FOOTNOTE_REF.findall(ctx.doc.prose)) - set(defined)):
         yield "error", f"footnote [^{label}] has no definition"
     for label, target in sorted(defined.items()):
         # A path may hold spaces, and a note may follow the path: "raw/x.md, page 3".

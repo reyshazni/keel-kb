@@ -32,6 +32,8 @@ EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:|repo:)")
 # A file in a git repository at one commit: repo:<remote>@<sha, 40 or 64 hex>:<path>[#L10-L20].
 PINNED_REPO = re.compile(r"^repo:\S+@(?:[0-9a-f]{40}|[0-9a-f]{64}):[^\s#]+(#L\d+(-L\d+)?)?$")
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
+CODE_BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
+_INLINE_CODE = re.compile(r"`[^`\n]*`")
 _META_CHARS = re.compile(r"[:#\[\]{},\"'`]")
 _NAME_CHARS = 60
 _GLOSSARY_RULE = re.compile(r"^\|\s*-")
@@ -307,6 +309,11 @@ class Doc:
     @property
     def status(self) -> str:
         return self.field("status")
+
+    @cached_property
+    def prose(self) -> str:
+        """The body without code, where links and footnotes are only examples."""
+        return _INLINE_CODE.sub("", CODE_BLOCK.sub("", self.body))
 
     def field(self, key: str, default: str = "") -> str:
         """One frontmatter value as text, a list reads as its comma-joined items."""

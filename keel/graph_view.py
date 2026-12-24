@@ -133,7 +133,7 @@ def _node(node_id: str, node: Node, doc: Doc | None, added: dict[str, str]) -> d
 
 def _wanted(doc: Doc) -> set[str]:
     """Ids the doc links to or relates to, found or not."""
-    return {*WIKILINK.findall(doc.body), *(t for r in RELATIONS for t in doc.items(r))} - {doc.id}
+    return {*WIKILINK.findall(doc.prose), *(t for r in RELATIONS for t in doc.items(r))} - {doc.id}
 
 
 def _date(value: str) -> str:

@@ -77,7 +77,7 @@ def _link_edges(docs: list[Doc], nodes: dict[str, Node]) -> list[Edge]:
 
 def _wikilinks(doc: Doc, nodes: dict[str, Node], related: set[tuple[str, str]]) -> list[str]:
     """Return the known ids the body links to, minus itself and ids it already relates to."""
-    targets = sorted(set(WIKILINK.findall(doc.body)))
+    targets = sorted(set(WIKILINK.findall(doc.prose)))
     return [t for t in targets if t in nodes and t != doc.id and (doc.id, t) not in related]
 
 
