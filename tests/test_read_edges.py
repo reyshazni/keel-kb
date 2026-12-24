@@ -207,6 +207,24 @@ class GraphEdgeTest(TempKb):
         self.assertIn('"id": "ops-a"', page)
         self.assertNotEqual(before, after)
 
+    def test_only_the_glossary_itself_is_never_an_orphan(self) -> None:
+        self.note("billing-glossary", "Nobody links here.")
+        self.keel("index")
+        out = self.keel("graph", "orphans")[1]
+        self.assertIn("billing-glossary", out)
+        self.assertEqual(len(out.splitlines()), 1)
+
+    def test_exports_keep_every_node_apart(self) -> None:
+        node = graph.Node(kind="term", title="", summary="", status="", domain="", path="")
+        built = graph.Graph(
+            nodes={"term:日本": node, "term:中国": node, 'term:5" disk': node},
+            edges=[("term:日本", "related", "term:中国")],
+        )
+        mermaid = graph.to_mermaid(built)
+        self.assertEqual(len({line.split("((")[0] for line in mermaid[1:4]}), 3, mermaid)
+        self.assertIn("  n0 -->|related| n1", mermaid)
+        self.assertIn('  "term:5\\" disk" [', "\n".join(graph.to_dot(built)))
+
     def test_a_damaged_cache_is_rebuilt(self) -> None:
         self.note("ops-a", "See [[ops-b|the b note]].")
         self.note("ops-b", "B.")

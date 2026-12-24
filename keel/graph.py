@@ -24,7 +24,7 @@ RELATIONS = {
 WIKILINK = re.compile(r"\[\[([a-z0-9-]+)(?:\|[^\]]*)?\]\]")
 _MIN_TERM_CHARS = 2
 _GLOSSARY = "kb/glossary.md"
-_UNSAFE_ID_CHARS = re.compile(r"[^A-Za-z0-9_]")
+
 
 Edge = tuple[str, str, str]
 
@@ -47,7 +47,7 @@ def build_graph(kb: Kb, docs: list[Doc]) -> Graph:
     with_id = [d for d in docs if d.id]
     nodes = {d.id: _doc_node(kb, d) for d in with_id}
     edges = _link_edges(with_id, nodes)
-    glossary_id = next((i for i, n in nodes.items() if n["path"].endswith(_GLOSSARY)), None)
+    glossary_id = next((i for i, n in nodes.items() if n["path"] == _GLOSSARY), None)
     term_nodes, term_edges = _term_mentions(kb, [d for d in with_id if d.id != glossary_id])
     return Graph(nodes=nodes | term_nodes, edges=edges + term_edges)
 
@@ -254,29 +254,31 @@ def orphans(graph: Graph) -> list[str]:
     return [
         describe(graph, n)
         for n, node in sorted(graph["nodes"].items())
-        if node["kind"] != "term" and n not in linked and not node["path"].endswith("glossary.md")
+        if node["kind"] != "term" and n not in linked and node["path"] != _GLOSSARY
     ]
 
 
 def to_mermaid(graph: Graph) -> list[str]:
-    def safe(node_id: str) -> str:
-        return _UNSAFE_ID_CHARS.sub("_", node_id)
-
+    # Numbered, because a Mermaid id cannot hold every character of a doc id or term.
+    names = {node_id: f"n{i}" for i, node_id in enumerate(graph["nodes"])}
     lines = ["graph LR"]
     for node_id, node in graph["nodes"].items():
         label = (node["title"] or node_id).replace('"', "'")
         shape = f'(("{label}"))' if node["kind"] == "term" else f'["{label}"]'
-        lines.append(f"  {safe(node_id)}{shape}")
-    lines += [f"  {safe(s)} -->|{r}| {safe(d)}" for s, r, d in graph["edges"]]
+        lines.append(f"  {names[node_id]}{shape}")
+    lines += [f"  {names[s]} -->|{r}| {names[d]}" for s, r, d in graph["edges"]]
     return lines
 
 
 def to_dot(graph: Graph) -> list[str]:
+    def quoted(node_id: str) -> str:
+        return '"' + node_id.replace('"', '\\"') + '"'
+
     lines = ["digraph kb {", "  rankdir=LR;"]
     for node_id, node in graph["nodes"].items():
         label = (node["title"] or node_id).replace('"', "'")
         shape = "ellipse" if node["kind"] == "term" else "box"
-        lines.append(f'  "{node_id}" [label="{label}", shape={shape}];')
-    lines += [f'  "{s}" -> "{d}" [label="{r}"];' for s, r, d in graph["edges"]]
+        lines.append(f'  {quoted(node_id)} [label="{label}", shape={shape}];')
+    lines += [f'  {quoted(s)} -> {quoted(d)} [label="{r}"];' for s, r, d in graph["edges"]]
     lines.append("}")
     return lines
