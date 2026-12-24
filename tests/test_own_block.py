@@ -133,12 +133,34 @@ class BlockTest(unittest.TestCase):
                     call(text)
                 self.assertIn(NAME, str(caught.exception))
 
-    def test_a_fence_that_is_never_closed_raises_by_name_and_adds_no_block(self) -> None:
-        for text in ("mine\n```\ncode\n", "~~~\nmore\n", f"{BLOCK}\n```\nopen\n"):
+    def test_adding_a_block_after_a_fence_that_is_never_closed_raises_by_name(self) -> None:
+        for text in ("mine\n```\ncode\n", "~~~\nmore\n", f"```\n{BEGIN}\nx\n"):
             with self.assertRaises(KeelError, msg=repr(text)) as caught:
                 put_block(text, "x", NAME)
             self.assertIn(NAME, str(caught.exception))
-            self.assertEqual(text.count(BEGIN) + text.count(END), text.count(BLOCK) * 2)
+            self.assertIn("close", str(caught.exception))
+
+    def test_a_block_before_a_fence_that_is_never_closed_is_found_and_replaced(self) -> None:
+        tail = "```\nopen\n"
+        text = f"mine\n{BLOCK}\n{tail}"
+        start = len("mine\n")
+        self.assertEqual(find_block(text, NAME), (start, start + len(BLOCK)))
+        self.assertEqual(block_body(text, NAME), "body")
+        self.assertEqual(put_block(text, "new", NAME), f"mine\n{BEGIN}\nnew\n{END}\n\n{tail}")
+        self.assertEqual(strip_block(text, NAME), f"mine\n\n{tail}")
+
+    def test_no_block_and_a_fence_that_is_never_closed_finds_nothing(self) -> None:
+        text = f"mine\n```\n{BEGIN}\nx\n{END}\n"
+        self.assertIsNone(find_block(text, NAME))
+        self.assertIsNone(block_body(text, NAME))
+        self.assertEqual(strip_block(text, NAME), text)
+
+    def test_a_block_that_ends_inside_a_fence_that_is_never_closed_raises(self) -> None:
+        text = f"{BEGIN}\nx\n```\n{END}\n"
+        for call in (find_block, strip_block, block_body):
+            with self.assertRaises(KeelError, msg=call.__name__) as caught:
+                call(text, NAME)
+            self.assertIn(NAME, str(caught.exception))
 
 
 class WorkspaceBlockTest(unittest.TestCase):

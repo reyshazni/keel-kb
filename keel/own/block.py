@@ -51,13 +51,10 @@ def find_block(text: str, name: str) -> tuple[int, int] | None:
     """Return the span of the block, from its first marker line to the end of its last one.
 
     A marker counts only alone on its line (spaces and tabs aside) and outside a fenced code
-    block. One marker missing, two blocks, or a fence never closed raises KeelError naming
-    the file: a block added after such a fence would sit inside it and never be found again.
+    block. One marker missing or two blocks raises KeelError naming the file. A fence never
+    closed hides what it holds, so a block before it is found and the text after it is not.
     """
-    begins, ends, fence = _scan(text)
-    if fence:
-        msg = f"{name} has a code fence that is never closed: close it, then run keel again"
-        raise KeelError(msg)
+    begins, ends, _ = _scan(text)
     if not begins and not ends:
         return None
     if len(begins) != 1 or len(ends) != 1 or ends[0] <= begins[0]:
@@ -80,6 +77,10 @@ def put_block(text: str, body: str, name: str) -> str:
     span = find_block(text, name)
     if span:
         return text[: span[0]] + block + text[span[1] :]
+    if _scan(text)[2]:
+        # A block added after a fence never closed would sit inside it and be lost.
+        msg = f"{name} has a code fence that is never closed: close it, then run keel again"
+        raise KeelError(msg)
     return text + eol + block if text else block
 
 
