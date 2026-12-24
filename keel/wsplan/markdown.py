@@ -6,6 +6,7 @@ from keel.agents import CLAUDE
 from keel.errors import KeelError
 from keel.kb import Kb
 from keel.own.block import block_body, find_block, put_block
+from keel.own.legacy import strip_legacy_md
 from keel.own.loading import decide, probe
 from keel.own.record import Record, load_record
 from keel.own.safeio import read_text
@@ -77,21 +78,41 @@ def _wanted(kb: Kb, root: Path, record: Record) -> tuple[dict[str, str], str | N
     return wanted, notice
 
 
+def _convert_legacy(old: str, body: str, rel: str) -> tuple[str, bool]:
+    """Put the block in a 1.4.0 file, drop the lines keel wrote around it, keep the rest.
+
+    Return the new text and whether the user's own text remains in it.
+    """
+    new = put_block(old, body, rel)
+    start, end = find_block(new, rel) or (0, 0)  # put_block just made the block
+    head, in_head = strip_legacy_md(new[:start])
+    tail, in_tail = strip_legacy_md(new[end:])
+    return head + new[start:end] + tail, in_head or in_tail
+
+
 def md_plan(kb: Kb, root: Path, record: Record) -> Plan:
-    """Plan AGENTS.md and CLAUDE.md so that each holds one block, and the user's text as it was."""
+    """Plan AGENTS.md and CLAUDE.md so that each holds one block, and the user's text as it was.
+
+    A 1.4.0 file loses the lines keel wrote and keeps every other line.
+    """
+    if record.legacy:
+        record.claude = "imports"  # 1.4.0 wrote @AGENTS.md in CLAUDE.md, so Claude Code loads it
     wanted, notice = _wanted(kb, root, record)
     plan = Plan(notes=[notice] if notice else [])
     for rel, body in wanted.items():
         if rel == CLAUDE_MD and _linked(root):
             continue  # the AGENTS.md change writes this file too
         old = read_text(root / rel)
-        new = put_block(old, body, rel)
-        # A file with text and no block is the user's, 1.4.0 files too: keep it, back it up once.
-        adds_to_text = bool(old) and find_block(old, rel) is None
+        if record.legacy:
+            new, keeps_text = _convert_legacy(old, body, rel)
+        else:
+            new = put_block(old, body, rel)
+            keeps_text = bool(old) and find_block(old, rel) is None
+        # Text outside keel's block is the user's: keep it, and back it up before the first change.
         if new != old:
-            backup = adds_to_text and rel not in record.touched
+            backup = keeps_text and (record.legacy or rel not in record.touched)
             plan.changes.append(Change(rel, old, new, backup=backup))
-        if adds_to_text:
+        if keeps_text:
             plan.notes.append(
                 f"{rel} has the user's own rules, and keel added its block to the end. Compare "
                 "the rules in the file with the block, and ask the user about each conflict."
