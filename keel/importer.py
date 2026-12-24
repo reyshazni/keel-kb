@@ -70,6 +70,8 @@ class Plan:
     raw_files: list[Path] = field(default_factory=list)
     history: list[Path] = field(default_factory=list)
     unresolved_links: dict[str, set[str]] = field(default_factory=dict)
+    # Names that fit several pages, by doc id. keel links to the first page.
+    ambiguous_links: dict[str, set[str]] = field(default_factory=dict)
     unresolved_sources: dict[str, set[str]] = field(default_factory=dict)
     anchors_dropped: int = 0
     outside: list[Path] = field(default_factory=list)
@@ -119,6 +121,7 @@ class Plan:
                 " (the wiki keeps them private. Copy one in only if the team may read it)"
             ),
             f"links with no target: {sum(len(v) for v in self.unresolved_links.values())}",
+            f"links that fit several pages: {sum(len(v) for v in self.ambiguous_links.values())}",
             (
                 f"sources keel cannot pin: {unpinned} (free text or missing files, kept in"
                 " x_unresolved_sources. No action needed)"
@@ -148,6 +151,7 @@ class Plan:
             f"{kind} {doc_id}: {', '.join(sorted(targets))}"
             for kind, items in (
                 ("LINK", self.unresolved_links),
+                ("AMBIGUOUS", self.ambiguous_links),
                 ("SOURCE", self.unresolved_sources),
             )
             for doc_id, targets in sorted(items.items())[:MAX_REPORT_ROWS]
@@ -221,7 +225,9 @@ class Importer:
                 f"{sibling} sits next to this folder and is not imported. To bring the raw"
                 f" sources too, pass the parent folder: keel import {self.wiki.parent}"
             )
+        # The new id of each page by its path without .md, and the ids by its file name alone.
         self.ids: dict[str, str] = {}
+        self.ids_by_name: dict[str, list[str]] = {}
         self.page_ids: dict[Path, str] = {}
 
     @cached_property
@@ -302,7 +308,9 @@ class Importer:
                 self.plan.renamed.append((page.relative_to(self.wiki).as_posix(), wanted, doc_id))
             claimed.add(doc_id)
             self.page_ids[page] = doc_id
-            self.ids.setdefault(page.stem.lower(), doc_id)
+            path = page.relative_to(self.pages_dir).with_suffix("").as_posix().lower()
+            self.ids[path] = doc_id
+            self.ids_by_name.setdefault(page.stem.lower(), []).append(doc_id)
 
     def _source(self, value: str, doc_id: str) -> str | None:
         value = value.strip().strip("[]")
@@ -324,12 +332,10 @@ class Importer:
                 self.plan.anchors_dropped += 1
             if embed:
                 return self._embed(match, page, doc_id)
-            stem = Path(target.strip()).stem.lower()
-            if stem not in self.ids:
-                self.plan.unresolved_links.setdefault(doc_id, set()).add(target)
+            linked = self._id(target, doc_id)
+            if linked is None:
                 return alias or target
-            link = f"[[{self.ids[stem]}]]"
-            return f"{alias} {link}" if alias else link
+            return f"{alias} [[{linked}]]" if alias else f"[[{linked}]]"
 
         return WIKILINK.sub(replace, body)
 
@@ -383,7 +389,7 @@ class Importer:
         new = self._frontmatter(meta, path, dest, body, sources.pinned)
         if sources.unpinned:
             new["x_unresolved_sources"] = sources.unpinned
-        new.update(self._relations(meta, sources.linked))
+        new.update(self._relations(meta, sources.linked, doc_id))
         _keep_unknown_fields(meta, new)
         rel = self.kb.rel(dest)
         blocked, secret = self._pii_blocks(text, rel)
@@ -394,16 +400,13 @@ class Importer:
         """Pin each frontmatter source; one that names a [[page]] becomes a related id instead."""
         items = as_list(meta.get("sources"))
         pages = [i for i in items if WIKILINK.search(i)]
-        self.plan.page_sources += len(pages)
+        names = [m.group(2) for item in pages for m in WIKILINK.finditer(item)]
+        linked = [i for name in names if (i := self._id(name, doc_id))]
+        self.plan.page_sources += len(linked)
         mapped = {v: self._source(v, doc_id) for v in items if v not in pages}
         pinned = list(filter(None, mapped.values()))
         unpinned = [v for v, m in mapped.items() if m is None]
-        return Sources(pinned, unpinned, self._linked_ids(pages))
-
-    def _linked_ids(self, items: list[str]) -> list[str]:
-        """Return the ids of the pages that [[page]] sources name."""
-        names = [m.group(2).strip().lower() for item in items for m in WIKILINK.finditer(item)]
-        return [self.ids[n] for n in names if n in self.ids]
+        return Sources(pinned, unpinned, linked)
 
     def _frontmatter(
         self, meta: Meta, path: Path, dest: Path, body: str, sources: list[str]
@@ -425,11 +428,11 @@ class Importer:
             "aliases": as_list(meta.get("aliases")),
         }
 
-    def _relations(self, meta: Meta, linked: list[str]) -> Meta:
+    def _relations(self, meta: Meta, linked: list[str], doc_id: str) -> Meta:
         """Map each relation's page names to new ids; superseded_by holds one id, not a list."""
         relations: Meta = {}
         for key in RELATIONS:
-            found = [i for t in as_list(meta.get(key)) if (i := self._id(t))]
+            found = [i for t in as_list(meta.get(key)) if (i := self._id(t, doc_id))]
             ids = list(dict.fromkeys(found + (linked if key == "related" else [])))
             if ids:
                 relations[key] = ids[0] if key == "superseded_by" else ids
@@ -442,11 +445,21 @@ class Importer:
             for k, v in meta.items()
         }
 
-    def _id(self, value: str) -> str | None:
-        """Return the new id for a page name or [[link]], or None if no page has that name."""
+    def _id(self, value: str, doc_id: str) -> str | None:
+        """Return the new id for a page path, name, or [[link]]; doc_id reports a miss or a tie."""
         link = WIKILINK.search(value)
-        name = (link.group(2) if link else value).strip("[] ").lower()
-        return self.ids.get(Path(name).stem)
+        name = (link.group(2) if link else value).strip("[] ")
+        path = name.lower().removesuffix(".md")
+        if path in self.ids:
+            return self.ids[path]
+        found = self.ids_by_name.get(path.rpartition("/")[2], [])
+        if not found:
+            self.plan.unresolved_links.setdefault(doc_id, set()).add(name)
+            return None
+        if len(found) > 1:
+            tie = f"{name} ({' or '.join(found)}, linked to {found[0]})"
+            self.plan.ambiguous_links.setdefault(doc_id, set()).add(tie)
+        return found[0]
 
     def apply(self, *, skip_blocked: bool) -> list[str]:
         """Write raw files, history, and pages; never overwrite a doc that differs."""

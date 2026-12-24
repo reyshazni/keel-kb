@@ -289,6 +289,24 @@ class ImportTest(unittest.TestCase):
         # A second run finds its own docs, not new clashes.
         self.assertEqual(len(self.importer().plan.renamed), 2)
 
+    def test_pages_with_one_name_are_told_apart_by_path(self) -> None:
+        for rel, text in {
+            "concepts/refund.md": "Concept.\n",
+            "entities/refund.md": "Entity.\n",
+            "a.md": (
+                "---\ntitle: A\nsources:\n  - '[[concepts/refund]]'\n  - '[[no-source]]'\n"
+                "depends_on:\n  - '[[no-page]]'\n---\n\nSee [[entities/refund]].\n"
+            ),
+            "b.md": "See [[refund]].\n",
+        }.items():
+            (self.wiki / rel).write_text(text)
+        plan = self.importer().plan
+        pages = {p.doc_id: p for p in plan.pages}
+        self.assertIn("See [[refund-2]].", pages["a"].body)
+        self.assertEqual(pages["a"].meta["related"], ["refund"])
+        self.assertEqual(plan.unresolved_links["a"], {"no-source", "no-page"})
+        self.assertIn("AMBIGUOUS b: refund (refund or refund-2, linked to refund)", plan.report())
+
     def test_edited_docs_are_never_overwritten(self) -> None:
         self.importer().apply(skip_blocked=False)
         doc = self.home / "kb" / "docs" / "concepts" / "ledger.md"

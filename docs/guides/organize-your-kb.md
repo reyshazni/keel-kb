@@ -140,6 +140,7 @@ chmod -R a-w old-wiki          # make the old wiki read-only
 | `sources keel cannot pin` | Nothing. keel keeps them in `x_unresolved_sources` |
 | `domains, from the wiki's top folders` | If the folders are page types, such as `runbooks`, pass `--domain <name>` |
 | `links with no target` | Fix them after the import, or leave them |
+| `links that fit several pages` | keel links to the first page. The `AMBIGUOUS` lines name the others. Fix the wrong ones after the import |
 | `files the wiki's git ignores, skipped` | Nothing. The old wiki kept them private, so keel leaves them out. The `IGNORED` lines name the folders |
 
 ```yaml
