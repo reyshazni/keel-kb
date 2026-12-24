@@ -31,9 +31,10 @@ from keel.lint import lint, read_manifest
 from keel.pii import load_pii
 from keel.search import search
 from keel.text import plural
+from keel.wsplan.checks import findings
 
 TIMEOUT = 5
-HOOK_COMMAND = re.compile(r'"command":\s*"([^"]+)"')
+KEEL_HOOK = "hook pre-tool"  # keel's hook command ends with this; a user hook may come first
 Status = Literal["ok", "warn", "fail", "info"]
 MARKS: dict[Status, str] = {"ok": "✓", "warn": "!", "fail": "✗", "info": "·"}
 STALE_FETCH_DAYS = 7
@@ -264,34 +265,74 @@ def _hooks(report: Report, kb: Kb) -> None:
     """Run each agent's configured hook command on a fake raw/ write: it must block."""
     for agent in agents_named(kb.config.agents):
         _hook_blocks(report, kb, agent)
+        if workspace.is_set_up(kb):
+            _workspace_hook_blocks(report, kb, agent)
         if agent.note:
             report.check("info", "hooks", f"{agent.name}: {agent.note}")
 
 
+def _keel_commands(node: object) -> list[str]:
+    """Return the hook commands in a settings tree that are keel's, in file order."""
+    if isinstance(node, dict):
+        found = [node["command"]] if isinstance(node.get("command"), str) else []
+        return found + [c for v in node.values() for c in _keel_commands(v)]
+    if isinstance(node, list):
+        return [c for v in node for c in _keel_commands(v)]
+    return []
+
+
+def _own_commands(tree: object, kb: Kb, *, workspace: bool) -> list[str]:
+    """Return keel's hook commands that name this KB: a workspace file can hold several KBs."""
+    own = f" -C {kb.home.name} {KEEL_HOOK}" if workspace else KEEL_HOOK  # the space ends a name
+    return [c for c in _keel_commands(tree) if c.endswith(own)]
+
+
 def _hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
-    path = kb.home / agent.hook_file
+    _probe(report, kb, agent, kb.home)
+
+
+def _workspace_hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
+    _probe(report, kb, agent, kb.home.parent, workspace=True)
+
+
+def _probe(report: Report, kb: Kb, agent: Agent, base: Path, *, workspace: bool = False) -> None:
+    """Run keel's hook command from the hook file at `base` on a fake write to the KB's raw/."""
+    path = base / agent.hook_file
     name = agent.name
+    where = "workspace " if workspace else ""
+    fix = "keel workspace" if workspace else "keel upgrade"
     if not path.is_file():
-        report.check("fail", "hooks", f"{name}: {agent.hook_file} is missing", "keel upgrade")
+        report.check("fail", "hooks", f"{name}: {where}{agent.hook_file} is missing", fix)
         return
-    commands = sorted(set(HOOK_COMMAND.findall(path.read_text(encoding="utf-8"))))
+    try:
+        tree = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        tree = None
+    commands = _own_commands(tree, kb, workspace=workspace)
     if not commands:
-        report.check(
-            "fail", "hooks", f"{name}: no hook command in {agent.hook_file}", "keel upgrade"
-        )
+        report.check("fail", "hooks", f"{name}: no keel hook in {where}{agent.hook_file}", fix)
         return
-    event = json.dumps({**agent.probe, "cwd": str(kb.home)})
-    cwd = path.parent if agent.hook_in_hook_folder else kb.home
+    # The event names the KB from where the agent runs: a bare raw/ is outside it in a workspace.
+    probe = PROBE if not workspace else f"{kb.home.name}/{PROBE}"
+    event = json.dumps(
+        {**json.loads(json.dumps(agent.probe).replace(PROBE, probe)), "cwd": str(base)}
+    )
+    cwd = path.parent if agent.hook_in_hook_folder else base
     code, out = _run("sh", "-c", commands[0], cwd=cwd, stdin=event)
     blocked = code == guard.BLOCKED or '"deny"' in out
     if blocked and not (kb.raw / Path(PROBE).name).exists():
-        report.check("ok", "hooks", f"{name}: the hook blocks a write to raw/")
+        text = (
+            "the workspace hook blocks a write to the KB's raw/"
+            if workspace
+            else "the hook blocks a write to raw/"
+        )
+        report.check("ok", "hooks", f"{name}: {text}")
         return
     report.check(
         "fail",
         "hooks",
-        f"{name}: the hook did not block a write to raw/ (exit {code})",
-        "make sure that keel is on PATH, then keel upgrade",
+        f"{name}: the {where}hook did not block a write to raw/ (exit {code})",
+        "make sure that keel is on PATH, then " + fix,
     )
 
 
@@ -300,11 +341,19 @@ def _workspace(report: Report, kb: Kb) -> None:
         report.fact("workspace", "not set up (fine for a personal KB)")
         return
     report.fact("workspace", "set up")
-    pending = workspace.pending(kb)
+    failed = False
+    try:
+        pending = workspace.pending(kb)
+    except KeelError as exc:
+        pending, failed = [], True
+        report.check("fail", "workspace", str(exc), "fix the file, then run keel workspace")
     if pending:
         report.check(
             "warn", "workspace", f"{len(pending)} team folder files differ", "keel workspace"
         )
+    problems = findings(kb)
+    for text, fix in problems:
+        report.check("warn", "workspace", text, fix)
     root = kb.home.parent
     missing = [
         u for u in kb.config.repos if not (root / workspace.repo_folder(u) / ".git").exists()
@@ -313,7 +362,7 @@ def _workspace(report: Report, kb: Kb) -> None:
         report.check(
             "warn", "workspace", f"{len(missing)} repos in repos: are not cloned", "keel workspace"
         )
-    if not pending and not missing:
+    if not pending and not missing and not problems and not failed:
         report.check("ok", "workspace", "team folder matches keel.yaml")
 
 

@@ -109,9 +109,11 @@ layers = [
   "keel.lint",
   "keel.evals : keel.metrics : keel.importer : keel.move : keel.sync",
   "keel.search : keel.workspace : keel.guard : keel.ingest : keel.index : keel.graph_view",
+  "keel.wsplan",
   "keel.connectors : keel.db : keel.fts : keel.git : keel.graph : keel.project : keel.scaffold",
   "keel.kb",
   "keel.pii",
+  "keel.own",
   "keel.agents : keel.errors : keel.frontmatter : keel.text : keel.ui",
 ]
 

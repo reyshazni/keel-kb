@@ -1,6 +1,7 @@
 """A KB folder's life cycle: keel init makes it, keel upgrade keeps keel's files current."""
 
 import difflib
+import json
 import os
 import re
 import shutil
@@ -20,6 +21,7 @@ from keel.kb import (
     today,
     user_name,
 )
+from keel.own.safeio import write_text
 
 ASSETS = PACKAGE / "assets"
 HINTS = PACKAGE / "hints"
@@ -43,8 +45,8 @@ WRITE_ONCE = ("README.md", "AGENTS.local.md")
 KEEPS = (*WRITE_ONCE, "kb/glossary.md")
 # Files where keel adds its lines and keeps the user's.
 MERGED_FILES = (".gitignore", ".gitattributes")
-# Text only keel writes. Settings files from before the hook existed carry only keel's allow rules.
-KEEL_MARKERS = ("Managed by keel", "hook pre-tool", "Bash(keel search")
+# A whole line that starts with one of these marks a Markdown, TOML, or YAML file keel generated.
+KEEL_MARKER = re.compile(r"^(?:<!-- |# )Managed by keel\.", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,8 @@ class Change:
     path: str
     old: str
     new: str
+    backup: bool = False
+    empty: bool = False  # an empty new text empties the file and keeps it, a link included
 
     def diff(self) -> str:
         lines = difflib.unified_diff(
@@ -112,14 +116,35 @@ def _read(path: Path) -> str:
 
 
 def _write(home: Path, rel: str, text: str) -> None:
-    path = home / rel
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    write_text(home / rel, text)
 
 
 def keel_wrote(text: str) -> bool:
-    """Tell a file keel wrote from one a person or another tool wrote, by keel's marker."""
-    return any(m in text for m in KEEL_MARKERS) or text.startswith("---\nname: kb-")
+    """Tell a file keel generated from one a person or another tool wrote."""
+    return (
+        KEEL_MARKER.search(text) is not None
+        or text.startswith("---\nname: kb-")
+        or _has_guard_hook(text)
+    )
+
+
+def _has_guard_hook(text: str) -> bool:
+    """Tell whether text is JSON that holds keel's guard hook, a command ending in hook pre-tool."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return False
+    stack = [data]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            command = node.get("command")
+            if isinstance(command, str) and command.endswith("hook pre-tool"):
+                return True
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return False
 
 
 def foreign_paths(changes: list[Change]) -> list[str]:
@@ -153,10 +178,19 @@ def upgrade(kb: Kb, *, check: bool) -> list[Change]:
 def apply_changes(home: Path, changes: list[Change]) -> None:
     """Write each changed file under home, and delete each one whose new text is empty."""
     for change in changes:
-        if change.new:
+        if change.new or change.empty:
             _write(home, change.path, change.new)
         else:
             _remove(home, change.path)
+
+
+def outside_link(root: Path, rel: str) -> Path | None:
+    """Return where root/rel points when it is a link that leaves root, else None."""
+    path = root / rel
+    target = path.resolve()
+    if path.is_symlink() and not target.is_relative_to(root.resolve()):
+        return target
+    return None
 
 
 def _remove(home: Path, rel: str) -> None:

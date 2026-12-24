@@ -14,16 +14,53 @@ To stay on one minor version, install with a range: `uv tool install "keel-kb>=0
 
 ## What keel upgrade changes
 
-It rewrites `AGENTS.md`, the `kb-*` skills, each agent's hook file, `CLAUDE.md`, and `.github/workflows/keel.yml` in git mode. It adds missing lines to `.gitignore` and `.gitattributes`, and replaces the lines an older keel wrote there. If `keel workspace` set up the team folder, it refreshes those files too.
+It rewrites `AGENTS.md`, the `kb-*` skills, each agent's hook file, `CLAUDE.md`, and `.github/workflows/keel.yml` in git mode. It adds missing lines to `.gitignore` and `.gitattributes`, and replaces the lines an older keel wrote there. If `keel workspace` set up the team folder, it refreshes those files too. See [The team folder](#the-team-folder).
 
 It never changes `kb/`, `raw/`, `evals/`, `keel.yaml`, or `.claude/settings.local.json`. It writes `AGENTS.local.md` and `README.md` only when they are missing.
 
-- It deletes its files for an agent no longer in `agents:`, also in the team folder, and prints each as `removed:`.
+- In the KB, it deletes the files it wrote for an agent no longer in `agents:`, and prints each as `removed:`. The team folder differs, see below.
 - In local mode, it deletes the workflow.
-- It replaces your edits to a managed file. Put rules in `AGENTS.local.md`, see [Your own settings](agents.md#your-own-settings).
-- It stops, and changes nothing, if a managed path holds a file keel did not write.
+- It replaces your edits to a managed file in the KB. Put rules in `AGENTS.local.md`, see [Your own settings](agents.md#your-own-settings).
+- It stops, and changes nothing, if a managed path holds a file keel did not write. The shared team folder files below are the exception.
 
 In git mode, commit the upgrade. CI fails when `keel upgrade --check` finds a difference.
+
+## The team folder
+
+The team folder shares `AGENTS.md`, `CLAUDE.md`, and the agent settings files with you. keel never replaces them. It adds only its own part.
+
+- In `AGENTS.md` and `CLAUDE.md`, your text stays byte for byte.
+- In a settings file, every entry of yours stays, but the layout can change.
+
+- keel owns one block in `AGENTS.md` and in `CLAUDE.md`. The block sits between `<!-- BEGIN:keel -->` and `<!-- END:keel -->`.
+- A marker counts only when it is alone on its line, indented 0 to 3 columns, and outside a fenced code block. An example of the markers in a fence, or indented 4 columns or more, is your text.
+- If a file has markers but not exactly one `BEGIN` line followed by one `END` line, keel stops and tells you to fix them.
+- If keel must add a block and a code fence never closes, keel stops and changes nothing. Close the fence, then run keel again.
+- keel merges each settings file by entry. It writes the file again as formatted JSON, so the layout can change.
+- If the settings file of an agent in `agents:` has invalid JSON or bytes that are not UTF-8, keel stops before it writes any file.
+- If that file belongs to an agent you removed from `agents:`, keel prints a note, leaves the file as it is, and goes on.
+- When keel first adds its block to an `AGENTS.md` or `CLAUDE.md` that holds your text, it saves a copy as `AGENTS.md.keel-backup-20260115`. The date is the day of the run. A second copy on the same day ends in `-2`, then `-3`.
+- When keel first changes a settings file that holds your entries, it saves a copy in the same way.
+- keel makes one backup per file, and none for a file that holds only keel's text.
+- When keel writes its block again, it makes no backup. Text outside the block stays. An edit inside the block is replaced and is lost.
+- `.keel/workspace.json` records what keel added. If keel cannot read it, keel stops and tells you to delete it.
+
+If you remove an agent from `agents:`, keel takes out only its own part:
+
+- keel deletes a file only when nothing of yours is left, and prints `removed:`. This includes its `kb-*` skill files.
+- A file that holds your text or entries keeps them, and shows as `change:`.
+- A link inside the workspace stays, and its target loses keel's part.
+- A link to a file outside the workspace does not change. keel prints a note. Remove keel's part from that file by hand if no other workspace uses it.
+
+If two workspaces link `AGENTS.md` or `CLAUDE.md` to one outside file, each run replaces the block of the other workspace. keel prints a note and does not stop. A settings file that two workspaces share holds the entries of both.
+
+To see the result first, run `keel workspace --check` or `keel upgrade --check`. The list shows `new:`, `change:`, `change (backup would be made):`, and `removed:`. `keel upgrade --check` prints the backup line before the diff. `--check --diff` does not mark the backup.
+
+`keel doctor` warns when the block is missing or changed, and when `disableAllHooks` is set. When `codex` is in `agents:`, it also warns about `AGENTS.override.md` and an `AGENTS.md` over 32 KiB.
+
+### From keel 1.4.0
+
+keel 1.4.0 wrote `AGENTS.md` and `CLAUDE.md` in the team folder as whole files. The next `keel workspace` or `keel upgrade` converts them, also when you renamed the KB folder. keel keeps every line you added. It makes a backup of a file when text or entries of yours remain after it takes out the lines that keel 1.4.0 wrote.
 
 ## Migrate from keel 0.0.x
 

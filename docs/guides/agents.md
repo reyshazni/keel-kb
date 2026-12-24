@@ -18,7 +18,7 @@ All 3 read `AGENTS.local.md` for your rules.
 keel init my-kb --agents claude,antigravity
 ```
 
-To change the list later, edit `agents:`, then run `keel upgrade`. It deletes the files it wrote for a removed agent, also in the team folder.
+To change the list later, edit `agents:`, then run `keel upgrade`. In the KB, it deletes the files it wrote for a removed agent. In the team folder, it removes only keel's part, see [The team folder](upgrade.md#the-team-folder).
 
 In a shared KB, keep all 3, the default. The list is one setting for the whole team. Commit every file keel writes.
 
@@ -34,7 +34,7 @@ Each person does this once. After an upgrade that changes a hook, the agent can 
 
 ## The write guard
 
-The hook runs `keel hook pre-tool`. It blocks writes to `raw/`, `data/`, `.index/`, generated files, managed files, `keel.yaml`, and agent settings. Agent settings can turn off hooks, so only you edit them.
+The hook runs `keel hook pre-tool`. It blocks writes to `raw/`, `data/`, `.index/`, generated files, managed files, `keel.yaml`, and agent settings. Agent settings can turn off hooks, so only you edit them. In the team folder, the agent can still edit `AGENTS.md` and `CLAUDE.md`. The guard blocks the settings files there.
 
 - It reads file tool paths and common shell writes, such as `>`, `cp`, `rm`, and `curl -o`.
 - It does not expand variables or read scripts. `keel lint` catches a changed `raw/` file by its hash.
@@ -59,6 +59,22 @@ Every agent also follows the chat rule in `AGENTS.md`: no step narration, no pas
 | Claude Code | `.claude/settings.local.json` |
 | Codex | `~/.codex/config.toml` |
 | Antigravity | `~/.gemini/config/hooks.json`, or `.agents/rules/*.md` |
+
+### In the team folder
+
+`keel workspace` and `keel upgrade` keep your own text and entries in the team folder files.
+
+- Write your rules in `AGENTS.md` and `CLAUDE.md` outside the block between `<!-- BEGIN:keel -->` and `<!-- END:keel -->`. keel writes the block again on each run. An edit inside the block is lost, and keel makes no backup of it.
+- Add your own entries to the settings files, for example `permissions.allow` in `.claude/settings.json`. keel merges its entries into the file and keeps yours.
+- keel writes a settings file again as formatted JSON, so the layout can change. It saves a backup when it first changes a settings file that holds your entries, and when it first adds its block to a file that holds your text.
+
+These three can switch the guard off or hide the block. `keel doctor` warns about each one.
+
+- `disableAllHooks` set to `true` in `.claude/settings.json` turns off every hook, so the guard stops. Remove the entry.
+- With `codex` in `agents:`, `AGENTS.override.md` means Codex does not see the block. Move its text into `AGENTS.md`, then delete it.
+- With `codex` in `agents:`, Codex does not read an `AGENTS.md` over 32 KiB in full. Move text out of the file.
+
+See [The team folder](upgrade.md#the-team-folder) for backups and for links.
 
 ## Other agents
 

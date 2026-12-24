@@ -1,17 +1,18 @@
 """The workspace around a KB: one agent session for the KB and the team's code repositories."""
 
-import json
 import re
 import shutil
 import subprocess
-from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from keel.agents import AGENTS, CLAUDE, agents_named
+from keel.agents import AGENTS, REGISTRY
 from keel.errors import KeelError
-from keel.kb import Kb
+from keel.kb import CONFIG, Kb, today
+from keel.own.legacy import legacy_owner
+from keel.own.record import Record, load_record, save_record
+from keel.own.safeio import read_text
 from keel.project import (
-    ASSETS,
     Change,
     apply_changes,
     foreign_paths,
@@ -19,22 +20,11 @@ from keel.project import (
     managed_files,
     refuse_foreign,
 )
+from keel.wsplan import Plan, backup_files
+from keel.wsplan.markdown import md_plan
+from keel.wsplan.settings import settings_plan
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-MARKER = "<!-- Managed by keel. `keel workspace` writes this file from {kb}/keel.yaml. -->"
-_OWNER = re.compile(r"`keel workspace` writes this file from (.+?)/keel\.yaml")
-HOOK = "keel hook pre-tool"
-# Agent settings at the workspace root, which the guard keeps away from the agent.
-AGENT_CONFIG = (
-    "Edit(/.claude/settings.json)",
-    "Edit(/.claude/settings.local.json)",
-    "Edit(/.claude/skills/kb-*/**)",
-    "Edit(/.codex/**)",
-    "Edit(/.agents/**)",
-    "Edit(/.mcp.json)",
-    "Edit(/AGENTS.md)",
-    "Edit(/CLAUDE.md)",
-)
 
 
 def repo_folder(url: str) -> str:
@@ -46,69 +36,14 @@ def repo_folder(url: str) -> str:
     return name
 
 
-def _agents_md(kb: Kb, repos: list[str]) -> str:
-    rows = "\n".join(f"| `{repo}/` | Code repository, its own git |" for repo in repos)
-    text = (ASSETS / "workspace-AGENTS.md").read_text(encoding="utf-8")
-    return text.replace("{{kb}}", kb.home.name).replace("{{repos}}\n", rows + "\n" if rows else "")
-
-
-def _json(text: str, fix: Callable[[str], str], deny: tuple[str, ...] = ()) -> str:
-    """Rewrite every string in a JSON file with fix, and add deny rules to its permissions."""
-
-    def walk(node: object) -> object:
-        if isinstance(node, dict):
-            return {key: walk(value) for key, value in node.items()}
-        if isinstance(node, list):
-            return [walk(value) for value in node]
-        return fix(node) if isinstance(node, str) else node
-
-    config = walk(json.loads(text))
-    if deny and isinstance(config, dict):
-        config["permissions"]["deny"] += deny
-    return json.dumps(config, indent=2, ensure_ascii=False) + "\n"
-
-
 def workspace_files(kb: Kb, agents: tuple[str, ...] | None = None) -> dict[str, str]:
-    """Return the agent files for the KB's parent folder, by path relative to it."""
-    name = kb.home.name
+    """Return the skill files keel owns whole in the KB's parent folder, by path relative to it."""
     agents = kb.config.agents if agents is None else agents
-    kb_files = managed_files(kb.config.mode, agents)
-    hook = f"keel -C {name} hook pre-tool"
-    files = {
+    return {
         rel: text
-        for rel, text in kb_files.items()
+        for rel, text in managed_files(kb.config.mode, agents).items()
         if rel.startswith((".claude/skills/", ".agents/skills/"))
     }
-    files["AGENTS.md"] = _agents_md(kb, _code_repos(kb))
-    for agent in agents_named(agents):
-        # Claude Code also needs CLAUDE.md and deny rules; the others only need the hook.
-        if agent is CLAUDE:
-            files |= _claude_files(name, kb_files[agent.hook_file], hook)
-        else:
-            files[agent.hook_file] = _json(
-                kb_files[agent.hook_file], lambda s: hook if s == HOOK else s
-            )
-    return files
-
-
-def _code_repos(kb: Kb) -> list[str]:
-    """Return the git repositories next to the KB folder, by folder name."""
-    root = kb.home.parent
-    return sorted(
-        p.parent.name for p in root.glob("*/.git") if p.parent != kb.home and p.parent.is_dir()
-    )
-
-
-def _claude_files(name: str, settings: str, hook: str) -> dict[str, str]:
-    """Return CLAUDE.md and Claude Code settings that point into the KB folder."""
-
-    def fix(s: str) -> str:
-        return hook if s == HOOK else s.replace("Edit(/", f"Edit(/{name}/", 1)
-
-    claude_md = (
-        f"{MARKER.format(kb=name)}\n@AGENTS.md\n@{name}/AGENTS.md\n@{name}/AGENTS.local.md\n"
-    )
-    return {"CLAUDE.md": claude_md, ".claude/settings.json": _json(settings, fix, AGENT_CONFIG)}
 
 
 def _clone(root: Path, url: str) -> str:
@@ -129,8 +64,35 @@ def _clone(root: Path, url: str) -> str:
     return dest.name
 
 
+def plan(kb: Kb) -> tuple[Plan, Record]:
+    """Return what `keel workspace` would change and write nothing: every refusal is raised here."""
+    _check_workspace(kb)
+    root = kb.home.parent
+    record = load_record(root)
+    if record:
+        # Another KB can take over a workspace whose KB folder is gone: only the name changes.
+        record.kb = kb.home.name
+    else:
+        # The KB folder may have been renamed since 1.4.0: any owner means a 1.4.0 workspace.
+        legacy = legacy_owner(read_text(root / "AGENTS.md")) is not None
+        record = Record(kb=kb.home.name, legacy=legacy)
+    result = md_plan(kb, root, record)
+    settings = settings_plan(kb, root, record)
+    result.changes += settings.changes
+    result.notes += settings.notes
+    result.changes += _file_changes(kb)
+    merged = {"AGENTS.md", "CLAUDE.md", *(a.hook_file for a in REGISTRY.values())}
+    refuse_foreign(root, foreign_paths([c for c in result.changes if c.path not in merged]))
+    return result, record
+
+
 def pending(kb: Kb) -> list[Change]:
     """Return workspace files that differ, and keel's files for agents no longer configured."""
+    return plan(kb)[0].changes
+
+
+def _file_changes(kb: Kb) -> list[Change]:
+    """Return the files keel owns whole that differ, and files of agents no longer configured."""
     root = kb.home.parent
     files = workspace_files(kb)
     changes = []
@@ -151,9 +113,8 @@ def _read(path: Path) -> str:
 
 def set_up_for(root: Path) -> str | None:
     """Return the KB folder name that `keel workspace` set this folder up for, else None."""
-    path = root / "AGENTS.md"
-    found = path.is_file() and _OWNER.search(path.read_text(encoding="utf-8", errors="replace"))
-    return found.group(1) if found else None
+    record = load_record(root)
+    return record.kb if record else legacy_owner(read_text(root / "AGENTS.md"))
 
 
 def is_set_up(kb: Kb) -> bool:
@@ -177,16 +138,33 @@ def _repos(kb: Kb, *, check: bool) -> tuple[list[str], list[str]]:
     return cloned, skipped
 
 
-def workspace(kb: Kb, *, check: bool) -> tuple[list[str], list[Change], list[str]]:
+@dataclass
+class Run:
+    cloned: list[str]
+    changes: list[Change]
+    skipped: list[str]
+    notes: list[str]
+    backups: list[str] = field(default_factory=list)
+
+
+def workspace(kb: Kb, *, check: bool) -> Run:
     """Clone missing repositories from keel.yaml, then write the workspace's agent files."""
-    _check_workspace(kb)
+    plan(kb)  # stops on a broken block or a user file keel would replace, before any clone
     cloned, skipped = _repos(kb, check=check)
-    changes = pending(kb)
+    result, record = plan(kb)
     root = kb.home.parent
-    refuse_foreign(root, foreign_paths(changes))
+    backups: list[Path] = []
     if not check:
-        apply_changes(root, changes)
-    return cloned, changes, skipped
+        prior = load_record(root)
+        backups = backup_files(root, result.changes, f"{today():%Y%m%d}")
+        # A crash after this save leaves `legacy` and `added` as they were, so the next run resumes.
+        save_record(root, replace(record, added=prior.added if prior else {}))
+        apply_changes(root, result.changes)
+        record.legacy = False
+        save_record(root, record)
+    return Run(
+        cloned, result.changes, skipped, result.notes, [str(p.relative_to(root)) for p in backups]
+    )
 
 
 def _check_workspace(kb: Kb) -> None:
@@ -202,6 +180,7 @@ def _check_workspace(kb: Kb) -> None:
         )
         raise KeelError(msg)
     other = set_up_for(root)
-    if other not in {None, name}:
+    # A recorded KB folder that has no keel.yaml any more is stale: another KB can take over.
+    if other not in {None, name} and (root / other / CONFIG).exists():
         msg = f"{root} is the workspace of {other}/. One folder holds one KB's workspace"
         raise KeelError(msg)
