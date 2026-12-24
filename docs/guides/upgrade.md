@@ -37,8 +37,12 @@ The team folder shares `AGENTS.md`, `CLAUDE.md`, and the agent settings files wi
 - If a file has markers but not exactly one `BEGIN` line followed by one `END` line, keel stops and tells you to fix them.
 - If keel must add a block and a code fence never closes, keel stops and changes nothing. Close the fence, then run keel again.
 - keel merges each settings file by entry. It writes the file again as formatted JSON, so the layout can change.
-- If a settings file has invalid JSON or bytes that are not UTF-8, keel stops before it writes any file.
-- Before keel first changes a file that holds your text, it saves a copy as `AGENTS.md.keel-backup-20260115`. The date is the day of the run. A second copy on the same day ends in `-2`, then `-3`. keel makes one backup per file, and none for a file that holds only keel's text.
+- If the settings file of an agent in `agents:` has invalid JSON or bytes that are not UTF-8, keel stops before it writes any file.
+- If that file belongs to an agent you removed from `agents:`, keel prints a note, leaves the file as it is, and goes on.
+- When keel first adds its block to an `AGENTS.md` or `CLAUDE.md` that holds your text, it saves a copy as `AGENTS.md.keel-backup-20260115`. The date is the day of the run. A second copy on the same day ends in `-2`, then `-3`.
+- When keel first changes a settings file that holds your entries, it saves a copy in the same way.
+- keel makes one backup per file, and none for a file that holds only keel's text.
+- When keel writes its block again, it makes no backup. Text outside the block stays. An edit inside the block is replaced and is lost.
 - `.keel/workspace.json` records what keel added. If keel cannot read it, keel stops and tells you to delete it.
 
 If you remove an agent from `agents:`, keel takes out only its own part:
@@ -56,7 +60,7 @@ To see the result first, run `keel workspace --check` or `keel upgrade --check`.
 
 ### From keel 1.4.0
 
-keel 1.4.0 wrote `AGENTS.md` and `CLAUDE.md` in the team folder as whole files. The next `keel workspace` or `keel upgrade` converts them, also when you renamed the KB folder. keel keeps every line you added, and makes a backup if you added any.
+keel 1.4.0 wrote `AGENTS.md` and `CLAUDE.md` in the team folder as whole files. The next `keel workspace` or `keel upgrade` converts them, also when you renamed the KB folder. keel keeps every line you added. It makes a backup of a file when text or entries of yours remain after it takes out the lines that keel 1.4.0 wrote.
 
 ## Migrate from keel 0.0.x
 

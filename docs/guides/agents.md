@@ -64,9 +64,9 @@ Every agent also follows the chat rule in `AGENTS.md`: no step narration, no pas
 
 `keel workspace` and `keel upgrade` keep your own text and entries in the team folder files.
 
-- Write your rules in `AGENTS.md` and `CLAUDE.md` outside the block between `<!-- BEGIN:keel -->` and `<!-- END:keel -->`. keel writes the block again on each run.
+- Write your rules in `AGENTS.md` and `CLAUDE.md` outside the block between `<!-- BEGIN:keel -->` and `<!-- END:keel -->`. keel writes the block again on each run. An edit inside the block is lost, and keel makes no backup of it.
 - Add your own entries to the settings files, for example `permissions.allow` in `.claude/settings.json`. keel merges its entries into the file and keeps yours.
-- keel writes a settings file again as formatted JSON, so the layout can change. It saves a backup before it first changes a file that holds your text.
+- keel writes a settings file again as formatted JSON, so the layout can change. It saves a backup when it first changes a settings file that holds your entries, and when it first adds its block to a file that holds your text.
 
 These three can switch the guard off or hide the block. `keel doctor` warns about each one.
 

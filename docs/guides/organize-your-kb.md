@@ -60,20 +60,30 @@ keel owns the text between `<!-- BEGIN:keel -->` and `<!-- END:keel -->` in `AGE
 - An example of the markers in a code fence, or indented 4 columns, stays yours.
 - If a file has one marker, or two blocks, keel stops and names the file. Fix the file and run `keel workspace` again.
 - If a code fence in the file never closes, keel stops and does not add a block.
-- If you or an agent edit the block, the next `keel workspace` or `keel upgrade` writes it again. `keel doctor` warns when the block is missing or changed.
+- If you or an agent edit the block, the next `keel workspace` or `keel upgrade` writes it again. keel makes no backup, so the edit is lost. Write your own rules outside the block. `keel doctor` warns when the block is missing or changed.
 - Agents can edit the text outside the block. The write guard still blocks the workspace settings and hook files, `.mcp.json`, `.keel/workspace.json`, and the `kb-*` skills.
 
 #### The backup
 
-Before keel first changes a file that holds your text, it copies the file to `<name>.keel-backup-YYYYMMDD`. If that name exists, keel uses `-2`, then `-3`. keel makes one backup for each file and never overwrites one. A file that only keel wrote gets no backup.
+keel copies a file to `<name>.keel-backup-YYYYMMDD` in these cases. If that name exists, keel uses `-2`, then `-3`. keel never overwrites a backup.
+
+- keel first adds its block to an `AGENTS.md` or `CLAUDE.md` that holds your text.
+- keel first changes a settings file that holds entries of yours.
+- keel converts a 1.4.0 team folder, and text or entries of yours remain in a file.
+
+keel makes one backup for each file. A file that only keel wrote gets no backup.
+
+When keel writes its block again, it makes no backup. Text outside the block stays. If you edit text inside the block, keel replaces your edit with its own text. That edit is lost and no backup holds it. Write your rules outside the block.
 
 `keel workspace --check` marks these files as `change (backup would be made):`. The `--diff` view does not show the backup. `keel upgrade --check` prints the backup line before the diff.
 
 #### The settings files
 
-keel merges its entries into your `.claude/settings.json`, `.codex/hooks.json`, and `.agents/hooks.json` by entry. Your entries stay. keel writes the file again as formatted JSON, so the layout can change. The backup holds the old layout.
+keel merges its entries into your `.claude/settings.json`, `.codex/hooks.json`, and `.agents/hooks.json` by entry. Your entries stay. keel writes the file again as formatted JSON, so the layout can change. The backup from the first change holds the old layout.
 
-If a settings file is not valid JSON, or has bytes that are not UTF-8, keel stops before it writes any file. Fix the file and run `keel workspace` again.
+If the settings file of an agent in `agents:` is not valid JSON, or has bytes that are not UTF-8, keel stops before it writes any file. Fix the file and run `keel workspace` again.
+
+If the file belongs to an agent you removed from `agents:`, keel does not stop. It prints a note, leaves the file as it is, and goes on. It keeps the record of its entries, so a later run takes them out after you fix the file.
 
 keel records what it added in `.keel/workspace.json`. If keel cannot read this file, it stops and says to delete it.
 

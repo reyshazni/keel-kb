@@ -20,9 +20,9 @@ Date: 2026-12-24. Status: accepted.
 
 ## Rejected
 - A marker key or value inside the JSON. An agent can reject unknown keys, and the user can delete it.
-- A hash of the whole file. Any user edit would break it.
+- A hash of the whole file. Any user edit breaks it.
 - Deciding by file content on each run. This is the 1.4.0 failure.
-- Storing the record in the KB folder. Git would share a fact about one computer with the whole team.
+- Storing the record in the KB folder. Git shares a fact about one computer with the whole team.
 
 ## Consequences
 - Deleting `.keel/workspace.json` makes the next run treat each settings file as the user's. keel adds the entries that are missing and removes none. An entry that is already in the file counts as the user's, so it stays when an agent is removed.
