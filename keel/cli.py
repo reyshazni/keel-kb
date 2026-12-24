@@ -679,8 +679,11 @@ def _agent_names(agents: str | None) -> tuple[str, ...]:
 
 
 def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
+    set_up = workspace.is_set_up(kb)
+    if set_up:
+        workspace.plan(kb)  # refuses before project.upgrade writes any KB file
     changes = project.upgrade(kb, check=args.check)
-    if workspace.is_set_up(kb):
+    if set_up:
         run = workspace.workspace(kb, check=args.check)
         changes += [project.Change(f"../{c.path}", c.old, c.new) for c in run.changes]
         for note in run.notes:

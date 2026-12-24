@@ -79,6 +79,8 @@ def plan(kb: Kb) -> tuple[Plan, Record]:
     result.changes += settings.changes
     result.notes += settings.notes
     result.changes += _file_changes(kb)
+    merged = {"AGENTS.md", "CLAUDE.md", *(a.hook_file for a in REGISTRY.values())}
+    refuse_foreign(root, foreign_paths([c for c in result.changes if c.path not in merged]))
     return result, record
 
 
@@ -146,12 +148,10 @@ class Run:
 def workspace(kb: Kb, *, check: bool) -> Run:
     """Clone missing repositories from keel.yaml, then write the workspace's agent files."""
     _check_workspace(kb)
-    plan(kb)  # stops on a broken block before anything is cloned
+    plan(kb)  # stops on a broken block or a user file keel would replace, before any clone
     cloned, skipped = _repos(kb, check=check)
     result, record = plan(kb)
     root = kb.home.parent
-    merged = {"AGENTS.md", "CLAUDE.md", *(a.hook_file for a in REGISTRY.values())}
-    refuse_foreign(root, foreign_paths([c for c in result.changes if c.path not in merged]))
     backups: list[Path] = []
     if not check:
         prior = load_record(root)

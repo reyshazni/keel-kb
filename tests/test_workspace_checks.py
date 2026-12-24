@@ -1,4 +1,4 @@
-"""Checks that keel doctor and keel upgrade --check report a missing or changed block and Codex limits."""
+"""Checks that keel doctor reports a missing or changed block and the Codex limits."""
 
 import contextlib
 import io
