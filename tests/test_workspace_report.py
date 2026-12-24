@@ -36,7 +36,9 @@ class WorkspaceReportTest(unittest.TestCase):
         return sorted(self.root.glob("*.keel-backup-*"))
 
     def compare_lines(self, out: str) -> list[str]:
-        return [line for line in out.splitlines() if "ompare" in line]
+        """Return the note lines that tell the user to compare the rules in a file."""
+        notes = [line for line in out.splitlines() if "has the user's own rules" in line]
+        return [line for line in notes if "ompare" in line]
 
     def test_first_run_on_a_user_agents_md_prints_its_backup_and_the_compare_line(self) -> None:
         self.agents.write_text("my rules\n")
