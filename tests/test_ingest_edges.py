@@ -99,6 +99,17 @@ class IngestEdgeTest(unittest.TestCase):
         self.assertTrue(lines[1].endswith(",x"), lines[1])
         self.assertEqual(len(lines), 3)
 
+    def test_a_manifest_saved_with_a_byte_order_mark_still_works(self) -> None:
+        note = self.write("note.md", "# Note\n\nPlain text.\n")
+        self.assertEqual(self.ingest(note, "--domain", "ops")[0], 0)
+        manifest = self.home / "raw" / "MANIFEST.csv"
+        manifest.write_text(manifest.read_text(), encoding="utf-8-sig")
+        other = self.write("other.md", "# Other\n\nPlain text.\n")
+        code, out = self.ingest(other, "--domain", "ops")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("ERROR raw", keel("-C", str(self.home), "lint")[1])
+        self.assertEqual(len(manifest.read_text().splitlines()), 3)
+
     def test_tables_survive_refusals_and_name_clashes(self) -> None:
         orders = self.write("a/order.csv", "id,total\n1,10\n")
         self.assertEqual(self.ingest(orders, "--domain", "sales")[0], 0)
