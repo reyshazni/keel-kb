@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+Your own text in the workspace `AGENTS.md` and `CLAUDE.md` now stays. Run `keel workspace` or `keel upgrade` in each workspace.
+
+- keel owns one block in the workspace `AGENTS.md` and `CLAUDE.md`, between `<!-- BEGIN:keel -->` and `<!-- END:keel -->`. All other text is yours and stays byte for byte. A marker counts only alone on its line, indented 0 to 3 columns, outside a code fence. An example of the markers in a fence or indented 4 columns stays yours. If a code fence never closes and keel must add a block, keel stops and changes nothing.
+- Before keel first changes a file that holds your text, it makes a backup, `<name>.keel-backup-YYYYMMDD` (then `-2`, `-3`). It makes one backup per file. Files that only keel wrote get none.
+- keel merges the JSON settings files it writes, such as `.claude/settings.json` and `.codex/hooks.json`, by entry. Your entries stay. keel writes the file again as formatted JSON, so its layout can change. If a file is invalid JSON or not UTF-8, keel stops before it writes any file.
+- `.keel/workspace.json` records what keel added. If it is unreadable, keel stops and says to delete it. If you remove an agent from `agents:`, keel takes out only its own part. A link inside the workspace stays and its target loses keel's part.
+- Agents can edit the workspace `AGENTS.md` and `CLAUDE.md`. The write guard still blocks the workspace agent settings, the `kb-*` skills, and `.keel/workspace.json`. keel no longer adds the two `deny` rules for `Edit(/AGENTS.md)` and `Edit(/CLAUDE.md)`. The 1.4.0 conversion removes them from `.claude/settings.json`.
+- Claude Code reads `AGENTS.md` by itself only when no other Claude file hides it. keel adds a `CLAUDE.md`, which hides it, so keel puts `@AGENTS.md` there.
+- The answer protocol in the KB's `AGENTS.md` changed. A new Step 0 tells the agent to compare your rules with the steps before any tool call. If a rule conflicts, the agent asks which to follow before it acts. In one conflict case, measured on 2026-12-24 with `claude-haiku-5-5`, the agent asked in 9 of 10 runs, and in 10 of 10 on a repeat. Without Step 0 it asked in 0 of 10. We did not measure the effect on answer accuracy. Run `keel upgrade`.
+- `keel doctor` warns when the block is missing or changed, and when `disableAllHooks` is set. With `codex` in `agents:`, it also warns about an `AGENTS.override.md` and an `AGENTS.md` over 32 KiB. It checks that the workspace hook names its own KB.
+- `keel workspace --check` lists `new:`, `change:`, `change (backup would be made):`, and `removed:`. `keel workspace --check --diff` does not mark the backup. `keel upgrade --check` prints the backup line before the diff. After you remove an agent, a file that still holds your text or entries shows as `change:`. Only a file that keel deletes, or a link it empties, shows as `removed:`.
+- A 1.4.0 workspace converts on the next `keel workspace` or `keel upgrade`, also when you renamed its KB folder.
+- A file counts as keel's own only when a line starts with the `Managed by keel.` comment. The words in the middle of your text no longer make keel replace the file.
+- A link to a file outside the workspace: keel writes its block or entries through the link and prints a note. If you remove an agent, keel leaves that file as it is and prints a note to remove keel's part by hand if no other workspace uses it.
+- Limit: two workspaces that link `AGENTS.md` or `CLAUDE.md` to one outside file replace each other's block on each run. keel prints a note and does not refuse. A shared settings file holds the entries of both.
+
 ## 1.4.0 (2026-12-16)
 
 - `publish` in `keel.yaml` picks how `keel propose` sends a change you approved: `pr` (the default, a branch for a pull or merge request) or `push` (commit on the default branch, merge the team's changes, push). `keel init` asks for it, or takes `--publish`. In an existing KB, add `publish: push` to `keel.yaml` to switch, and remove any push rule you added to `AGENTS.local.md`. See ADR 0016.
