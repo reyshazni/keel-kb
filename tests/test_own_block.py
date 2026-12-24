@@ -186,9 +186,23 @@ class BlockTest(unittest.TestCase):
                 self.assertEqual(strip_block(put_block(text, "y", NAME), NAME), text)
 
     def test_a_marker_with_spaces_or_tabs_around_it_counts(self) -> None:
-        text = f"x\n  {BEGIN} \t\nbody\n\t{END}  \n"
+        text = f"x\n  {BEGIN} \t\nbody\n   {END}  \n"
         self.assertEqual(find_block(text, NAME), (2, len(text)))
         self.assertEqual(block_body(text, NAME), "body")
+
+    def test_a_marker_indented_four_columns_or_a_tab_is_an_example_not_a_block(self) -> None:
+        example = "    {0}\n    mine\n    {1}\n"
+        for lead in ("    ", "\t"):
+            shown = example.replace("    ", lead)
+            for text in (
+                shown.format(BEGIN, END),
+                f"- Example:\n\n{lead}```md\n{shown.format(BEGIN, END)}{lead}```\n",
+                f"Example:\n\n{shown.format(BEGIN, END)}",
+            ):
+                self.assertIsNone(find_block(text, NAME), repr(text))
+                put = put_block(text, "y", NAME)
+                self.assertTrue(put.startswith(text), repr(text))
+                self.assertEqual(find_block(put, NAME), (len(text) + 1, len(put)))
 
     def test_only_spaces_and_tabs_pad_a_marker(self) -> None:
         for pad in ("\u00a0", "\u2028", "\x0b", "\x0c"):

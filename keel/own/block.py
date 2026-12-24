@@ -9,6 +9,7 @@ BEGIN = "<!-- BEGIN:keel -->"
 END = "<!-- END:keel -->"
 _OPEN = re.compile(r"^ {0,3}((?:(?:[-*+]|\d{1,9}[.)])[ \t]+)+)?(`{3,}|~{3,})")
 _CLOSE = re.compile(r"^( *)(`{3,}|~{3,})[ \t]*$")
+_CODE_INDENT = 4  # Four columns make indented code in CommonMark, and a tab is four columns.
 _LINE = re.compile(r"[^\r\n]*(?:\r\n|\n|\r|$)")
 
 
@@ -18,7 +19,9 @@ def _lines(text: str) -> list[str]:
 
 
 def _marker(line: str) -> str:
-    return line.strip("\r\n").strip(" \t")
+    """Return the line without its ends, or "" when it is indented 4 columns or more."""
+    line = line.strip("\r\n").expandtabs(_CODE_INDENT)
+    return line.strip(" ") if len(line) - len(line.lstrip(" ")) < _CODE_INDENT else ""
 
 
 _Fence = tuple[str, int, int | None]  # Mark, widest closing indent, list item content indent.
