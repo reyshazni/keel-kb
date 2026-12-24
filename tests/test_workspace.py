@@ -45,7 +45,9 @@ class WorkspaceTest(unittest.TestCase):
         (self.root / "payments-service" / ".git").mkdir(parents=True)
         self.assertEqual(keel("-C", str(self.kb_home), "workspace")[0], 0)
         self.assertIn("`payments-service/`", (self.root / "AGENTS.md").read_text())
-        self.assertIn("@team-kb/AGENTS.md", (self.root / "CLAUDE.md").read_text())
+        claude = (self.root / "CLAUDE.md").read_text()
+        self.assertTrue(claude.startswith("<!-- BEGIN:keel -->\n@AGENTS.md\n@team-kb/AGENTS.md\n"))
+        self.assertTrue(claude.endswith("<!-- END:keel -->\n"))
         settings = json.loads((self.root / ".claude" / "settings.json").read_text())
         hook = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
         self.assertEqual(hook, "keel -C team-kb hook pre-tool")
@@ -68,9 +70,8 @@ class WorkspaceTest(unittest.TestCase):
         (self.root / "CLAUDE.md").unlink()
         (self.root / "CLAUDE.md").write_text("my claude notes\n")
         code, out = keel("-C", str(self.kb_home), "workspace")
-        self.assertEqual(code, 1)
-        self.assertIn("CLAUDE.md, not written by keel", out)
-        self.assertEqual((self.root / "CLAUDE.md").read_text(), "my claude notes\n")
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.root / "CLAUDE.md").read_text().startswith("my claude notes\n"))
 
     @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_clones_missing_repositories_from_keel_yaml(self) -> None:
@@ -161,8 +162,8 @@ class WorkspaceTest(unittest.TestCase):
         self.assertIn("agents: [codex]", config.read_text())
         code, out = keel("-C", str(self.kb_home), "upgrade")
         self.assertEqual(code, 0, out)
-        self.assertIn("removed: ../CLAUDE.md", out)
-        for rel in ("CLAUDE.md", ".claude", ".agents/hooks.json"):
+        # The CLAUDE.md block of a removed agent goes in a later task.
+        for rel in (".claude", ".agents/hooks.json"):
             self.assertFalse((self.root / rel).exists(), rel)
         self.assertTrue((self.root / ".codex" / "hooks.json").exists())
         self.assertTrue((self.root / ".agents" / "skills" / "kb-add" / "SKILL.md").exists())

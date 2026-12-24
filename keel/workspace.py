@@ -26,7 +26,6 @@ from keel.wsplan import Plan, backup_files
 from keel.wsplan.markdown import md_plan
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-MARKER = "<!-- Managed by keel. `keel workspace` writes this file from {kb}/keel.yaml. -->"
 HOOK = "keel hook pre-tool"
 # Agent settings at the workspace root, which the guard keeps away from the agent.
 AGENT_CONFIG = (
@@ -78,7 +77,7 @@ def workspace_files(kb: Kb, agents: tuple[str, ...] | None = None) -> dict[str, 
         if rel.startswith((".claude/skills/", ".agents/skills/"))
     }
     for agent in agents_named(agents):
-        # Claude Code also needs CLAUDE.md and deny rules; the others only need the hook.
+        # Claude Code also needs deny rules; the others only need the hook.
         if agent is CLAUDE:
             files |= _claude_files(name, kb_files[agent.hook_file], hook)
         else:
@@ -89,15 +88,12 @@ def workspace_files(kb: Kb, agents: tuple[str, ...] | None = None) -> dict[str, 
 
 
 def _claude_files(name: str, settings: str, hook: str) -> dict[str, str]:
-    """Return CLAUDE.md and Claude Code settings that point into the KB folder."""
+    """Return the Claude Code settings that point into the KB folder."""
 
     def fix(s: str) -> str:
         return hook if s == HOOK else s.replace("Edit(/", f"Edit(/{name}/", 1)
 
-    claude_md = (
-        f"{MARKER.format(kb=name)}\n@AGENTS.md\n@{name}/AGENTS.md\n@{name}/AGENTS.local.md\n"
-    )
-    return {"CLAUDE.md": claude_md, ".claude/settings.json": _json(settings, fix, AGENT_CONFIG)}
+    return {".claude/settings.json": _json(settings, fix, AGENT_CONFIG)}
 
 
 def _clone(root: Path, url: str) -> str:
@@ -201,7 +197,8 @@ def workspace(kb: Kb, *, check: bool) -> Run:
     cloned, skipped = _repos(kb, check=check)
     result, record = plan(kb)
     root = kb.home.parent
-    refuse_foreign(root, foreign_paths([c for c in result.changes if c.path != "AGENTS.md"]))
+    md_files = {"AGENTS.md", "CLAUDE.md"}
+    refuse_foreign(root, foreign_paths([c for c in result.changes if c.path not in md_files]))
     backups: list[Path] = []
     if not check:
         prior = load_record(root)
