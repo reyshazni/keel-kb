@@ -2,7 +2,7 @@
 
 import re
 
-from keel.frontmatter import parse_frontmatter
+from keel.frontmatter import inline_list, parse_frontmatter
 from keel.kb import CONFIG, Kb, MaskingSettings, legacy_keys
 
 # Comment lines keel 0.0.x wrote above the keys this migration removes.
@@ -18,16 +18,12 @@ _TOP_KEY = re.compile(r"^([A-Za-z_][\w-]*):")
 
 def masking_block(settings: MaskingSettings) -> str:
     """Return the masking: block of keel.yaml for these settings, with its comments."""
-
-    def items(values: tuple[str, ...]) -> str:
-        return f"[{', '.join(values)}]"
-
     return (
         "# Data masking: secrets, payment data, contact details, infra details, and national IDs.\n"
         "masking:\n"
         "  # Packs: secrets, payment (cards, IBAN), contact (email, phone), infra (IPs, paths),\n"
         "  # indonesia (NIK, NPWP). Your own packs go in masking/<name>.json.\n"
-        f"  packs: {items(settings.packs)}\n"
+        f"  packs: {inline_list(settings.packs)}\n"
         "  # What a match does: block, mask, warn, or off. Packs set their errors and warnings.\n"
         f"  errors: {settings.errors}\n"
         f"  warnings: {settings.warnings}\n"
@@ -35,7 +31,7 @@ def masking_block(settings: MaskingSettings) -> str:
         f"  style: {settings.style}\n"
         f"  keep: {settings.keep}\n"
         "  # A false positive to accept: path, or path#rule, relative to keel.yaml.\n"
-        f"  allow: {items(settings.allow)}\n"
+        f"  allow: {inline_list(settings.allow)}\n"
     )
 
 

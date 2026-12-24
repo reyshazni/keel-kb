@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from keel import cli
+from keel.frontmatter import parse_frontmatter
 from keel.importer import Importer
 from keel.kb import Kb
 
@@ -79,6 +80,34 @@ class ImportTest(unittest.TestCase):
         importer = Importer(self.kb, self.wiki, owner="me", classification="internal")
         importer.build_plan()
         return importer
+
+    def test_a_source_with_commas_stays_one_source(self) -> None:
+        sources = [
+            'audit of id-{s,p}-02, "read only", 2026-12-04',
+            "Rey's note, it's from chat",
+            "https://example.com/doc (fetched 2026-12-17, again 2026-12-18)",
+            "plain text",
+        ]
+        page = self.wiki / "entities" / "commas.md"
+        block = "".join(f"  - {s}\n" for s in sources)
+        page.write_text(f"---\ntitle: Commas\nsources:\n{block}---\n\nText.\n")
+        self.importer().apply(skip_blocked=False)
+        doc = Kb.load(self.home).by_id()["commas"]
+        self.assertEqual(doc.items("sources"), [sources[2]])
+        self.assertEqual(doc.items("x_unresolved_sources"), [sources[0], sources[1], sources[3]])
+
+    def test_an_inline_list_splits_only_outside_quotes(self) -> None:
+        for raw, want in {
+            '[a, "b, c", d]': ["a", "b, c", "d"],
+            "['it''s, x', y]": ["it's, x", "y"],
+            "[it's, Rey's]": ["it's", "Rey's"],
+            '["a" b, c]': ['"a" b', "c"],
+            '["open, b]': ['"open', "b"],
+            "[]": [],
+        }.items():
+            with self.subTest(raw=raw):
+                meta, _, _ = parse_frontmatter(f"---\nk: {raw}\n---\n")
+                self.assertEqual(meta["k"], want)
 
     def test_plan_reports_every_loss(self) -> None:
         plan = self.importer().plan

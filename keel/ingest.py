@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from keel import db
 from keel.errors import KeelError
+from keel.frontmatter import inline_list
 from keel.kb import Doc, Kb, plain_value, today
 from keel.pii import KEYCHAIN_HINT, Finding
 from keel.text import slugify
@@ -385,7 +386,7 @@ def _card_meta(kb: Kb, original: Original, table: str, sheet: str | None, raw: P
         "owner: TODO",
         "status: draft",
         f"classification: {original.classification}",
-        f"sources: [{kb.rel(raw)}]",
+        f"sources: {inline_list([kb.rel(raw)])}",
         f"table: {table}",
         f"sheet: {sheet or ''}",
         f"last_reviewed: {today().isoformat()}",

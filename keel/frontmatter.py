@@ -1,6 +1,7 @@
 """Parser for the YAML subset that doc frontmatter and keel.yaml use."""
 
 import re
+from collections.abc import Iterable
 
 Meta = dict[str, str | list[str]]
 
@@ -8,20 +9,31 @@ _KEY = re.compile(r"^([A-Za-z_][\w-]*):\s*(.*)$")
 _ITEM = re.compile(r"^\s*-\s+")
 _CHILD = re.compile(r"^\s+([A-Za-z_][\w-]*):\s*(.*)$")
 _QUOTED = 2
+# One item of an inline list: quoted, where a comma is text and '' is one quote, or up to a comma.
+_INLINE_ITEM = re.compile(r"""\s*("[^"]*"|'(?:[^']|'')*'|[^,]*)\s*(?:,|$)""")
 
 
 def _scalar(value: str) -> str:
     value = value.strip()
     if len(value) >= _QUOTED and value[0] == value[-1] and value[0] in "\"'":
-        return value[1:-1]
+        inner = value[1:-1]
+        return inner.replace("''", "'") if value[0] == "'" else inner
     return value
 
 
 def _value(raw: str) -> str | list[str]:
     if raw.startswith("[") and raw.endswith("]"):
-        inner = raw[1:-1].strip()
-        return [_scalar(item) for item in inner.split(",")] if inner else []
+        return [_scalar(item) for item in _INLINE_ITEM.findall(raw[1:-1]) if item.strip()]
     return [] if not raw else _scalar(raw)
+
+
+def inline_list(items: Iterable[str]) -> str:
+    """Write items as `[a, b]`, quoted where a comma or a leading quote would change them."""
+    return "[" + ", ".join(_quoted(i) if "," in i or i[:1] in "\"'" else i for i in items) + "]"
+
+
+def _quoted(item: str) -> str:
+    return "'" + item.replace("'", "''") + "'" if '"' in item else f'"{item}"'
 
 
 def parse_frontmatter(text: str) -> tuple[Meta, str, int]:
