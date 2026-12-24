@@ -41,7 +41,6 @@ STALE_FETCH_DAYS = 7
 MIN_RECALL = 0.8
 EVAL_K = 5
 MIN_NAME = 3  # a shorter name would replace parts of ordinary words
-IGNORE_FILES = (".gitignore", ".gitattributes")
 GIT_SETTINGS = ("core.autocrlf", "commit.gpgsign", "core.hooksPath", "pull.rebase")
 BRANCHES = {"": "detached HEAD", "main": "main", "master": "master"}
 SECONDS_PER_DAY = 86400
@@ -238,22 +237,11 @@ def _files(report: Report, kb: Kb) -> None:
         )
     else:
         report.check("ok", "files", "managed files match this keel")
-    for name in IGNORE_FILES:
-        missing = _missing_lines(kb.home / name, project.ASSETS / name.removeprefix("."))
-        if missing:
-            report.check(
-                "warn", "files", f"{name} misses {len(missing)} keel lines", "keel upgrade"
-            )
+    for change in project.merged_changes(kb.home):
+        report.check("warn", "files", f"{change.path} misses keel lines", "keel upgrade")
     unknown = [a for a in kb.config.agents if a not in AGENTS]
     if unknown:
         report.check("fail", "files", f"unknown agents in keel.yaml: {', '.join(unknown)}")
-
-
-def _missing_lines(have: Path, want: Path) -> list[str]:
-    """Return the lines of a keel asset, blanks and comments aside, that the KB's copy lacks."""
-    present = set(have.read_text(encoding="utf-8").splitlines()) if have.is_file() else set()
-    wanted = want.read_text(encoding="utf-8").splitlines()
-    return [x for x in wanted if x.strip() and not x.startswith("#") and x not in present]
 
 
 def _hooks(report: Report, kb: Kb) -> None:

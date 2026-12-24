@@ -21,7 +21,7 @@ from keel.kb import (
     today,
     user_name,
 )
-from keel.own.safeio import write_text
+from keel.own.safeio import read_text, write_text
 
 ASSETS = PACKAGE / "assets"
 HINTS = PACKAGE / "hints"
@@ -164,14 +164,13 @@ def refuse_foreign(home: Path, paths: list[str]) -> None:
 
 
 def upgrade(kb: Kb, *, check: bool) -> list[Change]:
-    """Return the managed files that differ from this keel version, and write them unless check."""
+    """Return each file that keel would write or delete, and do it unless check."""
     changes = pending_changes(kb.home, kb.config.mode, kb.config.agents)
     refuse_foreign(kb.home, foreign_paths(changes))
+    # A README.md or AGENTS.local.md the user deleted comes back as keel's starter.
+    changes += merged_changes(kb.home) + _starter_changes(kb.home)
     if not check:
         apply_changes(kb.home, changes)
-        _merge_git_files(kb.home)
-        # A README.md or AGENTS.local.md the user deleted comes back as keel's starter.
-        changes += [Change(rel, "", _read(kb.home / rel)) for rel in _write_once(kb.home)]
     return changes
 
 
@@ -231,8 +230,9 @@ def init(
     refuse_foreign(target, [rel for rel in files if _foreign(target / rel)])
     target.mkdir(parents=True, exist_ok=True)
     written = _copy_demo(target) if demo else _write_starter(target, mode, name, agents)
-    written += _write_once(target)
-    written += _merge_git_files(target)
+    changes = _starter_changes(target) + merged_changes(target)
+    apply_changes(target, changes)
+    written += [change.path for change in changes]
     for rel, text in files.items():
         _write(target, rel, text)
     return sorted({*written, *files})
@@ -272,18 +272,19 @@ def set_publish(target: Path, publish: str) -> None:
 
 def replace_starters(target: Path, rels: tuple[str, ...]) -> list[str]:
     """Write keel's starter over each of these README.md or AGENTS.local.md files."""
-    return _write_once(target, rels)
+    changes = _starter_changes(target, rels)
+    apply_changes(target, changes)
+    return [change.path for change in changes]
 
 
-def _write_once(target: Path, replace: tuple[str, ...] = ()) -> list[str]:
-    """Write the files the user owns from then on: missing ones, and the ones to replace."""
+def _starter_changes(target: Path, replace: tuple[str, ...] = ()) -> list[Change]:
+    """Return the files the user owns once written: missing ones, and the ones to replace."""
     values = {"name": Kb.load(target).config.name}
-    written = []
-    for rel in WRITE_ONCE:
-        if rel in replace or not (target / rel).exists():
-            _write(target, rel, _fill((ASSETS / rel).read_text(encoding="utf-8"), values))
-            written.append(rel)
-    return written
+    return [
+        Change(rel, _read(target / rel), _fill((ASSETS / rel).read_text(encoding="utf-8"), values))
+        for rel in WRITE_ONCE
+        if rel in replace or not (target / rel).exists()
+    ]
 
 
 def _check_target(target: Path, rels: list[str], *, demo: bool) -> None:
@@ -319,16 +320,16 @@ def _blocked(target: Path, rel: str) -> bool:
     return (target / rel).is_dir() or any(p.exists() and not p.is_dir() for p in parents)
 
 
-def _merge_git_files(target: Path) -> list[str]:
-    """Merge keel's lines into .gitignore and .gitattributes; return the ones that changed."""
-    return [name for name in MERGED_FILES if _merge_lines(target, name)]
+def merged_changes(target: Path) -> list[Change]:
+    """Return .gitignore and .gitattributes with keel's lines merged in, when that changes them."""
+    changes = [_merge_lines(target, name) for name in MERGED_FILES]
+    return [change for change in changes if change.new != change.old]
 
 
-def _merge_lines(target: Path, name: str) -> bool:
+def _merge_lines(target: Path, name: str) -> Change:
     """Add keel's lines that an existing file lacks, and replace keel's own older lines."""
-    path = target / name
     # Bytes that are not UTF-8 pass through unchanged, and a CRLF file stays CRLF.
-    have = path.read_bytes().decode("utf-8", "surrogateescape") if path.exists() else ""
+    have = read_text(target / name)
     template = (ASSETS / name.removeprefix(".")).read_text(encoding="utf-8").splitlines()
     lines = _anchored(target, template)
     now = dict(zip(template, lines, strict=True))
@@ -336,11 +337,7 @@ def _merge_lines(target: Path, name: str) -> bool:
     kept = "".join(_replaced(line, old) for line in have.splitlines(keepends=True))
     present = set(kept.splitlines())
     missing = [line for line in lines if line.strip() and line not in present]
-    if not missing and kept == have:
-        return False
-    new = _append_lines(kept, missing) if missing else kept
-    path.write_bytes(new.encode("utf-8", "surrogateescape"))
-    return True
+    return Change(name, have, _append_lines(kept, missing) if missing else kept)
 
 
 # Lines keel 1.1.0 and older wrote, unanchored so data/ hid kb/docs/data/, and their new form.

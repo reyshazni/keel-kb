@@ -145,6 +145,38 @@ class InitTest(unittest.TestCase):
             check = [*git, "check-ignore", "kb/docs/data/a.md", "raw/a.log"]
             self.assertEqual(subprocess.run(check, capture_output=True, check=False).returncode, 1)
 
+    def test_upgrade_check_lists_every_file_upgrade_writes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "kb"
+            keel("init", str(home), "--mode", "local")
+            (home / ".gitignore").write_bytes(b"caf\xe9/\r\n")
+            (home / ".gitattributes").write_text("*.png binary\n")
+            (home / "AGENTS.local.md").unlink()
+            before = {p: p.read_bytes() for p in home.rglob("*") if p.is_file()}
+            code, out = keel("-C", str(home), "upgrade", "--check")
+            self.assertEqual(code, 1, out)
+            self.assertIn("3 managed files differ", out)
+            for rel in (".gitignore", ".gitattributes", "AGENTS.local.md"):
+                self.assertIn(f"+++ b/{rel}", out)
+            after = {p: p.read_bytes() for p in home.rglob("*") if p.is_file()}
+            self.assertEqual(after, before)
+            self.assertIn("updated 3 files", keel("-C", str(home), "upgrade")[1])
+            self.assertTrue((home / ".gitignore").read_bytes().startswith(b"caf\xe9/\r\n\r\n"))
+            code, out = keel("-C", str(home), "upgrade", "--check")
+            self.assertEqual(code, 0, out)
+
+    def test_doctor_reads_ignore_lines_below_kb_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "kb"
+            keel("init", str(home), "--mode", "local")
+            config = home / "keel.yaml"
+            config.write_text(config.read_text() + "kb_root: team\n")
+            (home / "team").mkdir()
+            (home / ".gitignore").unlink()
+            keel("-C", str(home), "upgrade")
+            out = keel("-C", str(home), "doctor")[1]
+            self.assertNotIn(".gitignore", out)
+
     def test_lint_names_notes_git_ignores(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp) / "kb"
