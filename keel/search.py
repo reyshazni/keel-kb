@@ -94,9 +94,7 @@ def search(
     *,
     include_inactive: bool = False,
 ) -> list[Hit]:
-    scope = Scope(domain, include_inactive)
-    with closing(_index(kb)) as index:
-        return _search(kb, query, n or kb.config.search.results, scope, index)
+    return search_many(kb, [query], n, domain, include_inactive=include_inactive)
 
 
 def _index(kb: Kb) -> SearchIndex:
