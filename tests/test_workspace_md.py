@@ -11,9 +11,10 @@ import unittest.mock
 from pathlib import Path
 
 from keel import cli, workspace
+from keel.errors import KeelError
 from keel.kb import Kb, today
-from keel.own.block import BEGIN, END, strip_block
-from keel.own.record import load_record, save_record
+from keel.own.block import BEGIN, END, block_body, strip_block
+from keel.own.record import RECORD, load_record, save_record
 
 
 def keel(*argv: str) -> tuple[int, str]:
@@ -61,7 +62,7 @@ class AgentsMdTest(unittest.TestCase):
         self.assertEqual(self.run_keel("workspace")[0], 0)
         text = self.md.read_text()
         self.assertTrue(text.startswith(BEGIN))
-        self.assertEqual(strip_block(text), "")
+        self.assertEqual(strip_block(text, "AGENTS.md"), "")
         self.assertEqual(self.backups(), [])
 
     def test_strip_block_gives_back_the_original(self) -> None:
@@ -70,7 +71,7 @@ class AgentsMdTest(unittest.TestCase):
             shutil.rmtree(self.root / ".keel", ignore_errors=True)
             self.md.write_text(original)
             self.assertEqual(self.run_keel("workspace")[0], 0)
-            self.assertEqual(strip_block(self.md.read_text()), original)
+            self.assertEqual(strip_block(self.md.read_text(), "AGENTS.md"), original)
 
     def test_later_runs_change_nothing_and_keep_rules_around_the_block(self) -> None:
         self.md.write_text("first\n")
@@ -92,7 +93,7 @@ class AgentsMdTest(unittest.TestCase):
         self.md.write_text(original)
         code, out = self.run_keel("workspace")
         self.assertEqual(code, 0, out)
-        self.assertEqual(strip_block(self.md.read_text()), original)
+        self.assertEqual(strip_block(self.md.read_text(), "AGENTS.md"), original)
 
     def test_deleted_block_comes_back_without_a_second_backup(self) -> None:
         self.md.write_text("mine\n")
@@ -121,7 +122,7 @@ class AgentsMdTest(unittest.TestCase):
         self.assertEqual(self.run_keel("workspace")[0], 0)
         text = self.md.read_text()
         self.assertNotIn("EDITED", text)
-        self.assertEqual(strip_block(text), "mine\nz\n")
+        self.assertEqual(strip_block(text, "AGENTS.md"), "mine\nz\n")
 
     def test_backup_never_overwrites_an_earlier_one(self) -> None:
         taken = self.root / self.stamp()
@@ -173,7 +174,7 @@ class AgentsMdTest(unittest.TestCase):
         self.assertEqual(self.run_keel("workspace")[0], 0)
         self.assertTrue(self.md.is_symlink())
         self.assertEqual(target.read_text().count(BEGIN), 1)
-        self.assertEqual(strip_block(target.read_text()), "shared\n")
+        self.assertEqual(strip_block(target.read_text(), "AGENTS.md"), "shared\n")
 
     def test_a_renamed_or_deleted_kb_folder_gives_the_workspace_to_the_next_kb(self) -> None:
         self.run_keel("workspace")
@@ -207,6 +208,36 @@ class AgentsMdTest(unittest.TestCase):
         self.assertTrue(seen)
         self.assertTrue(all(seen))
         self.assertIn("AGENTS.md", load_record(self.root).touched)  # type: ignore[union-attr]
+
+    def test_a_1_4_0_file_keeps_the_users_added_line_and_is_backed_up(self) -> None:
+        original = (
+            "<!-- Managed by keel. `keel workspace` writes this file from team-kb/keel.yaml. -->\n"
+            "# Workspace\nold keel text\n- my own rule\n"
+        )
+        self.md.write_text(original)
+        code, out = self.run_keel("workspace")
+        self.assertEqual(code, 0, out)
+        text = self.md.read_text()
+        self.assertTrue(text.startswith(original + "\n" + BEGIN + "\n"), text)
+        self.assertEqual((self.root / self.stamp()).read_bytes(), original.encode())
+        self.assertEqual(strip_block(text, "AGENTS.md"), original)
+
+    def test_block_body_gives_the_text_between_the_markers(self) -> None:
+        self.assertIsNone(block_body("mine\n", "AGENTS.md"))
+        self.run_keel("workspace")
+        body = block_body(self.md.read_text(), "AGENTS.md")
+        self.assertTrue(body and body.startswith("# Workspace") and "team-kb" in body)
+        self.assertEqual(block_body(f"{BEGIN}\r\na\r\nb\r\n{END}\r\n", "x"), "a\nb")
+
+    def test_a_record_that_is_broken_or_from_a_newer_keel_is_refused_by_name(self) -> None:
+        path = self.root / RECORD
+        path.parent.mkdir()
+        for text in ("{not json", '{"kb": "team-kb"}', '{"kb": "team-kb", "version": 2}'):
+            path.write_text(text)
+            with self.assertRaises(KeelError) as caught:
+                load_record(self.root)
+            self.assertIn("workspace.json", str(caught.exception))
+            self.assertEqual(self.run_keel("workspace")[0], 1)
 
     def test_a_block_added_to_user_text_leaves_one_note(self) -> None:
         self.md.write_text("mine\n")

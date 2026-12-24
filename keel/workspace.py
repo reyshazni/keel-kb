@@ -5,17 +5,16 @@ import re
 import shutil
 import subprocess
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from keel.agents import AGENTS, CLAUDE, agents_named
 from keel.errors import KeelError
-from keel.kb import CONFIG, Kb
+from keel.kb import CONFIG, Kb, today
 from keel.own.legacy import legacy_owner
 from keel.own.record import Record, load_record, save_record
 from keel.own.safeio import read_text
 from keel.project import (
-    ASSETS,
     Change,
     apply_changes,
     foreign_paths,
@@ -49,12 +48,6 @@ def repo_folder(url: str) -> str:
         msg = f"keel.yaml repos: cannot make a folder name from '{url}'"
         raise KeelError(msg)
     return name
-
-
-def _agents_body(kb: Kb, repos: list[str]) -> str:
-    rows = "\n".join(f"| `{repo}/` | Code repository, its own git |" for repo in repos)
-    text = (ASSETS / "workspace-AGENTS.md").read_text(encoding="utf-8")
-    return text.replace("{{kb}}", kb.home.name).replace("{{repos}}\n", rows + "\n" if rows else "")
 
 
 def _json(text: str, fix: Callable[[str], str], deny: tuple[str, ...] = ()) -> str:
@@ -95,14 +88,6 @@ def workspace_files(kb: Kb, agents: tuple[str, ...] | None = None) -> dict[str, 
     return files
 
 
-def _code_repos(kb: Kb) -> list[str]:
-    """Return the git repositories next to the KB folder, by folder name."""
-    root = kb.home.parent
-    return sorted(
-        p.parent.name for p in root.glob("*/.git") if p.parent != kb.home and p.parent.is_dir()
-    )
-
-
 def _claude_files(name: str, settings: str, hook: str) -> dict[str, str]:
     """Return CLAUDE.md and Claude Code settings that point into the KB folder."""
 
@@ -133,24 +118,24 @@ def _clone(root: Path, url: str) -> str:
     return dest.name
 
 
-def plan(kb: Kb) -> Plan:
+def plan(kb: Kb) -> tuple[Plan, Record]:
     """Return what `keel workspace` would change in the workspace folder. Writes nothing."""
     root = kb.home.parent
     record = load_record(root)
     if record:
         # Another KB can take over a workspace whose KB folder is gone: only the name changes.
-        record = replace(record, kb=kb.home.name)
+        record.kb = kb.home.name
     else:
         legacy = legacy_owner(read_text(root / "AGENTS.md")) == kb.home.name
         record = Record(kb=kb.home.name, legacy=legacy)
-    body = _agents_body(kb, _code_repos(kb))
-    first = md_plan(root, "AGENTS.md", body, record)
-    return replace(first, changes=[*first.changes, *_file_changes(kb)])
+    result = md_plan(kb, root, record)
+    result.changes += _file_changes(kb)
+    return result, record
 
 
 def pending(kb: Kb) -> list[Change]:
     """Return workspace files that differ, and keel's files for agents no longer configured."""
-    return plan(kb).changes
+    return plan(kb)[0].changes
 
 
 def _file_changes(kb: Kb) -> list[Change]:
@@ -200,12 +185,13 @@ def _repos(kb: Kb, *, check: bool) -> tuple[list[str], list[str]]:
     return cloned, skipped
 
 
-@dataclass(frozen=True)
+@dataclass
 class Run:
     cloned: list[str]
     changes: list[Change]
     skipped: list[str]
     notes: list[str]
+    backups: list[str] = field(default_factory=list)
 
 
 def workspace(kb: Kb, *, check: bool) -> Run:
@@ -213,16 +199,21 @@ def workspace(kb: Kb, *, check: bool) -> Run:
     _check_workspace(kb)
     plan(kb)  # stops on a broken block before anything is cloned
     cloned, skipped = _repos(kb, check=check)
-    run = plan(kb)
+    result, record = plan(kb)
     root = kb.home.parent
-    refuse_foreign(root, foreign_paths([c for c in run.changes if c.path != "AGENTS.md"]))
+    refuse_foreign(root, foreign_paths([c for c in result.changes if c.path != "AGENTS.md"]))
+    backups: list[Path] = []
     if not check:
-        backup_files(root, run.changes)
+        prior = load_record(root)
+        backups = backup_files(root, result.changes, f"{today():%Y%m%d}")
         # A crash after this save leaves `legacy` and `added` as they were, so the next run resumes.
-        save_record(root, replace(run.after, added=run.before.added, legacy=run.before.legacy))
-        apply_changes(root, run.changes)
-        save_record(root, replace(run.after, legacy=False))
-    return Run(cloned, run.changes, skipped, run.notes)
+        save_record(root, replace(record, added=prior.added if prior else {}))
+        apply_changes(root, result.changes)
+        record.legacy = False
+        save_record(root, record)
+    return Run(
+        cloned, result.changes, skipped, result.notes, [str(p.relative_to(root)) for p in backups]
+    )
 
 
 def _check_workspace(kb: Kb) -> None:

@@ -9,7 +9,7 @@ END = "<!-- END:keel -->"
 _FENCE = re.compile(r"^ {0,3}(```|~~~)")
 
 
-def find_block(text: str, name: str = "the file") -> tuple[int, int] | None:
+def find_block(text: str, name: str) -> tuple[int, int] | None:
     """Return the span of the block, from its first marker line to the end of its last one.
 
     A marker counts only alone on its line and outside a fenced code block. One marker
@@ -36,7 +36,7 @@ def _eol(text: str) -> str:
     return "\r\n" if "\r\n" in text else "\n"
 
 
-def put_block(text: str, body: str, name: str = "the file") -> str:
+def put_block(text: str, body: str, name: str) -> str:
     """Return text with the block holding body: replaced where it is, else added at the end."""
     eol = _eol(text)
     inner = body.strip("\n").replace("\n", eol)
@@ -47,7 +47,7 @@ def put_block(text: str, body: str, name: str = "the file") -> str:
     return text + eol + block if text else block
 
 
-def strip_block(text: str, name: str = "the file") -> str:
+def strip_block(text: str, name: str) -> str:
     """Return text without the block, and without the one EOL that keel put before it."""
     span = find_block(text, name)
     if not span:
@@ -56,3 +56,12 @@ def strip_block(text: str, name: str = "the file") -> str:
     if head:
         head = head.removesuffix(_eol(text))
     return head + text[span[1] :]
+
+
+def block_body(text: str, name: str) -> str | None:
+    """Return what is between the markers, with LF line ends, or None when there is no block."""
+    span = find_block(text, name)
+    if not span:
+        return None
+    inner = "".join(text[span[0] : span[1]].splitlines(keepends=True)[1:-1])
+    return inner.replace("\r\n", "\n").removesuffix("\n")

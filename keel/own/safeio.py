@@ -1,7 +1,6 @@
 """Read and write a user's file without losing bytes, its mode, or its link."""
 
 import contextlib
-import datetime as dt
 import os
 import tempfile
 from pathlib import Path
@@ -43,9 +42,9 @@ def write_text(path: Path, text: str) -> None:
         raise KeelError(msg) from err
 
 
-def backup(path: Path) -> Path:
-    """Copy the file to <name>.keel-backup-YYYYMMDD, with -2, -3 when taken. Never overwrite."""
-    stem = f"{path.name}.keel-backup-{dt.datetime.now(dt.UTC).astimezone():%Y%m%d}"
+def backup(path: Path, day: str) -> Path:
+    """Copy the file to <name>.keel-backup-<day>, with -2, -3 when taken. Never overwrite."""
+    stem = f"{path.name}.keel-backup-{day}"
     data, mode = path.read_bytes(), path.stat().st_mode & 0o7777
     for n in range(1, 1000):
         dest = path.with_name(stem if n == 1 else f"{stem}-{n}")
