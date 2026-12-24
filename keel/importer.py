@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from functools import cache, cached_property
 from pathlib import Path
 
-from keel.frontmatter import Meta, as_list, parse_frontmatter
+from keel.frontmatter import Meta, as_list, inline_list, parse_frontmatter
 from keel.ingest import check_domain, copy_new, manifest_add, sha256, upgrade_manifest
 from keel.kb import Kb, today
 from keel.pii import KEYCHAIN_HINT, Finding
@@ -529,7 +529,7 @@ def _first_sentence(body: str) -> str:
 def _render(meta: Meta, body: str) -> str:
     def value(v: str | list[str]) -> str:
         if isinstance(v, list):
-            return "[" + ", ".join(v) + "]"
+            return inline_list(v)
         text = str(v).replace("\n", " ")
         return f'"{text}"' if ":" in text or text.startswith(("[", "#")) else text
 

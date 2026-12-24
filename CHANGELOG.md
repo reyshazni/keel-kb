@@ -19,6 +19,7 @@ Your own text in the workspace `AGENTS.md` and `CLAUDE.md` now stays. Run `keel 
 - A file counts as keel's own only when a line starts with the `Managed by keel.` comment. The words in the middle of your text no longer make keel replace the file.
 - A link to a file outside the workspace: keel writes its block or entries through the link and prints a note. If you remove an agent, keel leaves that file as it is and prints a note to remove keel's part by hand if no other workspace uses it.
 - Limit: two workspaces that link `AGENTS.md` or `CLAUDE.md` to one outside file replace each other's block on each run. keel prints a note and does not refuse. A shared settings file holds the entries of both.
+- A comma inside a quoted list value no longer splits it: `["a, b", c]` is two values. `keel import`, `keel ingest`, and `keel migrate` quote a list value that holds a comma. Before, `keel import` broke one source into several.
 
 ## 1.4.0 (2026-12-16)
 
