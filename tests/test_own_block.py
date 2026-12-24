@@ -141,11 +141,32 @@ class BlockTest(unittest.TestCase):
         text = f"````\n- ```sh\n{BEGIN}\nx\n{END}\n````\n"
         self.assertIsNone(find_block(text, NAME))
 
-    def test_a_fence_a_list_item_opens_and_never_closes_raises_on_put(self) -> None:
-        for text in ("1. ```sh\n   npm test\n", f"- ~~~\n  {BEGIN}\n"):
-            with self.assertRaises(KeelError, msg=repr(text)) as caught:
-                put_block(text, "x", NAME)
-            self.assertIn(NAME, str(caught.exception))
+    def test_a_list_item_fence_never_closed_gets_the_block_added_unindented(self) -> None:
+        for text in ("1. ```sh\n   npm test\n", f"- ~~~\n  {BEGIN}\n", "- ```sh\n  make"):
+            with self.subTest(text=text):
+                out = put_block(text, "x", NAME)
+                self.assertEqual(out, f"{text}\n{BEGIN}\nx\n{END}\n")
+                self.assertEqual(strip_block(out, NAME), text)
+
+    def test_a_list_item_fence_ends_with_the_item_and_the_next_line_is_normal_text(self) -> None:
+        mine = "- ```sh\n  make\n\n## Rules\nBe nice\n"
+        out = put_block(mine, "x", NAME)
+        self.assertEqual(out, f"{mine}\n{BEGIN}\nx\n{END}\n")
+        self.assertEqual(strip_block(out, NAME), mine)
+        above = f"{mine}{BLOCK}"
+        self.assertEqual(find_block(above, NAME), (len(mine), len(above)))
+
+    def test_the_line_that_ends_a_list_item_fence_can_open_a_fence(self) -> None:
+        text = f"- ```sh\n  make\n~~~\n{BEGIN}\nx\n{END}\n~~~\n"
+        self.assertIsNone(find_block(text, NAME))
+        self.assertEqual(strip_block(put_block(text, "y", NAME), NAME), text)
+
+    def test_a_fence_outside_a_list_indented_three_is_not_closed_by_five_spaces(self) -> None:
+        for fence in ("```", "~~~"):
+            text = f"   {fence}md\n     {fence}\n{BEGIN}\nx\n{END}\n   {fence}\n"
+            with self.subTest(fence=fence):
+                self.assertIsNone(find_block(text, NAME))
+                self.assertEqual(strip_block(put_block(text, "y", NAME), NAME), text)
 
     def test_a_marker_with_spaces_or_tabs_around_it_counts(self) -> None:
         text = f"x\n  {BEGIN} \t\nbody\n\t{END}  \n"

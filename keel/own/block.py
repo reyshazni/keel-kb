@@ -21,8 +21,11 @@ def _marker(line: str) -> str:
     return line.strip("\r\n").strip(" \t")
 
 
-def _fence_after(fence: tuple[str, int] | None, line: str) -> tuple[str, int] | None:
-    """Return the open fence (mark, widest closing indent) once line is read, None if none is."""
+_Fence = tuple[str, int, int | None]  # Mark, widest closing indent, list item content indent.
+
+
+def _fence_after(fence: _Fence | None, line: str) -> _Fence | None:
+    """Return the open fence once line is read, None if none is."""
     line = line.expandtabs(4)  # Tabs count as columns to the next stop of four, as in CommonMark.
     if fence:
         found = _CLOSE.match(line.rstrip("\r\n"))
@@ -32,17 +35,25 @@ def _fence_after(fence: tuple[str, int] | None, line: str) -> tuple[str, int] | 
     found = _OPEN.match(line)
     if not found or (found[2][0] == "`" and "`" in line[found.end() :]):
         return None
-    return found[2], 3 + len(found[0]) - len(found[2])
+    content = len(found[0]) - len(found[2]) if found[1] else None
+    return found[2], 3 + (content or 0), content
 
 
-def _walk(text: str) -> Iterator[tuple[int, str, bool, tuple[str, int] | None]]:
+def _walk(text: str) -> Iterator[tuple[int, str, bool, _Fence | None]]:
     """Yield (offset, line, outside, fence open after the line); outside is false on fence lines."""
     fence, offset = None, 0
     for line in _lines(text):
-        was_fenced = fence
-        fence = _fence_after(fence, line)
-        yield offset, line, not was_fenced and not fence, fence
-        offset += len(line)
+        after = _fence_after(fence, line)
+        if fence and fence[2] and after and _item_ended(fence[2], line):
+            fence, after = None, _fence_after(None, line)  # The list item ended: read it as text.
+        yield offset, line, not fence and not after, after
+        fence, offset = after, offset + len(line)
+
+
+def _item_ended(content: int, line: str) -> bool:
+    """Return whether line is not blank and sits left of the list item content."""
+    line = line.expandtabs(4)
+    return bool(line.strip()) and len(line) - len(line.lstrip(" ")) < content
 
 
 def unfenced_lines(text: str) -> list[str]:
@@ -59,7 +70,7 @@ def _scan(text: str) -> tuple[list[int], list[int], bool]:
             begins.append(offset + (1 if offset == 0 and line.startswith("\ufeff") else 0))
         elif outside and mark == END:
             ends.append(offset + len(line))
-    return begins, ends, bool(rows) and rows[-1][3] is not None
+    return begins, ends, bool(rows) and rows[-1][3] is not None and rows[-1][3][2] is None
 
 
 def find_block(text: str, name: str) -> tuple[int, int] | None:
