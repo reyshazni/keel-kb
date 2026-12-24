@@ -156,8 +156,11 @@ class IndexEdgeTest(TempKb):
         self.keel("move", "ops-a", "--domain", "hr")
         folder = self.home / "kb" / "docs" / "hr"
         self.assertTrue((folder / "INDEX.md").is_file())
+        copy = folder / "INDEX-notes.md"
+        copy.write_text((folder / "INDEX.md").read_text() + "My own line.\n")
         self.keel("move", "ops-a", "--domain", "ops")
         self.assertFalse((folder / "INDEX.md").exists())
+        self.assertTrue(copy.is_file())
         (folder / "INDEX.md").write_text("Written by a person.\n")
         self.keel("index")
         self.assertTrue((folder / "INDEX.md").is_file())
@@ -196,6 +199,12 @@ class GraphEdgeTest(TempKb):
         data = graph_view.page_data(Kb.load(self.home))
         self.assertEqual({n["id"] for n in data["nodes"]}, {"ops-a", "ops-b", "glossary"})
         self.assertEqual(data["links"], [])
+
+    def test_a_link_after_a_nested_fence_makes_an_edge(self) -> None:
+        self.note("ops-a", "````md\n```\n````\n\n[[ops-b]]\n\n```sh\nls\n```\n")
+        self.note("ops-b", "B.")
+        links = graph_view.page_data(Kb.load(self.home))["links"]
+        self.assertEqual([(x["source"], x["target"]) for x in links], [("ops-a", "ops-b")])
 
     def test_live_view_serves_the_page_and_a_version_that_follows_edits(self) -> None:
         note = self.note("ops-a", "First.")

@@ -15,7 +15,6 @@ from keel.graph import RELATIONS, WIKILINK
 from keel.ingest import sha256
 from keel.kb import (
     CLASSIFICATIONS,
-    CODE_BLOCK,
     DATE,
     EXTERNAL_SOURCE,
     PINNED_REPO,
@@ -66,6 +65,7 @@ KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 TODO = re.compile(r"\bTODO\b")
 FOOTNOTE_DEF = re.compile(r"^\[\^([^\]]+)\]:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 FOOTNOTE_REF = re.compile(r"\[\^([^\]]+)\](?!:)")
+CODE_BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 RAW_SKIP = frozenset({"MANIFEST.csv", ".gitkeep"})
 _CODE_PREVIEW_CHARS = 60
 

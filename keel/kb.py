@@ -17,6 +17,7 @@ from keel.agents import AGENTS
 from keel.errors import KeelError
 from keel.frontmatter import Meta, as_list, parse_frontmatter
 from keel.pii import ACTIONS, MASK_STYLES, Finding, Level, Masking, PiiScanner, load_pii
+from keel.text import unfenced_lines
 
 PACKAGE = Path(__file__).resolve().parent
 CONFIG = "keel.yaml"
@@ -33,7 +34,6 @@ EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:|repo:)")
 # A file in a git repository at one commit: repo:<remote>@<sha, 40 or 64 hex>:<path>[#L10-L20].
 PINNED_REPO = re.compile(r"^repo:\S+@(?:[0-9a-f]{40}|[0-9a-f]{64}):[^\s#]+(#L\d+(-L\d+)?)?$")
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
-CODE_BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
 _INLINE_CODE = re.compile(r"`[^`\n]*`")
 _META_CHARS = re.compile(r"[:#\[\]{},\"'`]")
 _NAME_CHARS = 60
@@ -314,7 +314,8 @@ class Doc:
     @cached_property
     def prose(self) -> str:
         """The body without code, where links and footnotes are only examples."""
-        return _INLINE_CODE.sub("", CODE_BLOCK.sub("", self.body))
+        lines = (line for _, line in unfenced_lines(self.body.splitlines()))
+        return _INLINE_CODE.sub("", "\n".join(lines))
 
     def field(self, key: str, default: str = "") -> str:
         """One frontmatter value as text, a list reads as its comma-joined items."""
