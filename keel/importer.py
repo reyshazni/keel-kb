@@ -38,6 +38,7 @@ KEPT = frozenset({"title", "summary", "type", "status", "aliases", "sources", *R
 WIKILINK = re.compile(r"(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 CLAIM_TAG = re.compile(r"\(conf [0-9.]+, src: ([^,()]+), (\d{4}-\d{2}-\d{2})\)")
 URL = re.compile(r"^https?://")
+_RULE = re.compile(r"^---[ \t]*$", re.MULTILINE)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s")
 MAX_REPORT_ROWS = 40
 
@@ -512,10 +513,15 @@ def _keep_unknown_fields(meta: Meta, new: Meta) -> None:
 
 
 def _read(path: Path) -> tuple[str, Meta, str]:
-    """Return a wiki page's text, frontmatter, and body."""
+    """Return a wiki page's text, frontmatter, and body; text above the frontmatter stays."""
     text = path.read_text(encoding="utf-8", errors="replace").lstrip("﻿")
-    meta, body, _ = parse_frontmatter(text[text.find("---") :] if "---" in text[:200] else text)
-    return text, meta, body
+    rule = _RULE.search(text[:200])
+    start = rule.start() if rule else 0
+    meta, body, _ = parse_frontmatter(text[start:])
+    # Below other text, a block with no field keel knows is prose between two horizontal rules.
+    if not meta or (start and not meta.keys() & {"id", *KEPT}):
+        return text, {}, text
+    return text, meta, text[:start] + body
 
 
 def _first_sentence(body: str) -> str:

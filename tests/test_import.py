@@ -109,6 +109,16 @@ class ImportTest(unittest.TestCase):
                 meta, _, _ = parse_frontmatter(f"---\nk: {raw}\n---\n")
                 self.assertEqual(meta["k"], want)
 
+    def test_a_horizontal_rule_is_not_frontmatter(self) -> None:
+        ruled = "# Rules\n\nIntro.\n\n---\n\nNote: middle.\nMore.\n\n---\n\nEnd.\n"
+        (self.wiki / "concepts" / "rules.md").write_text(ruled)
+        late = "<!-- moved here -->\n---\ntitle: Late\n---\n\nBody.\n"
+        (self.wiki / "concepts" / "late.md").write_text(late)
+        pages = {p.doc_id: p for p in self.importer().plan.pages}
+        self.assertEqual(pages["rules"].body.strip(), ruled.strip())
+        self.assertEqual(pages["late"].meta["title"], "Late")
+        self.assertIn("<!-- moved here -->", pages["late"].body)
+
     def test_plan_reports_every_loss(self) -> None:
         plan = self.importer().plan
         self.assertEqual(sorted(p.doc_id for p in plan.pages), ["ledger", "payments-api"])
