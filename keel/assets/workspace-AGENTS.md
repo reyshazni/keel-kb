@@ -11,4 +11,6 @@ Start your agent in this folder. It holds one knowledge base and the team's code
 - Run git for the KB inside it: `git -C {{kb}} status`.
 - Before you change code in a repository, read its `AGENTS.md`, `CLAUDE.md`, or `README.md`, and follow it.
 - Run git inside each repository: `git -C <folder> status`.
-- If a rule in this file outside this block conflicts with a rule in this block, ask the user before you follow either one.
+- If a rule outside this block conflicts with a rule in `{{kb}}/AGENTS.md`, ask the user before you follow either one. Name both rules, say why keel needs its rule (see "Why keel's rules exist" in `{{kb}}/AGENTS.md`), and ask which to follow.
+- After the user picks, propose the edit that removes the conflict. Change the user's rule only after the user says yes.
+- If a user rule needs a write that the guard blocks, say that keel blocks it. Do not work around the guard.
