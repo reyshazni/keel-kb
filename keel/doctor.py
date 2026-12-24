@@ -31,6 +31,7 @@ from keel.lint import lint, read_manifest
 from keel.pii import load_pii
 from keel.search import search
 from keel.text import plural
+from keel.wsplan.checks import findings
 
 TIMEOUT = 5
 KEEL_HOOK = "hook pre-tool"  # keel's hook command ends with this; a user hook may come first
@@ -281,16 +282,14 @@ def _keel_commands(node: object) -> list[str]:
 
 
 def _hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
-    _probe(report, kb, agent, kb.home, kb.home)
+    _probe(report, kb, agent, kb.home)
 
 
 def _workspace_hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
-    _probe(report, kb, agent, kb.home.parent, kb.home.parent, workspace=True)
+    _probe(report, kb, agent, kb.home.parent, workspace=True)
 
 
-def _probe(  # noqa: PLR0913 - one probe for both copies of a hook file
-    report: Report, kb: Kb, agent: Agent, base: Path, event_cwd: Path, *, workspace: bool = False
-) -> None:
+def _probe(report: Report, kb: Kb, agent: Agent, base: Path, *, workspace: bool = False) -> None:
     """Run keel's hook command from the hook file at `base` on a fake write to the KB's raw/."""
     path = base / agent.hook_file
     name = agent.name
@@ -310,7 +309,7 @@ def _probe(  # noqa: PLR0913 - one probe for both copies of a hook file
     # The event names the KB from where the agent runs: a bare raw/ is outside it in a workspace.
     probe = PROBE if not workspace else f"{kb.home.name}/{PROBE}"
     event = json.dumps(
-        {**json.loads(json.dumps(agent.probe).replace(PROBE, probe)), "cwd": str(event_cwd)}
+        {**json.loads(json.dumps(agent.probe).replace(PROBE, probe)), "cwd": str(base)}
     )
     cwd = path.parent if agent.hook_in_hook_folder else base
     code, out = _run("sh", "-c", commands[0], cwd=cwd, stdin=event)
@@ -336,11 +335,19 @@ def _workspace(report: Report, kb: Kb) -> None:
         report.fact("workspace", "not set up (fine for a personal KB)")
         return
     report.fact("workspace", "set up")
-    pending = workspace.pending(kb)
+    failed = False
+    try:
+        pending = workspace.pending(kb)
+    except KeelError as exc:
+        pending, failed = [], True
+        report.check("fail", "workspace", str(exc), "fix the file, then run keel workspace")
     if pending:
         report.check(
             "warn", "workspace", f"{len(pending)} team folder files differ", "keel workspace"
         )
+    problems = findings(kb)
+    for text, fix in problems:
+        report.check("warn", "workspace", text, fix)
     root = kb.home.parent
     missing = [
         u for u in kb.config.repos if not (root / workspace.repo_folder(u) / ".git").exists()
@@ -349,7 +356,7 @@ def _workspace(report: Report, kb: Kb) -> None:
         report.check(
             "warn", "workspace", f"{len(missing)} repos in repos: are not cloned", "keel workspace"
         )
-    if not pending and not missing:
+    if not pending and not missing and not problems and not failed:
         report.check("ok", "workspace", "team folder matches keel.yaml")
 
 
