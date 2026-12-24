@@ -343,3 +343,94 @@ class LegacySettingsTest(unittest.TestCase):
         owned2, extra2 = adopt({**keels, "env": {"A": "1"}}, [template, retired])
         self.assertTrue(extra2)
         self.assertEqual(owned2, owned)
+
+
+SHARED_FILES = {CLAUDE: V14_CLAUDE, CODEX: V14_CODEX, AGY: V14_AGY}
+
+
+def kb_entries(settings: dict[str, Any], name: str) -> dict[str, Any]:
+    """Return settings with team-kb replaced by the KB folder name."""
+    data: dict[str, Any] = json.loads(json.dumps(settings).replace("team-kb", name))
+    return data
+
+
+class SharedSettingsTest(unittest.TestCase):
+    """Two 1.4.0 workspaces link their agent settings files to one file outside both."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        self.homes = {n: self.base / f"{n}-workspace" / n for n in ("a-kb", "b-kb")}
+        for name, home in self.homes.items():
+            keel("init", str(home), "--mode", "local")
+            marker = MARKER.replace("team-kb", name)
+            (home.parent / "AGENTS.md").write_text(marker)
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def link(self, name: str, first: str) -> None:
+        """Point the agent settings files of workspace name at the shared files."""
+        for rel, v14 in SHARED_FILES.items():
+            shared = self.base / "shared" / rel
+            if not shared.exists():
+                shared.parent.mkdir(parents=True, exist_ok=True)
+                shared.write_text(json.dumps(kb_entries(v14, first), indent=2) + "\n")
+            path = self.homes[name].parent / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.symlink_to(shared)
+
+    def upgrade(self, name: str) -> None:
+        workspace.workspace(Kb.load(self.homes[name]), check=False)
+
+    def assert_both(self) -> None:
+        for rel in SHARED_FILES:
+            text = (self.base / "shared" / rel).read_text()
+            for name in self.homes:
+                self.assertIn(f"keel -C {name} hook pre-tool", text, rel)
+        deny = json.loads((self.base / "shared" / CLAUDE).read_text())["permissions"]["deny"]
+        for name in self.homes:
+            self.assertIn(f"Edit(/{name}/raw/**)", deny)
+
+    def both_workspaces(self, order: tuple[str, str]) -> None:
+        for name in self.homes:
+            self.link(name, order[0])
+        for name in order:
+            self.upgrade(name)
+
+    def test_both_workspaces_keep_their_entries_in_either_upgrade_order(self) -> None:
+        for order in (("a-kb", "b-kb"), ("b-kb", "a-kb")):
+            with self.subTest(order=order):
+                self.tearDown()
+                self.setUp()
+                self.both_workspaces(order)
+                self.assert_both()
+
+    def test_a_workspace_that_drops_and_regains_claude_leaves_the_other_entries(self) -> None:
+        self.both_workspaces(("a-kb", "b-kb"))
+        with (self.homes["a-kb"] / "keel.yaml").open("a") as f:
+            f.write("agents: [codex, antigravity]\n")
+        self.upgrade("a-kb")
+        self.assert_both()
+        text = (
+            (self.homes["a-kb"] / "keel.yaml")
+            .read_text()
+            .replace("agents: [codex, antigravity]\n", "")
+        )
+        (self.homes["a-kb"] / "keel.yaml").write_text(text)
+        self.upgrade("a-kb")
+        self.assert_both()
+
+    def test_a_linked_markdown_file_that_names_another_kb_does_not_adopt_its_entries(self) -> None:
+        self.both_workspaces(("a-kb", "b-kb"))
+        outside = self.base / "shared" / "AGENTS.md"
+        outside.write_text(MARKER.replace("team-kb", "b-kb"))
+        agents = self.homes["a-kb"].parent / "AGENTS.md"
+        agents.unlink()
+        agents.symlink_to(outside)
+        record = load_record(self.homes["a-kb"].parent)
+        assert record is not None
+        record.legacy = True
+        save_record(self.homes["a-kb"].parent, record)
+        self.upgrade("a-kb")
+        self.assert_both()

@@ -92,7 +92,10 @@ def _owned(rel: str, record: Record) -> list[dict[str, Any]]:
 
 def _legacy_templates(kb: Kb, root: Path, agent: Agent, text: str) -> list[dict[str, Any]]:
     """Return what keel 1.4.0 wrote for this file, under the current KB name and any old one."""
-    names = {kb.home.name} | legacy_names(root, text)
+    # A file or link that leaves the workspace can hold another workspace's name and guard.
+    mds = [read_text(root / n) for n in ("AGENTS.md", "CLAUDE.md") if not outside_link(root, n)]
+    shared = outside_link(root, agent.hook_file)
+    names = {kb.home.name} | legacy_names(mds, "" if shared else text)
     return [_template(kb, agent, n) for n in sorted(names)] + [RETIRED.get(agent.hook_file, {})]
 
 
