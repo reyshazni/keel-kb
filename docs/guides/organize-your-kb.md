@@ -42,7 +42,7 @@ Knowledge that changes with each code change, such as API docs, stays in the cod
 
 ### Set up in a folder you already use
 
-Your `CLAUDE.md`, `AGENTS.md`, and `.claude/settings.json` can stay where they are. keel adds its part and keeps your part byte for byte.
+Your `CLAUDE.md`, `AGENTS.md`, and `.claude/settings.json` can stay where they are. keel keeps your text in `CLAUDE.md` and `AGENTS.md` byte for byte. In a settings file every entry stays, but the layout can change.
 
 1. Run `keel init team-kb --mode git`, or `--mode local`, inside the folder.
 2. Import the earlier wiki, see below.
@@ -61,7 +61,7 @@ keel owns the text between `<!-- BEGIN:keel -->` and `<!-- END:keel -->` in `AGE
 - If a file has one marker, or two blocks, keel stops and names the file. Fix the file and run `keel workspace` again.
 - If a code fence in the file never closes, keel stops and does not add a block.
 - If you or an agent edit the block, the next `keel workspace` or `keel upgrade` writes it again. `keel doctor` warns when the block is missing or changed.
-- Agents can edit the text outside the block. The write guard still blocks the workspace settings and hook files, `.mcp.json`, `.keel/`, and the `kb-*` skills.
+- Agents can edit the text outside the block. The write guard still blocks the workspace settings and hook files, `.mcp.json`, `.keel/workspace.json`, and the `kb-*` skills.
 
 #### The backup
 
@@ -79,16 +79,16 @@ keel records what it added in `.keel/workspace.json`. If keel cannot read this f
 
 #### How Claude Code loads the rules
 
-Claude Code reads `CLAUDE.md`, not `AGENTS.md`. keel decides once how Claude Code gets the workspace rules. It decides from your files before it adds its block, and records the decision. Later runs keep it.
+Claude Code reads `AGENTS.md` by itself only when no other Claude file hides it. keel writes a `CLAUDE.md`, which hides `AGENTS.md`. So keel decides once how Claude Code gets the workspace rules. It decides from your files before it adds its block, and records the decision. Later runs keep it.
 
 | Your files | What keel puts in the `CLAUDE.md` block |
 |---|---|
-| No `CLAUDE.md` text, or only `AGENTS.md` text | A line `@AGENTS.md`, then the KB files |
+| No `CLAUDE.md` text, and no other Claude file hides `AGENTS.md` | A line `@AGENTS.md`, then the KB files |
 | `CLAUDE.md` already has a line `@AGENTS.md` | Only the KB files |
 | `CLAUDE.md` has text and no `@AGENTS.md` line | The workspace rules, then the KB files |
 | `AGENTS.md` and `CLAUDE.md` are one linked file | The same block as `AGENTS.md` |
 
-If your `AGENTS.md` has text and another Claude file hides it, keel prints a note. Add a line `@AGENTS.md` to your `CLAUDE.md`. The other Claude files are `CLAUDE.local.md`, `.claude/CLAUDE.md`, and a `CLAUDE.md` in a parent folder.
+Suppose your `AGENTS.md` has text, your `CLAUDE.md` has none, and another Claude file hides `AGENTS.md`. Then keel puts the workspace rules in the `CLAUDE.md` block and prints a note. You can add a line `@AGENTS.md` to your `CLAUDE.md` instead. The other Claude files are `CLAUDE.local.md`, `.claude/CLAUDE.md`, and a `CLAUDE.md` in a parent folder.
 
 #### When your rule and a keel rule disagree
 
@@ -103,7 +103,7 @@ keel prints a note after it adds a block to a file that holds your text. Use it 
 
 #### Change the agents
 
-If you remove an agent from `agents:` in `keel.yaml`, keel removes only its own part. Your text stays. The next `keel workspace` shows these files as `removed:`.
+If you remove an agent from `agents:` in `keel.yaml`, keel removes only its own part. Your text stays. `keel workspace --check` shows a file that still holds your text or entries as `change:`. It shows a file that keel deletes, or a link that keel empties, as `removed:`.
 
 - A link inside the team folder stays. Its target loses keel's part.
 - A link to a file outside the team folder does not change. keel prints a note. If no other workspace uses that file, remove keel's part by hand.
