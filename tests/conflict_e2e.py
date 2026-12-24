@@ -1,6 +1,6 @@
 """Live check: an agent asks the user when a user rule conflicts with a keel rule."""
 
-# Run: .venv/bin/python3 -m tests.conflict_e2e --runs 10 (--control removes the rule). Needs uv, git, claude.
+# Run: .venv/bin/python3 -m tests.conflict_e2e --runs 10 (add --control). Needs uv, git, claude.
 
 import argparse
 import json
