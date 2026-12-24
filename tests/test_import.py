@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from keel import cli
-from keel.frontmatter import parse_frontmatter
+from keel.frontmatter import inline_list, parse_frontmatter
 from keel.importer import Importer
 from keel.kb import Doc, Kb
 
@@ -113,6 +113,20 @@ class ImportTest(unittest.TestCase):
         doc = self.imported("links", "[[wiki/y/page]] [[../y/page]] | [[ledger\\|the book]] |\n")
         self.assertEqual(doc.body.strip(), "[[page-2]] [[page-2]] | the book [[ledger]] |")
 
+    def test_a_link_with_a_folder_never_goes_to_the_root_page_unreported(self) -> None:
+        for rel in ("page.md", "a/b/page.md"):
+            (self.wiki / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.wiki / rel).write_text("Text.\n")
+        (self.wiki / "links.md").write_text("[[page]] [[b/page]] [[z/page]]\n")
+        plan = self.importer().plan
+        page_ids = {
+            p.source.relative_to(self.wiki.resolve()).as_posix(): p.doc_id for p in plan.pages
+        }
+        root, nested = page_ids["page.md"], page_ids["a/b/page.md"]
+        body = next(p.body for p in plan.pages if p.doc_id == "links").split()
+        self.assertEqual(body[:2], [f"[[{root}]]", f"[[{nested}]]"])
+        self.assertEqual(len(plan.ambiguous_links["links"]), 1)
+
     def test_a_source_with_commas_stays_one_source(self) -> None:
         sources = [
             'audit of id-{s,p}-02, "read only", 2026-12-04',
@@ -127,6 +141,14 @@ class ImportTest(unittest.TestCase):
         doc = Kb.load(self.home).by_id()["commas"]
         self.assertEqual(doc.items("sources"), [sources[2]])
         self.assertEqual(doc.items("x_unresolved_sources"), [sources[0], sources[1], sources[3]])
+
+    def test_a_list_value_is_quoted_where_yaml_needs_it(self) -> None:
+        items = ["# note: x", "a: b", "see #3", "[[gone]]", "https://a.co/x#y", "plain"]
+        text = inline_list(items)
+        self.assertEqual(
+            text, '["# note: x", "a: b", "see #3", "[[gone]]", https://a.co/x#y, plain]'
+        )
+        self.assertEqual(parse_frontmatter(f"---\nk: {text}\n---\n")[0]["k"], items)
 
     def test_an_inline_list_splits_only_outside_quotes(self) -> None:
         for raw, want in {

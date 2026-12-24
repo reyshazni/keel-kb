@@ -11,6 +11,8 @@ _CHILD = re.compile(r"^\s+([A-Za-z_][\w-]*):\s*(.*)$")
 _QUOTED = 2
 # One item of an inline list: quoted, where a comma is text and '' is one quote, or up to a comma.
 _INLINE_ITEM = re.compile(r"""\s*("[^"]*"|'(?:[^']|'')*'|[^,]*)\s*(?:,|$)""")
+# What YAML reads as more than plain text inside an inline list.
+_NEEDS_QUOTES = re.compile(r"""^["'#&*!|>%@`]|[,\[\]{}]|:(\s|$)|\s#""")
 
 
 def _scalar(value: str) -> str:
@@ -28,8 +30,8 @@ def _value(raw: str) -> str | list[str]:
 
 
 def inline_list(items: Iterable[str]) -> str:
-    """Write items as `[a, b]`, quoted where a comma or a leading quote would change them."""
-    return "[" + ", ".join(_quoted(i) if "," in i or i[:1] in "\"'" else i for i in items) + "]"
+    """Write items as `[a, b]`, quoted where YAML would read them as something else."""
+    return "[" + ", ".join(_quoted(i) if _NEEDS_QUOTES.search(i) else i for i in items) + "]"
 
 
 def _quoted(item: str) -> str:

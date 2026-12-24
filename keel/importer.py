@@ -470,11 +470,15 @@ class Importer:
         return found[0]
 
     def _fitting(self, path: str) -> list[str]:
-        """Return the pages a link path fits: the longest one it ends with, else by its folders."""
+        """Return the pages a link path fits, by whole path, then part of it, then name."""
+        if path in self.ids:
+            return [path]
         same_name = self.paths_by_name.get(path.rpartition("/")[2], [])
-        if inside := [p for p in same_name if f"/{path}".endswith(f"/{p}")]:
-            return [max(inside, key=len)]
-        return [p for p in same_name if p.endswith(f"/{path}")] or same_name
+        if below := [p for p in same_name if p.endswith(f"/{path}")]:
+            return below
+        # The link starts above the wiki, or with ../. A page at the top fits every such link.
+        above = [p for p in same_name if "/" in p and path.endswith(f"/{p}")]
+        return [max(above, key=len)] if above else same_name
 
     def apply(self, *, skip_blocked: bool) -> list[str]:
         """Write raw files, history, and pages; never overwrite a doc that differs."""
