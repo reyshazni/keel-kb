@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from collections.abc import Iterator
 from functools import lru_cache
 
 _CJK_RANGES = "\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
@@ -65,18 +66,32 @@ def word_pattern(word: str, flags: int = 0) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w){re.escape(word)}(?!\w)", flags)
 
 
-_FENCE = re.compile(r"^ {0,3}(```|~~~)")
+# A fence and the text after it. Backticks in that text make it inline code, not a fence.
+_FENCE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})(.*)$")
+
+
+def unfenced_lines(lines: list[str]) -> Iterator[tuple[int, str]]:
+    """Yield (line number, line) outside fenced code blocks, fence lines excluded."""
+    fence = ""
+    for number, line in enumerate(lines, 1):
+        match = _FENCE.match(line)
+        if fence:
+            # Only the same mark, as long or longer and with no text after it, closes a fence.
+            if match and match[1].startswith(fence) and not match[2].strip():
+                fence = ""
+        elif match:
+            fence = match[1]
+        else:
+            yield number, line
 
 
 def conflict_marker_lines(text: str) -> list[int]:
     """Line numbers of git conflict markers outside fenced code blocks."""
-    found, fence = [], None
-    for number, line in enumerate(text.splitlines(), 1):
-        if match := _FENCE.match(line):
-            fence = None if fence == match[1] else fence or match[1]
-        elif fence is None and (line.startswith(("<<<<<<< ", ">>>>>>> ")) or line == "======="):
-            found.append(number)
-    return found
+    return [
+        number
+        for number, line in unfenced_lines(text.splitlines())
+        if line.startswith(("<<<<<<< ", ">>>>>>> ")) or line == "======="
+    ]
 
 
 def slugify(text: str) -> str:

@@ -29,7 +29,7 @@ from keel.propose import propose
 from keel.scaffold import new_doc
 from keel.search import Hit, search_many
 from keel.sync import sync, sync_abort, sync_continue
-from keel.text import fold
+from keel.text import fold, unfenced_lines
 from keel.wsplan.checks import findings
 
 Command = Callable[[Kb, argparse.Namespace], int]
@@ -117,13 +117,11 @@ def _section_end(headings: list[tuple[int, int, str]], start: int, level: int, l
 
 def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
     """(line number, level, line) for each heading outside fenced code blocks."""
-    found, fenced = [], False
-    for number, line in enumerate(lines, 1):
-        if line.lstrip().startswith(("```", "~~~")):
-            fenced = not fenced
-        elif not fenced and _is_heading(line):
-            found.append((number, len(line) - len(line.lstrip("#")), line))
-    return found
+    return [
+        (number, len(line) - len(line.lstrip("#")), line)
+        for number, line in unfenced_lines(lines)
+        if _is_heading(line)
+    ]
 
 
 def _is_heading(line: str) -> bool:

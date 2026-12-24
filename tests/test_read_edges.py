@@ -124,6 +124,15 @@ class GetEdgeTest(TempKb):
         self.assertNotIn("two", out)
         self.assertIn("2 headings match", out)
 
+    def test_a_longer_fence_holds_a_shorter_one(self) -> None:
+        inner = "```\n# not a heading\n<<<<<<< HEAD\n```\n"
+        self.note("ops-nested", f"## Steps\n````md\n{inner}````\n~~~\n{inner}~~~\n## End\n")
+        _, out = self.keel("get", "ops-nested", "--toc")
+        self.assertIn("## End", out)
+        self.assertNotIn("not a heading", out)
+        _, out = self.keel("lint")
+        self.assertNotIn("conflict markers", out)
+
     def test_bad_line_ranges_and_binary_files_are_refused(self) -> None:
         self.note("ops-short", "one\ntwo")
         for span in ("5:2", "0:0", "99:"):
