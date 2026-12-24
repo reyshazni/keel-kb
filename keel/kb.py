@@ -25,6 +25,7 @@ MODES = ("git", "local")
 PUBLISH = ("pr", "push")  # how keel propose sends an approved change in git mode
 # Lowest to highest. "restricted" never lives in a KB.
 CLASSIFICATIONS = ("public", "internal", "confidential")
+STATUSES = frozenset({"draft", "active", "deprecated", "superseded", "archived"})
 SKIP_NAMES = frozenset({"index.md", "README.md"})
 GENERATED_INDEX = re.compile(r"^INDEX(-\d+)?\.md$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")

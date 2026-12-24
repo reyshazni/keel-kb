@@ -11,7 +11,7 @@ from pathlib import Path
 from keel.frontmatter import Meta, as_list, inline_list, parse_frontmatter
 from keel.graph import RELATIONS
 from keel.ingest import check_domain, copy_new, manifest_add, sha256, upgrade_manifest
-from keel.kb import Kb, today
+from keel.kb import STATUSES, Kb, today
 from keel.pii import KEYCHAIN_HINT, Finding
 from keel.text import slugify
 
@@ -32,7 +32,7 @@ TYPE_MAP = {
     "guide": "guide",
     "policy": "policy",
 }
-STATUSES = frozenset({"draft", "active", "deprecated", "superseded", "archived"})
+
 
 KEPT = frozenset({"title", "summary", "type", "status", "aliases", "sources", *RELATIONS})
 WIKILINK = re.compile(r"(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]+))?\]\]")

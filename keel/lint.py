@@ -19,6 +19,7 @@ from keel.kb import (
     DATE,
     EXTERNAL_SOURCE,
     PINNED_REPO,
+    STATUSES,
     Doc,
     Kb,
     parse_date,
@@ -42,7 +43,7 @@ TYPES = frozenset(
         "data-dictionary",
     }
 )
-STATUSES = frozenset({"draft", "active", "deprecated", "superseded", "archived"})
+
 CLASSES = frozenset(CLASSIFICATIONS)
 # mode local keeps the fields a note needs to be found and trusted, mode git adds team governance.
 REQUIRED_LOCAL = ("id", "title", "summary", "type", "status")
