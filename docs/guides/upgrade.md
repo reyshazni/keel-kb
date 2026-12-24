@@ -97,7 +97,7 @@ keel index && keel lint
 - Pages go to `kb/docs/<folder>/<id>.md`. `--domain <name>` puts them all in one domain.
 - `raw/`, `index.md`, and `log.md` go to `raw/import/<wiki>/`, each with a sha256 in `raw/MANIFEST.csv`.
 - `[[page]]` links become `[[id]]`. Claim tags become footnotes.
-- Unknown frontmatter keeps its value as `x_<key>`. Sources keel cannot pin go in `x_unresolved_sources`.
+- Unknown frontmatter keeps its value as `x_<key>`. Sources keel cannot pin go in `x_unresolved_sources`, relations that name no page in `x_unresolved_<relation>`, and lines keel cannot read in `x_unread_frontmatter`.
 
 To read the report, see [Move an earlier wiki in](organize-your-kb.md#move-an-earlier-wiki-in).
 

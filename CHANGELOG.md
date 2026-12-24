@@ -21,8 +21,8 @@ Your own text in the workspace `AGENTS.md` and `CLAUDE.md` now stays. Run `keel 
 - Limit: two workspaces that link `AGENTS.md` or `CLAUDE.md` to one outside file replace each other's block on each run. keel prints a note and does not refuse. A shared settings file holds the entries of both.
 - A comma inside a quoted list value no longer splits it: `["a, b", c]` is two values. `keel import`, `keel ingest`, and `keel migrate` quote a list value that holds a comma. Before, `keel import` broke one source into several.
 - `keel upgrade --check` lists every file that `keel upgrade` writes, also `.gitignore`, `.gitattributes`, and a deleted `README.md` or `AGENTS.local.md`. It exits 1 for these, so CI can fail until you run `keel upgrade` and commit.
-- `keel import` keeps all text of a page that has a horizontal rule near its top. Before, it lost the text above the last rule.
-- `keel import` finds the page of a `[[folder/page]]` link by its path. The report lists links that fit several pages. `supersedes` stays a relation, and the last line gives the number of files copied.
+- `keel import` keeps all text of a page that has a horizontal rule near its top. Before, it lost the text above the last rule. Frontmatter lines that keel cannot read go to `x_unread_frontmatter`, and relations that name no page go to `x_unresolved_<relation>`.
+- `keel import` finds the page of a `[[folder/page]]` link by its path. A link in a table (`[[page\|text]]`) works. The report lists links that fit several pages. `supersedes` stays a relation, and the last line gives the number of files copied.
 - `keel lint --mask` and `keel import` no longer mask what `masking.allow` accepts.
 - `keel migrate` removes a block list together with its old key. If your `masking:` block lacks a setting that an old key holds, keel stops, changes nothing, and names the keys to move.
 - `keel mode` no longer damages a `keel.yaml` that has no `mode` line and no final newline.
