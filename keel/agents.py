@@ -12,6 +12,7 @@ class Agent:
     name: str  # as listed under agents: in keel.yaml
     label: str
     binary: str
+    md_file: str  # the rules file the agent reads at the workspace root
     files: Mapping[str, str]  # path in the KB to the asset file it is written from
     hook_file: str
     settings: tuple[str, ...]  # globs of agent settings that only a person edits
@@ -28,6 +29,7 @@ CLAUDE = Agent(
     name="claude",
     label="Claude Code",
     binary="claude",
+    md_file="CLAUDE.md",
     files={"CLAUDE.md": "CLAUDE.md", ".claude/settings.json": "settings.json"},
     hook_file=".claude/settings.json",
     settings=(".claude/*.json",),
@@ -46,6 +48,7 @@ CODEX = Agent(
     name="codex",
     label="Codex",
     binary="codex",
+    md_file="AGENTS.md",
     files={".codex/hooks.json": "codex-hooks.json", ".codex/config.toml": "codex-config.toml"},
     hook_file=".codex/hooks.json",
     settings=(".codex/*",),
@@ -59,6 +62,7 @@ ANTIGRAVITY = Agent(
     name="antigravity",
     label="Antigravity",
     binary="agy",
+    md_file="AGENTS.md",
     files={".agents/hooks.json": "antigravity-hooks.json"},
     hook_file=".agents/hooks.json",
     settings=(".agents/*.json",),
@@ -80,3 +84,15 @@ SETTINGS = tuple(glob for agent in REGISTRY.values() for glob in agent.settings)
 def agents_named(names: tuple[str, ...]) -> tuple[Agent, ...]:
     """Return the agents for names from keel.yaml, in the order given; unknown names are skipped."""
     return tuple(REGISTRY[name] for name in names if name in REGISTRY)
+
+
+def md_files(agents: tuple[str, ...], claude: str | None) -> frozenset[str]:
+    """Return the workspace .md files that some agent in agents reads.
+
+    claude is how Claude Code loads AGENTS.md: it reads that file too when the mode is "imports"
+    or "user", and not when it is "own".
+    """
+    found = {agent.md_file for agent in agents_named(agents)}
+    if CLAUDE.name in agents and claude in {"imports", "user"}:
+        found.add("AGENTS.md")
+    return frozenset(found)

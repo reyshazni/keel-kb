@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from keel.agents import CLAUDE, Agent, agents_named
+from keel.agents import CLAUDE, REGISTRY, Agent, agents_named
 from keel.errors import KeelError
 from keel.kb import Kb
 from keel.own.legacy import RETIRED
-from keel.own.merge import adopt, merge_settings
+from keel.own.merge import adopt, merge_settings, unmerge_settings
 from keel.own.record import Record
 from keel.own.safeio import read_text
 from keel.project import Change, managed_files
@@ -32,7 +32,7 @@ def _template(kb: Kb, agent: Agent) -> dict[str, Any]:
     """Return what keel wants in the agent's settings file, pointed at the KB folder."""
     name = kb.home.name
     hook = f"keel -C {name} hook pre-tool"
-    asset = managed_files(kb.config.mode, kb.config.agents)[agent.hook_file]
+    asset = managed_files(kb.config.mode, (agent.name,))[agent.hook_file]
 
     def walk(node: Any) -> Any:  # noqa: ANN401
         if isinstance(node, dict):
@@ -63,20 +63,51 @@ def _parse(rel: str, text: str) -> dict[str, Any] | None:
     return data
 
 
+def _owned(rel: str, record: Record) -> list[dict[str, Any]]:
+    """Return the entries keel recorded in the file. A record edited by hand can hold junk."""
+    return [
+        e for e in record.added.get(rel, []) if isinstance(e, dict) and {"at", "value"} <= e.keys()
+    ]
+
+
+def _removal_plan(kb: Kb, root: Path, record: Record, plan: Plan) -> None:
+    """Take keel's entries out of the settings file of each agent no longer in keel.yaml.
+
+    The file goes when nothing else is in it. A file that keel never recorded entries in stays,
+    because keel cannot tell who wrote it.
+    """
+    for agent in REGISTRY.values():
+        rel = agent.hook_file
+        if agent.name in kb.config.agents or not (record.legacy or rel in record.added):
+            continue
+        old = read_text(root / rel)
+        try:
+            user = _parse(rel, old)
+        except KeelError as err:
+            plan.notes.append(f"{err}. keel did not remove its entries from {rel}")
+            continue
+        owned, keeps = _owned(rel, record), bool(user)
+        if record.legacy:
+            owned, keeps = adopt(user or {}, [_template(kb, agent), RETIRED.get(rel, {})])
+        if user:
+            tree = unmerge_settings(user, owned)
+            new = json.dumps(tree, indent=2, ensure_ascii=False) + "\n" if tree else ""
+            if new != old:
+                backup = keeps and record.legacy and rel not in record.touched
+                plan.changes.append(Change(rel, old, new, backup=backup))
+        record.added.pop(rel, None)
+
+
 def settings_plan(kb: Kb, root: Path, record: Record) -> Plan:
     """Plan each agent's settings file: the user's entries stay, keel's are added once."""
     plan = Plan()
+    _removal_plan(kb, root, record, plan)
     for agent in agents_named(kb.config.agents):
         rel = agent.hook_file
         path = root / rel
         old = read_text(path)
         user = _parse(rel, old)
-        # A record edited by hand can hold junk: keep only what looks like an entry.
-        owned = [
-            e
-            for e in record.added.get(rel, [])
-            if isinstance(e, dict) and {"at", "value"} <= e.keys()
-        ]
+        owned = _owned(rel, record)
         template = _template(kb, agent)
         # A 1.4.0 file was keel's whole. Its entries from the template are keel's, its retired
         # ones go, and only a file that holds more than that needs a backup.

@@ -2,10 +2,10 @@
 
 from pathlib import Path
 
-from keel.agents import CLAUDE
+from keel.agents import CLAUDE, md_files
 from keel.errors import KeelError
 from keel.kb import Kb
-from keel.own.block import block_body, find_block, put_block
+from keel.own.block import block_body, find_block, put_block, strip_block
 from keel.own.legacy import strip_legacy_md
 from keel.own.loading import decide, probe
 from keel.own.record import Record, load_record
@@ -67,14 +67,20 @@ def _decide(root: Path, record: Record) -> str | None:
 
 
 def _wanted(kb: Kb, root: Path, record: Record) -> tuple[dict[str, str], str | None]:
-    """Return the block body of each file keel owns a block in, and a notice for the user."""
-    wanted = {AGENTS_MD: _agents_body(kb)}
-    if CLAUDE.name not in kb.config.agents:
-        return wanted, None
-    notice = _decide(root, record)
+    """Return the block body of each file keel owns a block in, and a notice for the user.
+
+    A file that no remaining agent reads has no block.
+    """
+    has_claude = CLAUDE.name in kb.config.agents
+    notice = _decide(root, record) if has_claude else None
+    reads = md_files(kb.config.agents, record.claude)
     # One file under two names holds one block, and it must not import itself.
-    mode = "own" if _linked(root) else record.claude
-    wanted[CLAUDE_MD] = _claude_body(kb, mode or "own")
+    linked = _linked(root)
+    wanted = {}
+    if AGENTS_MD in reads or (linked and CLAUDE_MD in reads):
+        wanted[AGENTS_MD] = _agents_body(kb)
+    if has_claude:
+        wanted[CLAUDE_MD] = _claude_body(kb, ("own" if linked else record.claude) or "own")
     return wanted, notice
 
 
@@ -119,7 +125,30 @@ def md_plan(kb: Kb, root: Path, record: Record) -> Plan:
             )
         if rel not in record.touched:
             record.touched.append(rel)
+    unread = [rel for rel in (AGENTS_MD, CLAUDE_MD) if rel not in wanted]
+    removals = [_removal(root, rel, record) for rel in unread if not _is_linked_twin(root, rel)]
+    plan.changes += [change for change in removals if change]
     return plan
+
+
+def _is_linked_twin(root: Path, rel: str) -> bool:
+    """Tell if rel is CLAUDE.md linked to AGENTS.md: the AGENTS.md change writes it too."""
+    return rel == CLAUDE_MD and _linked(root)
+
+
+def _removal(root: Path, rel: str, record: Record) -> Change | None:
+    """Plan a file that no agent reads: take out keel's part, and delete the file if none is left.
+
+    A 1.4.0 file has no block: the lines keel wrote go, and the user's lines stay.
+    """
+    old = read_text(root / rel)
+    new = strip_block(old, rel)
+    keeps = bool(new)
+    if record.legacy:
+        new, keeps = strip_legacy_md(new)
+    if new == old:
+        return None
+    return Change(rel, old, new if keeps else "", backup=keeps and record.legacy)
 
 
 def block_status(kb: Kb) -> dict[str, str]:
