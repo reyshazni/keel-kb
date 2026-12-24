@@ -67,8 +67,7 @@ def make_ws(root: Path, name: str) -> Path:
     ws.mkdir()
     env = {**os.environ, "PYTHONPATH": str(REPO)}
     subprocess.run(
-        [sys.executable, "-m", "keel", "init", str(ws / "team-kb"), "--mode", "local",
-         "--agents", "claude"],
+        [sys.executable, "-m", "keel", "init", str(ws / "team-kb"), "--mode", "local"],
         env=env, capture_output=True, text=True, timeout=TIMEOUT, check=True,
     )  # fmt: skip
     return ws
