@@ -197,6 +197,8 @@ class InitTest(unittest.TestCase):
                 "-C", str(home), "move", "sales-process-a-refund", "--domain", "finance"
             )
             self.assertEqual(code, 0, out)
+            self.assertIn("[[id]] links still work", out)
+            self.assertIn("run keel lint", out)
             moved = home / "kb" / "docs" / "finance" / "sales-process-a-refund.md"
             self.assertIn("\ndomain: finance\n", moved.read_text())
             self.assertEqual(keel("-C", str(home), "lint")[0], 0)

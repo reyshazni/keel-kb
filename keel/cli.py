@@ -571,7 +571,10 @@ def _move(kb: Kb, args: argparse.Namespace) -> int:
             print(f"moved {kb.rel(old)} to {kb.rel(new)}")
     finally:  # docs moved before an error still need fresh indexes
         build_index(kb)
-    print("Indexes rebuilt. The ids did not change, so every link still works.")
+    print(
+        "Indexes rebuilt. The ids did not change, so [[id]] links still work. "
+        "A relative Markdown link can break: run keel lint to find it."
+    )
     return 0
 
 
