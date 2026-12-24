@@ -23,6 +23,7 @@ def _marker(line: str) -> str:
 
 def _fence_after(fence: tuple[str, int] | None, line: str) -> tuple[str, int] | None:
     """Return the open fence (mark, widest closing indent) once line is read, None if none is."""
+    line = line.expandtabs(4)  # Tabs count as columns to the next stop of four, as in CommonMark.
     if fence:
         found = _CLOSE.match(line.rstrip("\r\n"))
         if not found or found[2][0] != fence[0][0] or len(found[2]) < len(fence[0]):

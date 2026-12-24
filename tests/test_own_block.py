@@ -115,6 +115,18 @@ class BlockTest(unittest.TestCase):
                 self.assertEqual(out, f"{text}\n{BEGIN}\nx\n{END}\n")
                 self.assertEqual(strip_block(out, NAME), text)
 
+    def test_a_tab_after_the_marker_or_before_the_closer_still_closes_the_fence(self) -> None:
+        for head in (
+            "-\t```sh\n\tnpm\n\t```\n",
+            "1.\t```sh\n\tnpm\n\t```\n",
+            "- ```sh\n\tnpm\n\t```\n",
+        ):
+            with self.subTest(head=head):
+                self.assertIsNone(find_block(head, NAME))
+                out = put_block(head, "x", NAME)
+                self.assertEqual(out, f"{head}\n{BEGIN}\nx\n{END}\n")
+                self.assertEqual(find_block(f"{head}{BLOCK}", NAME), (len(head), len(head + BLOCK)))
+
     def test_a_block_below_a_list_item_fence_is_found(self) -> None:
         head = "1. ```sh\n   npm test\n   ```\n"
         text = f"{head}{BLOCK}"
