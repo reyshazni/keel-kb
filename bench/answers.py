@@ -130,10 +130,10 @@ def claude(prompt: str, cwd: Path, tools: list[str], model: str = MODEL) -> dict
     out = subprocess.run(
         cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=TIMEOUT, check=False
     )
-    try:
-        result: dict[str, object] = json.loads(out.stdout)
-    except ValueError:
-        return {"result": out.stderr.strip() or out.stdout.strip()}
+    if out.returncode != 0:
+        msg = f"claude failed: {out.stderr.strip() or out.stdout.strip()}"
+        raise RuntimeError(msg)
+    result: dict[str, object] = json.loads(out.stdout)
     return result
 
 
@@ -254,7 +254,7 @@ def _run(args: argparse.Namespace, questions: list[Question]) -> list[Row]:
         homes = {s: make_setup(s, Path(tmp), base) for s in args.setups.split(",")}
         if "keel" in homes:
             keel = [str(REPO / "bin" / "keel"), "-C", str(homes["keel"]), "index"]
-            subprocess.run(keel, capture_output=True, check=False)
+            subprocess.run(keel, capture_output=True, check=True)
         jobs = [(s, h, q) for s, h in homes.items() for q in questions]
         with ThreadPoolExecutor(WORKERS) as pool:
             return list(pool.map(lambda job: ask(*job), jobs))

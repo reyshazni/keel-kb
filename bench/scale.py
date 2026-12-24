@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import random
 import resource
 import statistics
@@ -65,26 +64,11 @@ def measure(search: beir.Search, qs: list[beir.Query]) -> SystemRow:
     )
 
 
-def keel_without_index(kit: Path, path: str) -> beir.Search:
-    """Search a kit whose search index was deleted, with the given PATH."""
-    env = os.environ | {"PATH": path}
-
-    def search(q: str) -> list[str]:
-        cmd = beir.keel_command(kit, "search", q, "-n", str(beir.K), "--json")
-        out = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
-        try:
-            return [hit["id"] for hit in json.loads(out.stdout or "[]")]
-        except ValueError:
-            return []
-
-    return search
-
-
 def measure_fallback(row: SizeRow, kit: Path, qs: list[beir.Query]) -> None:
     """Measure keel when its search index is missing: ripgrep picks the docs, else a full scan."""
     (kit / ".index" / "search.sqlite").unlink(missing_ok=True)
-    row["keel_rg"] = measure(keel_without_index(kit, os.environ["PATH"]), qs)
-    row["keel_scan"] = measure(keel_without_index(kit, NO_RG_PATH), qs)
+    row["keel_rg"] = measure(beir.keel_search(kit), qs)
+    row["keel_scan"] = measure(beir.keel_search(kit, NO_RG_PATH), qs)
 
 
 def measure_size(
@@ -97,7 +81,7 @@ def measure_size(
     kit = beir.make_kit(beir.WORK / "scale" / str(len(corpus)), corpus)
     row["write_seconds"] = _elapsed(started)
     started = time.perf_counter()
-    subprocess.run(beir.keel_command(kit, "index"), capture_output=True, check=False)
+    subprocess.run(beir.keel_command(kit, "index"), capture_output=True, check=True)
     row["keel_index_seconds"] = _elapsed(started)
     row["keel"] = measure(beir.keel_system(kit), qs)
     started = time.perf_counter()
