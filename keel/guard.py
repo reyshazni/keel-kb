@@ -11,6 +11,7 @@ from pathlib import Path
 from keel.agents import FILE_TOOLS, PATCH_TOOLS, SETTINGS, SHELL_TOOLS
 from keel.errors import KeelError
 from keel.kb import CONFIG, Config, Kb, find_home
+from keel.own.record import RECORD
 from keel.project import managed_files
 
 BLOCKED = 2  # the exit code a hook uses to block a tool call
@@ -18,11 +19,11 @@ PROTECTED_DIRS = ("raw", "data", ".index")
 GENERATED = ("kb/index.md", "kb/docs/*/INDEX*.md", "registry.yaml")
 # Agent settings can switch hooks off or add MCP servers, so only a person edits them.
 AGENT_CONFIG = (*SETTINGS, ".mcp.json")
-WORKSPACE_CONFIG = (*AGENT_CONFIG, ".agents/*", ".claude/skills/kb-*", "AGENTS.md", "CLAUDE.md")
+WORKSPACE_CONFIG = (*AGENT_CONFIG, ".agents/*", ".claude/skills/kb-*", RECORD)
 # One example path per protected kind, to tell whether a folder holds something protected.
 HOME_SAMPLES = (CONFIG, ".mcp.json", ".claude/settings.local.json", ".codex/config.toml")
 ROOT_SAMPLES = (*PROTECTED_DIRS, "kb/index.md", "registry.yaml")
-WORKSPACE_SAMPLES = ("AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/hooks.json")
+WORKSPACE_SAMPLES = (RECORD, ".claude/settings.json", ".codex/hooks.json")
 WRITERS = frozenset(
     "rm rmdir mv tee touch mkdir truncate chmod chown unzip patch unlink shred".split()
 )
@@ -99,7 +100,7 @@ def _path_reason(kb: Kb, path: Path) -> str | None:
 
 
 def _workspace_reason(kb: Kb, path: Path) -> str | None:
-    # The workspace's own agent files sit next to the KB; code there is the agent's to change.
+    # The workspace's AGENTS.md, CLAUDE.md, and code sit next to the KB and are the agent's to change.
     rel = _rel(path, kb.home.parent)
     if rel and _matches(rel, WORKSPACE_CONFIG):
         return f"{rel} is the workspace's agent configuration. Run keel workspace"

@@ -102,16 +102,16 @@ class WorkspaceTest(unittest.TestCase):
         with self.assertRaises(KeelError):
             find_home(self.root)
 
-    def test_guard_protects_the_workspace_agent_files_but_not_code(self) -> None:
+    def test_guard_protects_keel_files_but_not_the_workspace_md_or_code(self) -> None:
         keel("-C", str(self.kb_home), "workspace")
         kb = Kb.load(self.kb_home)
 
         def blocked(path: str) -> bool:
             return check_tool_call(kb, "Write", {"file_path": path}, self.root) is not None
 
-        for path in ("team-kb/raw/x.md", ".claude/settings.local.json", "AGENTS.md", ".mcp.json"):
+        for path in ("team-kb/raw/x.md", ".claude/settings.local.json", ".keel/workspace.json"):
             self.assertTrue(blocked(path), path)
-        for path in ("payments-service/data/seed.sql", "payments-service/AGENTS.md"):
+        for path in ("AGENTS.md", "CLAUDE.md", "payments-service/data/seed.sql"):
             self.assertFalse(blocked(path), path)
 
     def test_one_workspace_per_folder(self) -> None:
