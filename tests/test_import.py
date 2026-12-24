@@ -307,6 +307,18 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(plan.unresolved_links["a"], {"no-source", "no-page"})
         self.assertIn("AMBIGUOUS b: refund (refund or refund-2, linked to refund)", plan.report())
 
+    def test_supersedes_stays_a_relation(self) -> None:
+        page = "---\ntitle: New ledger\nsupersedes: [[ledger]]\n---\n\nx\n"
+        (self.wiki / "concepts" / "new-ledger.md").write_text(page)
+        self.importer().apply(skip_blocked=False)
+        doc = Kb.load(self.home).by_id()["new-ledger"]
+        self.assertEqual(doc.items("supersedes"), ["ledger"])
+        self.assertNotIn("x_supersedes", doc.meta)
+        keel("-C", str(self.home), "index")
+        self.assertIn("0 errors", keel("-C", str(self.home), "lint"))
+        out = keel("-C", str(self.home), "graph", "neighbors", "new-ledger")
+        self.assertIn("--supersedes--> ledger", out)
+
     def test_edited_docs_are_never_overwritten(self) -> None:
         self.importer().apply(skip_blocked=False)
         doc = self.home / "kb" / "docs" / "concepts" / "ledger.md"

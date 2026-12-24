@@ -9,6 +9,7 @@ from functools import cache, cached_property
 from pathlib import Path
 
 from keel.frontmatter import Meta, as_list, inline_list, parse_frontmatter
+from keel.graph import RELATIONS
 from keel.ingest import check_domain, copy_new, manifest_add, sha256, upgrade_manifest
 from keel.kb import Kb, today
 from keel.pii import KEYCHAIN_HINT, Finding
@@ -32,8 +33,7 @@ TYPE_MAP = {
     "policy": "policy",
 }
 STATUSES = frozenset({"draft", "active", "deprecated", "superseded", "archived"})
-# Relations whose values are page names; they map to the new ids.
-RELATIONS = ("related", "superseded_by", "depends_on", "part_of", "next", "uses", "contradicts")
+
 KEPT = frozenset({"title", "summary", "type", "status", "aliases", "sources", *RELATIONS})
 WIKILINK = re.compile(r"(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 CLAIM_TAG = re.compile(r"\(conf [0-9.]+, src: ([^,()]+), (\d{4}-\d{2}-\d{2})\)")
