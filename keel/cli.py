@@ -21,15 +21,24 @@ from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import EXTERNAL_SOURCE, MODES, PUBLISH, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
-from keel.metrics import bind_period, by_dimension, check_period, match_metrics, metric_query
+from keel.metrics import (
+    Reading,
+    bind_period,
+    by_dimension,
+    check_period,
+    match_metrics,
+    metric_query,
+    rank_readings,
+)
 from keel.migrate import migrate
 from keel.mode import switch_mode
 from keel.move import move
+from keel.outline import line_range, sections, toc
 from keel.propose import propose
 from keel.scaffold import new_doc
 from keel.search import Hit, search_many
 from keel.sync import sync, sync_abort, sync_continue
-from keel.text import fold, unfenced_lines
+from keel.text import fold
 from keel.wsplan.checks import findings
 
 Command = Callable[[Kb, argparse.Namespace], int]
@@ -39,7 +48,6 @@ AddStandalone = Callable[[str, Standalone, str], argparse.ArgumentParser]
 SQL_LIMIT = 200
 CHARS_PER_TOKEN = 4
 AMBIGUOUS = 2
-MAX_HEADING_LEVEL = 6
 BINARY_PROBE_BYTES = 8192
 DOC_TYPES = "note | metric | sop | policy | guide | faq | reference | decision | source | connector"
 
@@ -47,14 +55,6 @@ DOC_TYPES = "note | metric | sop | policy | guide | faq | reference | decision |
 class Period(NamedTuple):
     start: str | None
     end: str | None
-
-
-class Reading(NamedTuple):
-    """What the question is taken to mean, and the number for it."""
-
-    label: str
-    value: str
-    named: str = ""  # the folded dimension value it filters on, empty for everything
 
 
 def _search(kb: Kb, args: argparse.Namespace) -> int:
@@ -89,67 +89,9 @@ def _print_hit(hit: Hit) -> None:
         print(f"    L{snippet.line}{under}: {snippet.text}")
 
 
-def _line_range(lines: list[str], span: str | None) -> tuple[int, int]:
-    """1-based inclusive (start, end) for a START:END span, or the whole file."""
-    if not span:
-        return 1, len(lines)
-    start, _, end = span.partition(":")
-    if not all(part.isdecimal() or not part for part in (start, end)):
-        msg = "--lines takes START:END, for example 20:60"
-        raise KeelError(msg)
-    first, last = int(start or 1), min(len(lines), int(end or len(lines)))
-    if not 1 <= first <= last:
-        msg = f"--lines {span} holds no lines. This doc has lines 1 to {len(lines)}"
-        raise KeelError(msg)
-    return first, last
-
-
-def _sections(lines: list[str], section: str) -> list[tuple[int, int]]:
-    """1-based inclusive (start, end) of each section whose heading holds the text."""
-    target = section.lower().lstrip("# ").strip()
-    headings = _headings(lines)
-    found = [(i, level) for i, level, h in headings if target in h.lstrip("#").lower()]
-    if not found:
-        msg = "section not found. Headings: " + " | ".join(h.strip() for _, _, h in headings)
-        raise KeelError(msg)
-    return [(start, _section_end(headings, start, level, len(lines))) for start, level in found]
-
-
-def _section_end(headings: list[tuple[int, int, str]], start: int, level: int, last: int) -> int:
-    """Return the line before the next heading of the same or a higher level, else the last."""
-    return next((i - 1 for i, lv, _ in headings if i > start and lv <= level), last)
-
-
-def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
-    """(line number, level, line) for each heading outside fenced code blocks."""
-    return [
-        (number, len(line) - len(line.lstrip("#")), line)
-        for number, line in unfenced_lines(lines)
-        if _is_heading(line)
-    ]
-
-
-def _is_heading(line: str) -> bool:
-    hashes = len(line) - len(line.lstrip("#"))
-    return 1 <= hashes <= MAX_HEADING_LEVEL and line[hashes : hashes + 1] in {" ", "\t"}
-
-
 def _tokens(text: str) -> int:
     """Estimate tokens as characters / 4, the usual rule of thumb for English text."""
     return max(1, len(text) // CHARS_PER_TOKEN)
-
-
-def _toc(lines: list[str]) -> list[str]:
-    """Return one line per heading: line number, words until the next heading, the heading."""
-    heads = [(i, line) for i, _, line in _headings(lines)]
-    if not heads:
-        return ["(no headings)"]
-    bounds = [i for i, _ in heads[1:]] + [len(lines) + 1]
-    rows = []
-    for (start, head), stop in zip(heads, bounds, strict=True):
-        words = sum(len(line.split()) for line in lines[start : stop - 1])
-        rows.append(f"L{start:<5} {words:>5} words  {head}")
-    return rows
 
 
 def _load(kb: Kb, ref: str) -> Doc:
@@ -171,14 +113,14 @@ def _get(kb: Kb, args: argparse.Namespace) -> int:
     if args.toc:
         _print_toc(kb, doc, lines)
         return 0
-    sections = _sections(lines, args.section) if args.section else []
-    start, end = sections[0] if sections else _line_range(lines, args.lines)
+    found = sections(lines, args.section) if args.section else []
+    start, end = found[0] if found else line_range(lines, args.lines)
     shown = lines[start - 1 : end]
     tokens = _tokens("\n".join(shown))
     print(f"# {kb.show(doc.path)}  (lines {start}-{end} of {len(lines)}, ~{tokens} tokens)")
-    if len(sections) > 1:
-        others = ", ".join(f"--lines {s}:{e}" for s, e in sections[1:])
-        print(f"# note: {len(sections)} headings match, this is the first. Others: {others}")
+    if len(found) > 1:
+        others = ", ".join(f"--lines {s}:{e}" for s, e in found[1:])
+        print(f"# note: {len(found)} headings match, this is the first. Others: {others}")
     _print_sources(kb, doc)
     for line in shown:
         print(line)
@@ -188,7 +130,7 @@ def _get(kb: Kb, args: argparse.Namespace) -> int:
 def _print_toc(kb: Kb, doc: Doc, lines: list[str]) -> None:
     words, tokens = len(doc.body.split()), _tokens(doc.text)
     print(f"# {kb.show(doc.path)}  ({len(lines)} lines, {words} words, ~{tokens} tokens)")
-    print("\n".join(_toc(lines)))
+    print("\n".join(toc(lines)))
 
 
 def _print_sources(kb: Kb, doc: Doc) -> None:
@@ -312,12 +254,8 @@ def _print_readings(readings: list[Reading], extra: list[str]) -> None:
     """List each reading of the question with its number, and say whether they disagree."""
     if len(readings) <= 1:
         return
-    # A reading that ignores a word of the question is less plausible, so it goes last.
-    named = {r.named for r in readings} - {""}
-    ranked = sorted(readings, key=lambda r: len(named - {r.named}))
     print("# Readings of the question, the one that uses the most of its words first:")
-    for reading in ranked:
-        missed = sorted(named - {reading.named})
+    for reading, missed in rank_readings(readings):
         note = f"  (leaves out: {', '.join(missed)})" if missed else ""
         print(f"#   {reading.label}: {reading.value}{note}")
     if len({r.value for r in readings}) > 1:
@@ -328,7 +266,7 @@ def _print_readings(readings: list[Reading], extra: list[str]) -> None:
     else:
         print("# Every reading gives the same number. Answer it, with no question.")
     for word in extra:
-        if word not in named:
+        if word not in {r.named for r in readings}:
             print(f"# '{word}' names no metric and no value of a dimension.")
 
 

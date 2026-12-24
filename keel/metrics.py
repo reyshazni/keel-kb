@@ -3,6 +3,7 @@
 import datetime as dt
 import re
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from keel.errors import KeelError
 from keel.kb import Doc, Kb, parse_date
@@ -86,3 +87,18 @@ def by_dimension(query: str, dimension: str) -> str | None:
         return None
     measures, rest = match.groups()
     return f"select {dimension}, {measures} from {rest} group by 1 order by 1"  # noqa: S608 - identifier checked, run by the one-SELECT sandbox
+
+
+class Reading(NamedTuple):
+    """What the question is taken to mean, and the number for it."""
+
+    label: str
+    value: str
+    named: str = ""  # the folded dimension value it filters on, empty for everything
+
+
+def rank_readings(readings: list[Reading]) -> list[tuple[Reading, list[str]]]:
+    """Return each reading with the values it leaves out, the one that leaves out fewest first."""
+    named = {r.named for r in readings} - {""}
+    ranked = [(r, sorted(named - {r.named})) for r in readings]
+    return sorted(ranked, key=lambda pair: len(pair[1]))
