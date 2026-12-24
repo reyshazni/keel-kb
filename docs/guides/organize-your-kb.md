@@ -10,13 +10,13 @@
 payments-team/              team folder, not a git repository
 ├── team-kb/                the KB repository
 ├── payments-service/       code repository, cloned by keel workspace
-├── AGENTS.md, CLAUDE.md    written by keel workspace, never in git
-└── .claude/, .codex/, .agents/   guard and skills, written by keel workspace
+├── AGENTS.md, CLAUDE.md    your text, plus a block written by keel workspace
+└── .claude/, .codex/, .agents/   guard and skills, keel adds its part
 ```
 
 Agents load settings and hooks only from the start folder and its parents. So `keel workspace` writes agent files in the team folder that point at `team-kb/`. It also clones each missing repository in `repos:`.
 
-- It never changes a file that keel did not write.
+- It changes only keel's own part of a file. See [Set up in a folder you already use](#set-up-in-a-folder-you-already-use).
 - It stops if the team folder belongs to another KB.
 - The KB folder name can use only letters, digits, `.`, `_`, and `-`.
 - It warns for each repository it skips, such as a folder that is not a git repository.
@@ -42,13 +42,76 @@ Knowledge that changes with each code change, such as API docs, stays in the cod
 
 ### Set up in a folder you already use
 
+Your `CLAUDE.md`, `AGENTS.md`, and `.claude/settings.json` can stay where they are. keel adds its part and keeps your part byte for byte.
+
 1. Run `keel init team-kb --mode git`, or `--mode local`, inside the folder.
-2. Move the folder's `CLAUDE.md` or `AGENTS.md` content into `team-kb/AGENTS.local.md`.
-3. Move `.claude/settings.json` to `.claude/settings.local.json`. Claude Code merges both files.
-4. Import the earlier wiki, see below.
-5. Run `keel workspace`.
+2. Import the earlier wiki, see below.
+3. Run `keel workspace --check` to see what keel will change. Add `--diff` for each change.
+4. Run `keel workspace`.
+5. Read the notes keel prints.
 
 Your own `.claude/skills/` stay. keel adds only `kb-*` skills.
+
+#### The keel block
+
+keel owns the text between `<!-- BEGIN:keel -->` and `<!-- END:keel -->` in `AGENTS.md` and `CLAUDE.md`. It adds the block at the end of the file. Everything else is yours.
+
+- A marker counts only when it is alone on its line, indented 0 to 3 columns, outside a code fence.
+- An example of the markers in a code fence, or indented 4 columns, stays yours.
+- If a file has one marker, or two blocks, keel stops and names the file. Fix the file and run `keel workspace` again.
+- If a code fence in the file never closes, keel stops and does not add a block.
+- If you or an agent edit the block, the next `keel workspace` or `keel upgrade` writes it again. `keel doctor` warns when the block is missing or changed.
+- Agents can edit the text outside the block. The write guard still blocks the workspace settings and hook files, `.mcp.json`, `.keel/`, and the `kb-*` skills.
+
+#### The backup
+
+Before keel first changes a file that holds your text, it copies the file to `<name>.keel-backup-YYYYMMDD`. If that name exists, keel uses `-2`, then `-3`. keel makes one backup for each file and never overwrites one. A file that only keel wrote gets no backup.
+
+`keel workspace --check` marks these files as `change (backup would be made):`. The `--diff` view does not show the backup. `keel upgrade --check` prints the backup line before the diff.
+
+#### The settings files
+
+keel merges its entries into your `.claude/settings.json`, `.codex/hooks.json`, and `.agents/hooks.json` by entry. Your entries stay. keel writes the file again as formatted JSON, so the layout can change. The backup holds the old layout.
+
+If a settings file is not valid JSON, or has bytes that are not UTF-8, keel stops before it writes any file. Fix the file and run `keel workspace` again.
+
+keel records what it added in `.keel/workspace.json`. If keel cannot read this file, it stops and says to delete it.
+
+#### How Claude Code loads the rules
+
+Claude Code reads `CLAUDE.md`, not `AGENTS.md`. keel decides once how Claude Code gets the workspace rules. It decides from your files before it adds its block, and records the decision. Later runs keep it.
+
+| Your files | What keel puts in the `CLAUDE.md` block |
+|---|---|
+| No `CLAUDE.md` text, or only `AGENTS.md` text | A line `@AGENTS.md`, then the KB files |
+| `CLAUDE.md` already has a line `@AGENTS.md` | Only the KB files |
+| `CLAUDE.md` has text and no `@AGENTS.md` line | The workspace rules, then the KB files |
+| `AGENTS.md` and `CLAUDE.md` are one linked file | The same block as `AGENTS.md` |
+
+If your `AGENTS.md` has text and another Claude file hides it, keel prints a note. Add a line `@AGENTS.md` to your `CLAUDE.md`. The other Claude files are `CLAUDE.local.md`, `.claude/CLAUDE.md`, and a `CLAUDE.md` in a parent folder.
+
+#### When your rule and a keel rule disagree
+
+The keel block tells the agent to compare your rules with the KB rules before its first tool call. Two rules disagree when the agent cannot follow both.
+
+1. Start your agent in the team folder.
+2. The agent asks one question. It names both rules and says why keel needs its rule.
+3. Answer which rule to follow. The agent follows neither rule before you answer.
+4. The agent proposes an edit that removes the disagreement. It changes your rule only after you say yes.
+
+keel prints a note after it adds a block to a file that holds your text. Use it as a reminder to check.
+
+#### Change the agents
+
+If you remove an agent from `agents:` in `keel.yaml`, keel removes only its own part. Your text stays. The next `keel workspace` shows these files as `removed:`.
+
+- A link inside the team folder stays. Its target loses keel's part.
+- A link to a file outside the team folder does not change. keel prints a note. If no other workspace uses that file, remove keel's part by hand.
+- Two team folders can link `AGENTS.md` or `CLAUDE.md` to one outside file. Each run then replaces the block of the other. keel prints a note and does not stop. A shared settings file holds the entries of both.
+
+A workspace made by keel 1.4.0 converts on the next `keel workspace` or `keel upgrade`. This also works after you rename the KB folder.
+
+`keel doctor` also warns about `disableAllHooks` in your settings. When `codex` is in `agents:`, it warns about an `AGENTS.override.md` and an `AGENTS.md` over 32 KiB. Codex reads at most 32 KiB.
 
 ### Move an earlier wiki in
 
