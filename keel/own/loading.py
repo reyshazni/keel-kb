@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from keel.errors import KeelError
 from keel.own.block import strip_block
 from keel.own.safeio import read_text
 
@@ -25,8 +26,15 @@ class Facts:
 
 
 def _mine(path: Path) -> str:
-    """Return the user's text in the file: everything outside keel's block."""
-    return strip_block(read_text(path), path.name)
+    """Return the user's text in the file: everything outside keel's block.
+
+    Reading never fails on content. When the block cannot be parsed, all the text is the user's.
+    """
+    text = read_text(path)
+    try:
+        return strip_block(text, path.name)
+    except KeelError:
+        return text
 
 
 def _imports(text: str) -> bool:

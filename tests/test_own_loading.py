@@ -76,6 +76,15 @@ class LoadingTest(unittest.TestCase):
         self.put("home/ws/CLAUDE.local.md", put_block("", "x", "CLAUDE.local.md"))
         self.assertEqual(self.run_probe()[1], ("imports", None))
 
+    def test_unparsable_parent_file_is_all_the_users(self) -> None:
+        for text in ("```\nnever closed\n", "<!-- BEGIN:keel -->\n"):
+            with self.subTest(text=text):
+                self.put("home/ws/AGENTS.md")
+                self.put("home/CLAUDE.md", text)
+                facts, got = self.run_probe()
+                self.assertTrue(facts.hidden)
+                self.assert_notice(got)
+
     def test_claude_md_alone_is_own(self) -> None:
         self.put("home/ws/CLAUDE.md")
         self.assertEqual(self.run_probe()[1], ("own", None))
