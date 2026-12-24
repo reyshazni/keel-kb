@@ -18,7 +18,7 @@ It rewrites `AGENTS.md`, the `kb-*` skills, each agent's hook file, `CLAUDE.md`,
 
 It never changes `kb/`, `raw/`, `evals/`, `keel.yaml`, or `.claude/settings.local.json`. It writes `AGENTS.local.md` and `README.md` only when they are missing.
 
-- It deletes its files for an agent no longer in `agents:`, also in the team folder, and prints each as `removed:`.
+- In the KB, it deletes the files it wrote for an agent no longer in `agents:`, and prints each as `removed:`. The team folder differs, see below.
 - In local mode, it deletes the workflow.
 - It replaces your edits to a managed file in the KB. Put rules in `AGENTS.local.md`, see [Your own settings](agents.md#your-own-settings).
 - It stops, and changes nothing, if a managed path holds a file keel did not write. The shared team folder files below are the exception.
@@ -27,10 +27,14 @@ In git mode, commit the upgrade. CI fails when `keel upgrade --check` finds a di
 
 ## The team folder
 
-The team folder shares `AGENTS.md`, `CLAUDE.md`, and the agent settings files with you. keel never replaces them. It adds only its own part, and your text stays byte for byte.
+The team folder shares `AGENTS.md`, `CLAUDE.md`, and the agent settings files with you. keel never replaces them. It adds only its own part.
+
+- In `AGENTS.md` and `CLAUDE.md`, your text stays byte for byte.
+- In a settings file, every entry of yours stays, but the layout can change.
 
 - keel owns one block in `AGENTS.md` and in `CLAUDE.md`. The block sits between `<!-- BEGIN:keel -->` and `<!-- END:keel -->`.
-- A marker counts only when it is alone on its line, indented 0 to 3 columns, and outside a fenced code block. An example of the markers in a fence is your text.
+- A marker counts only when it is alone on its line, indented 0 to 3 columns, and outside a fenced code block. An example of the markers in a fence, or indented 4 columns or more, is your text.
+- If a file has markers but not exactly one `BEGIN` line followed by one `END` line, keel stops and tells you to fix them.
 - If keel must add a block and a code fence never closes, keel stops and changes nothing. Close the fence, then run keel again.
 - keel merges each settings file by entry. It writes the file again as formatted JSON, so the layout can change.
 - If a settings file has invalid JSON or bytes that are not UTF-8, keel stops before it writes any file.
@@ -39,7 +43,8 @@ The team folder shares `AGENTS.md`, `CLAUDE.md`, and the agent settings files wi
 
 If you remove an agent from `agents:`, keel takes out only its own part:
 
-- A file that holds your text keeps that text.
+- keel deletes a file only when nothing of yours is left, and prints `removed:`. This includes its `kb-*` skill files.
+- A file that holds your text or entries keeps them, and shows as `change:`.
 - A link inside the workspace stays, and its target loses keel's part.
 - A link to a file outside the workspace does not change. keel prints a note. Remove keel's part from that file by hand if no other workspace uses it.
 
