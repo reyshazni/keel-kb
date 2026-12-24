@@ -11,7 +11,7 @@ from pathlib import Path
 from keel import cli
 from keel.frontmatter import parse_frontmatter
 from keel.importer import Importer
-from keel.kb import Kb
+from keel.kb import Doc, Kb
 
 ENTITY = """---
 title: Payments API
@@ -80,6 +80,38 @@ class ImportTest(unittest.TestCase):
         importer = Importer(self.kb, self.wiki, owner="me", classification="internal")
         importer.build_plan()
         return importer
+
+    def imported(self, name: str, text: str) -> Doc:
+        """Import the wiki with this extra page in entities/ and return its doc."""
+        (self.wiki / "entities" / f"{name}.md").write_text(text)
+        self.importer().apply(skip_blocked=False)
+        return Kb.load(self.home).by_id()[name]
+
+    def test_a_relation_that_names_no_page_is_kept(self) -> None:
+        doc = self.imported(
+            "memo", '---\ntitle: Memo\nsupersedes: ["[[ledger]]", the 2023 handbook]\n---\nText.\n'
+        )
+        self.assertEqual(doc.items("supersedes"), ["ledger"])
+        self.assertEqual(doc.items("x_unresolved_supersedes"), ["the 2023 handbook"])
+
+    def test_prose_between_rules_is_kept(self) -> None:
+        text = "# T\nintro\n\n---\nstatus: we shipped it\nplain prose\n\n---\nrest"
+        self.assertEqual(self.imported("prose", text).body.strip(), text)
+
+    def test_frontmatter_lines_keel_cannot_read_are_kept(self) -> None:
+        doc = self.imported("folded", "---\ntitle: F\nnotes: >\n  one\n  two\n# why\n---\nText.\n")
+        self.assertEqual(doc.items("x_unread_frontmatter"), ["one", "two", "# why"])
+
+    def test_a_blank_line_above_the_frontmatter_changes_nothing(self) -> None:
+        doc = self.imported("blank", "\n---\ntags: [x, y]\n---\nText.\n")
+        self.assertEqual((doc.field("x_tags"), doc.body.strip()), ("x, y", "Text."))
+
+    def test_links_find_the_page_by_the_longest_path(self) -> None:
+        for folder in ("x", "y"):
+            (self.wiki / folder).mkdir()
+            (self.wiki / folder / "page.md").write_text("Text.\n")
+        doc = self.imported("links", "[[wiki/y/page]] [[../y/page]] | [[ledger\\|the book]] |\n")
+        self.assertEqual(doc.body.strip(), "[[page-2]] [[page-2]] | the book [[ledger]] |")
 
     def test_a_source_with_commas_stays_one_source(self) -> None:
         sources = [

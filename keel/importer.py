@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from functools import cache, cached_property
 from pathlib import Path
 
-from keel.frontmatter import Meta, as_list, inline_list, parse_frontmatter
+from keel.frontmatter import Meta, as_list, inline_list, parse_frontmatter, unread_lines
 from keel.graph import RELATIONS
 from keel.ingest import check_domain, copy_new, manifest_add, sha256, upgrade_manifest
 from keel.kb import STATUSES, Kb, today
@@ -33,7 +33,8 @@ TYPE_MAP = {
     "policy": "policy",
 }
 KEPT = frozenset({"title", "summary", "type", "status", "aliases", "sources", *RELATIONS})
-WIKILINK = re.compile(r"(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]+))?\]\]")
+# In a table, the | of a link is written \|.
+WIKILINK = re.compile(r"(!?)\[\[([^\]|#]+?)(#[^\]|]*?)?(?:\\?\|([^\]]+))?\]\]")
 CLAIM_TAG = re.compile(r"\(conf [0-9.]+, src: ([^,()]+), (\d{4}-\d{2}-\d{2})\)")
 URL = re.compile(r"^https?://")
 _RULE = re.compile(r"^---[ \t]*$", re.MULTILINE)
@@ -230,9 +231,9 @@ class Importer:
                 f"{sibling} sits next to this folder and is not imported. To bring the raw"
                 f" sources too, pass the parent folder: keel import {self.wiki.parent}"
             )
-        # The new id of each page by its path without .md, and the ids by its file name alone.
+        # The new id of each page by its path without .md, and the paths by file name alone.
         self.ids: dict[str, str] = {}
-        self.ids_by_name: dict[str, list[str]] = {}
+        self.paths_by_name: dict[str, list[str]] = {}
         self.page_ids: dict[Path, str] = {}
 
     @cached_property
@@ -315,7 +316,7 @@ class Importer:
             self.page_ids[page] = doc_id
             path = page.relative_to(self.pages_dir).with_suffix("").as_posix().lower()
             self.ids[path] = doc_id
-            self.ids_by_name.setdefault(page.stem.lower(), []).append(doc_id)
+            self.paths_by_name.setdefault(page.stem.lower(), []).append(path)
 
     def _source(self, value: str, doc_id: str) -> str | None:
         value = value.strip().strip("[]")
@@ -394,6 +395,8 @@ class Importer:
         new = self._frontmatter(meta, path, dest, body, sources.pinned)
         if sources.unpinned:
             new["x_unresolved_sources"] = sources.unpinned
+        if meta and (unread := unread_lines(text.lstrip())):
+            new["x_unread_frontmatter"] = unread
         new.update(self._relations(meta, sources.linked, doc_id))
         _keep_unknown_fields(meta, new)
         rel = self.kb.rel(dest)
@@ -436,7 +439,10 @@ class Importer:
         """Map each relation's page names to new ids; superseded_by holds one id, not a list."""
         relations: Meta = {}
         for key in RELATIONS:
-            found = [i for t in as_list(meta.get(key)) if (i := self._id(t, doc_id))]
+            mapped = {t: self._id(t, doc_id) for t in as_list(meta.get(key))}
+            if missing := [t for t, i in mapped.items() if i is None]:
+                relations[f"x_unresolved_{key}"] = missing
+            found = list(filter(None, mapped.values()))
             ids = list(dict.fromkeys(found + (linked if key == "related" else [])))
             if ids:
                 relations[key] = ids[0] if key == "superseded_by" else ids
@@ -454,9 +460,7 @@ class Importer:
         link = WIKILINK.search(value)
         name = (link.group(2) if link else value).strip("[] ")
         path = name.lower().removesuffix(".md")
-        if path in self.ids:
-            return self.ids[path]
-        found = self.ids_by_name.get(path.rpartition("/")[2], [])
+        found = [self.ids[p] for p in self._fitting(path)]
         if not found:
             self.plan.unresolved_links.setdefault(doc_id, set()).add(name)
             return None
@@ -464,6 +468,13 @@ class Importer:
             tie = f"{name} ({' or '.join(found)}, linked to {found[0]})"
             self.plan.ambiguous_links.setdefault(doc_id, set()).add(tie)
         return found[0]
+
+    def _fitting(self, path: str) -> list[str]:
+        """Return the pages a link path fits: the longest one it ends with, else by its folders."""
+        same_name = self.paths_by_name.get(path.rpartition("/")[2], [])
+        if inside := [p for p in same_name if f"/{path}".endswith(f"/{p}")]:
+            return [max(inside, key=len)]
+        return [p for p in same_name if p.endswith(f"/{path}")] or same_name
 
     def apply(self, *, skip_blocked: bool) -> list[str]:
         """Write raw files, history, and pages; never overwrite a doc that differs."""
@@ -540,11 +551,13 @@ def _read(path: Path) -> tuple[str, Meta, str]:
     text = path.read_text(encoding="utf-8", errors="replace").lstrip("﻿")
     rule = _RULE.search(text[:200])
     start = rule.start() if rule else 0
-    meta, body, _ = parse_frontmatter(text[start:])
-    # Below other text, a block with no field keel knows is prose between two horizontal rules.
-    if not meta or (start and not meta.keys() & {"id", *KEPT}):
+    above, below = text[:start], text[start:]
+    meta, body, _ = parse_frontmatter(below)
+    # Below other text, a block with a line keel cannot read or no field it knows is prose.
+    known = meta.keys() & {"id", *KEPT} and not unread_lines(below)
+    if not meta or (above.strip() and not known):
         return text, {}, text
-    return text, meta, text[:start] + body
+    return text, meta, above + body
 
 
 def _first_sentence(body: str) -> str:
