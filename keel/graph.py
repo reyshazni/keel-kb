@@ -25,7 +25,6 @@ WIKILINK = re.compile(r"\[\[([a-z0-9-]+)(?:\|[^\]]*)?\]\]")
 _MIN_TERM_CHARS = 2
 _GLOSSARY = "kb/glossary.md"
 
-
 Edge = tuple[str, str, str]
 
 

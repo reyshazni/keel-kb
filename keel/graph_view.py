@@ -12,7 +12,6 @@ from keel.graph import RELATIONS, WIKILINK, Graph, Node, build_graph
 from keel.kb import Doc, Kb, parse_date, today
 
 _ASSETS = Path(__file__).parent / "assets"
-
 _PORT_TRIES = 20
 
 

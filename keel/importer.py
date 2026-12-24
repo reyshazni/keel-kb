@@ -32,8 +32,6 @@ TYPE_MAP = {
     "guide": "guide",
     "policy": "policy",
 }
-
-
 KEPT = frozenset({"title", "summary", "type", "status", "aliases", "sources", *RELATIONS})
 WIKILINK = re.compile(r"(!?)\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 CLAIM_TAG = re.compile(r"\(conf [0-9.]+, src: ([^,()]+), (\d{4}-\d{2}-\d{2})\)")

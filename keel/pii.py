@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 Level = Literal["error", "warn"]
 ACTIONS = ("block", "mask", "warn", "off")
 MASK_STYLES = ("label", "stars", "keep-ends", "redact")
-
 _LUHN_DOUBLE_OVER = 9
 _IBAN_MOVED = 4
 _RULE_FIELDS = (2, 4)
