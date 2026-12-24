@@ -20,6 +20,7 @@ from keel.kb import (
     today,
     user_name,
 )
+from keel.own.safeio import write_text
 
 ASSETS = PACKAGE / "assets"
 HINTS = PACKAGE / "hints"
@@ -52,6 +53,7 @@ class Change:
     path: str
     old: str
     new: str
+    backup: bool = False
 
     def diff(self) -> str:
         lines = difflib.unified_diff(
@@ -112,9 +114,7 @@ def _read(path: Path) -> str:
 
 
 def _write(home: Path, rel: str, text: str) -> None:
-    path = home / rel
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    write_text(home / rel, text)
 
 
 def keel_wrote(text: str) -> bool:

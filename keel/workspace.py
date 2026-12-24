@@ -5,11 +5,15 @@ import re
 import shutil
 import subprocess
 from collections.abc import Callable
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from keel.agents import AGENTS, CLAUDE, agents_named
 from keel.errors import KeelError
-from keel.kb import Kb
+from keel.kb import CONFIG, Kb
+from keel.own.legacy import legacy_owner
+from keel.own.record import Record, load_record, save_record
+from keel.own.safeio import read_text
 from keel.project import (
     ASSETS,
     Change,
@@ -19,10 +23,11 @@ from keel.project import (
     managed_files,
     refuse_foreign,
 )
+from keel.wsplan import Plan, backup_files
+from keel.wsplan.markdown import md_plan
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 MARKER = "<!-- Managed by keel. `keel workspace` writes this file from {kb}/keel.yaml. -->"
-_OWNER = re.compile(r"`keel workspace` writes this file from (.+?)/keel\.yaml")
 HOOK = "keel hook pre-tool"
 # Agent settings at the workspace root, which the guard keeps away from the agent.
 AGENT_CONFIG = (
@@ -46,7 +51,7 @@ def repo_folder(url: str) -> str:
     return name
 
 
-def _agents_md(kb: Kb, repos: list[str]) -> str:
+def _agents_body(kb: Kb, repos: list[str]) -> str:
     rows = "\n".join(f"| `{repo}/` | Code repository, its own git |" for repo in repos)
     text = (ASSETS / "workspace-AGENTS.md").read_text(encoding="utf-8")
     return text.replace("{{kb}}", kb.home.name).replace("{{repos}}\n", rows + "\n" if rows else "")
@@ -79,7 +84,6 @@ def workspace_files(kb: Kb, agents: tuple[str, ...] | None = None) -> dict[str, 
         for rel, text in kb_files.items()
         if rel.startswith((".claude/skills/", ".agents/skills/"))
     }
-    files["AGENTS.md"] = _agents_md(kb, _code_repos(kb))
     for agent in agents_named(agents):
         # Claude Code also needs CLAUDE.md and deny rules; the others only need the hook.
         if agent is CLAUDE:
@@ -129,8 +133,28 @@ def _clone(root: Path, url: str) -> str:
     return dest.name
 
 
+def plan(kb: Kb) -> Plan:
+    """Return what `keel workspace` would change in the workspace folder. Writes nothing."""
+    root = kb.home.parent
+    record = load_record(root)
+    if record:
+        # Another KB can take over a workspace whose KB folder is gone: only the name changes.
+        record = replace(record, kb=kb.home.name)
+    else:
+        legacy = legacy_owner(read_text(root / "AGENTS.md")) == kb.home.name
+        record = Record(kb=kb.home.name, legacy=legacy)
+    body = _agents_body(kb, _code_repos(kb))
+    first = md_plan(root, "AGENTS.md", body, record)
+    return replace(first, changes=[*first.changes, *_file_changes(kb)])
+
+
 def pending(kb: Kb) -> list[Change]:
     """Return workspace files that differ, and keel's files for agents no longer configured."""
+    return plan(kb).changes
+
+
+def _file_changes(kb: Kb) -> list[Change]:
+    """Return the files keel owns whole that differ, and files of agents no longer configured."""
     root = kb.home.parent
     files = workspace_files(kb)
     changes = []
@@ -151,9 +175,8 @@ def _read(path: Path) -> str:
 
 def set_up_for(root: Path) -> str | None:
     """Return the KB folder name that `keel workspace` set this folder up for, else None."""
-    path = root / "AGENTS.md"
-    found = path.is_file() and _OWNER.search(path.read_text(encoding="utf-8", errors="replace"))
-    return found.group(1) if found else None
+    record = load_record(root)
+    return record.kb if record else legacy_owner(read_text(root / "AGENTS.md"))
 
 
 def is_set_up(kb: Kb) -> bool:
@@ -177,16 +200,29 @@ def _repos(kb: Kb, *, check: bool) -> tuple[list[str], list[str]]:
     return cloned, skipped
 
 
-def workspace(kb: Kb, *, check: bool) -> tuple[list[str], list[Change], list[str]]:
+@dataclass(frozen=True)
+class Run:
+    cloned: list[str]
+    changes: list[Change]
+    skipped: list[str]
+    notes: list[str]
+
+
+def workspace(kb: Kb, *, check: bool) -> Run:
     """Clone missing repositories from keel.yaml, then write the workspace's agent files."""
     _check_workspace(kb)
+    plan(kb)  # stops on a broken block before anything is cloned
     cloned, skipped = _repos(kb, check=check)
-    changes = pending(kb)
+    run = plan(kb)
     root = kb.home.parent
-    refuse_foreign(root, foreign_paths(changes))
+    refuse_foreign(root, foreign_paths([c for c in run.changes if c.path != "AGENTS.md"]))
     if not check:
-        apply_changes(root, changes)
-    return cloned, changes, skipped
+        backup_files(root, run.changes)
+        # A crash after this save leaves `legacy` and `added` as they were, so the next run resumes.
+        save_record(root, replace(run.after, added=run.before.added, legacy=run.before.legacy))
+        apply_changes(root, run.changes)
+        save_record(root, replace(run.after, legacy=False))
+    return Run(cloned, run.changes, skipped, run.notes)
 
 
 def _check_workspace(kb: Kb) -> None:
@@ -202,6 +238,7 @@ def _check_workspace(kb: Kb) -> None:
         )
         raise KeelError(msg)
     other = set_up_for(root)
-    if other not in {None, name}:
+    # A recorded KB folder that has no keel.yaml any more is stale: another KB can take over.
+    if other not in {None, name} and (root / other / CONFIG).exists():
         msg = f"{root} is the workspace of {other}/. One folder holds one KB's workspace"
         raise KeelError(msg)

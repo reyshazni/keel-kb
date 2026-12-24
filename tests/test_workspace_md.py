@@ -1,0 +1,220 @@
+"""Checks that keel workspace keeps the user's text in AGENTS.md and owns only one block."""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import tempfile
+import unittest
+import unittest.mock
+from pathlib import Path
+
+from keel import cli, workspace
+from keel.kb import Kb, today
+from keel.own.block import BEGIN, END, strip_block
+from keel.own.record import load_record, save_record
+
+
+def keel(*argv: str) -> tuple[int, str]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        code = cli.main(list(argv))
+    return code, out.getvalue()
+
+
+class AgentsMdTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "payments-team"
+        self.kb_home = self.root / "team-kb"
+        keel("init", str(self.kb_home), "--mode", "local")
+        self.md = self.root / "AGENTS.md"
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def run_keel(self, *argv: str) -> tuple[int, str]:
+        return keel("-C", str(self.kb_home), *argv)
+
+    def backups(self) -> list[Path]:
+        return sorted(self.root.glob("AGENTS.md.keel-backup-*"))
+
+    def stamp(self) -> str:
+        return f"AGENTS.md.keel-backup-{today():%Y%m%d}"
+
+    def test_adds_one_block_after_the_users_text_and_backs_it_up(self) -> None:
+        original = "# My rules\n\n- Use tabs.\n"
+        self.md.write_text(original)
+        code, out = self.run_keel("workspace")
+        self.assertEqual(code, 0, out)
+        text = self.md.read_text()
+        self.assertTrue(text.startswith(original + "\n" + BEGIN + "\n"), text)
+        self.assertTrue(text.endswith(END + "\n"))
+        self.assertIn("team-kb", text)
+        self.assertEqual((self.root / self.stamp()).read_bytes(), original.encode())
+        record = json.loads((self.root / ".keel" / "workspace.json").read_text())
+        self.assertEqual(record["kb"], "team-kb")
+        self.assertIn("AGENTS.md", record["touched"])
+
+    def test_creates_the_file_with_only_the_block(self) -> None:
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        text = self.md.read_text()
+        self.assertTrue(text.startswith(BEGIN))
+        self.assertEqual(strip_block(text), "")
+        self.assertEqual(self.backups(), [])
+
+    def test_strip_block_gives_back_the_original(self) -> None:
+        for original in ("rule\n", "rule without eol", "a\n\nb\n"):
+            self.md.unlink(missing_ok=True)
+            shutil.rmtree(self.root / ".keel", ignore_errors=True)
+            self.md.write_text(original)
+            self.assertEqual(self.run_keel("workspace")[0], 0)
+            self.assertEqual(strip_block(self.md.read_text()), original)
+
+    def test_later_runs_change_nothing_and_keep_rules_around_the_block(self) -> None:
+        self.md.write_text("first\n")
+        self.run_keel("workspace")
+        text = self.md.read_text()
+        self.md.write_text("before\n" + text + "after\n")
+        wanted = self.md.read_text()
+        for _ in range(2):
+            for cmd in ("workspace", "upgrade"):
+                code, out = self.run_keel(cmd)
+                self.assertEqual(code, 0, out)
+            self.assertEqual(self.md.read_text(), wanted)
+        for cmd in ("workspace", "upgrade"):
+            self.assertEqual(self.run_keel(cmd, "--check")[0], 0)
+        self.assertEqual(len(self.backups()), 1)
+
+    def test_user_text_that_looks_like_keels_is_still_the_users(self) -> None:
+        original = "Managed by keel? No. Mine: hook pre-tool stays.\n"
+        self.md.write_text(original)
+        code, out = self.run_keel("workspace")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(strip_block(self.md.read_text()), original)
+
+    def test_deleted_block_comes_back_without_a_second_backup(self) -> None:
+        self.md.write_text("mine\n")
+        self.run_keel("workspace")
+        self.md.write_text("mine\n")
+        code, out = self.run_keel("upgrade", "--check")
+        self.assertEqual(code, 1)
+        self.assertIn("AGENTS.md", out)
+        self.assertEqual(self.run_keel("upgrade")[0], 0)
+        self.assertIn(BEGIN, self.md.read_text())
+        self.assertEqual(len(self.backups()), 1)
+        self.assertTrue(workspace.is_set_up(Kb.load(self.kb_home)))
+        other = self.root / "client-kb"
+        keel("init", str(other), "--mode", "local")
+        code, out = keel("-C", str(other), "workspace")
+        self.assertEqual(code, 1)
+        self.assertIn("team-kb", out)
+
+    def test_edit_inside_the_block_is_restored_and_outside_stays(self) -> None:
+        self.md.write_text("mine\n")
+        self.run_keel("workspace")
+        self.md.write_text(self.md.read_text().replace("# Workspace", "# Workspace EDITED") + "z\n")
+        code, out = self.run_keel("workspace", "--check", "--diff")
+        self.assertEqual(code, 1)
+        self.assertIn("EDITED", out)
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        text = self.md.read_text()
+        self.assertNotIn("EDITED", text)
+        self.assertEqual(strip_block(text), "mine\nz\n")
+
+    def test_backup_never_overwrites_an_earlier_one(self) -> None:
+        taken = self.root / self.stamp()
+        taken.write_text("older backup")
+        self.md.write_text("mine\n")
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.assertEqual(taken.read_text(), "older backup")
+        self.assertEqual((self.root / (self.stamp() + "-2")).read_text(), "mine\n")
+
+    def test_failed_replace_leaves_the_file_and_no_temp_file(self) -> None:
+        self.md.write_text("mine\n")
+        real = os.replace
+
+        def fake(src: str, dst: str, *args: object, **kwargs: object) -> None:
+            if Path(dst).name == "AGENTS.md":
+                msg = "disk says no"
+                raise OSError(msg)
+            real(src, dst, *args, **kwargs)  # type: ignore[arg-type]
+
+        with unittest.mock.patch("os.replace", side_effect=fake):
+            code, _ = self.run_keel("workspace")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.md.read_text(), "mine\n")
+        stray = [p.name for p in self.root.iterdir() if p.name.startswith(".") and p.is_file()]
+        self.assertEqual(stray, [])
+
+    def test_file_modes(self) -> None:
+        self.md.write_text("mine\n")
+        self.md.chmod(0o600)
+        self.run_keel("workspace")
+        self.assertEqual(self.md.stat().st_mode & 0o777, 0o600)
+        self.assertEqual((self.root / self.stamp()).stat().st_mode & 0o777, 0o600)
+        self.md.chmod(0o644)
+        self.md.write_text(self.md.read_text().replace("# Workspace", "# W2"))
+        self.run_keel("workspace")
+        self.assertEqual(self.md.stat().st_mode & 0o777, 0o644)
+        self.md.unlink()
+        old = os.umask(0o022)
+        try:
+            self.run_keel("workspace")
+        finally:
+            os.umask(old)
+        self.assertEqual(self.md.stat().st_mode & 0o777, 0o644)
+
+    def test_a_link_stays_a_link(self) -> None:
+        target = Path(self.tmp.name) / "shared-rules.md"
+        target.write_text("shared\n")
+        self.md.symlink_to(target)
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.assertTrue(self.md.is_symlink())
+        self.assertEqual(target.read_text().count(BEGIN), 1)
+        self.assertEqual(strip_block(target.read_text()), "shared\n")
+
+    def test_a_renamed_or_deleted_kb_folder_gives_the_workspace_to_the_next_kb(self) -> None:
+        self.run_keel("workspace")
+        path = self.root / ".keel" / "workspace.json"
+        record = json.loads(path.read_text())
+        record["added"] = {".claude/settings.json": ["old entry"]}
+        path.write_text(json.dumps(record))
+        renamed = self.root / "new-kb"
+        shutil.move(self.kb_home, renamed)
+        self.assertEqual(keel("-C", str(renamed), "workspace")[0], 0)
+        after = json.loads(path.read_text())
+        self.assertEqual(after["kb"], "new-kb")
+        self.assertEqual(after["added"], record["added"])
+        shutil.rmtree(renamed)
+        third = self.root / "third-kb"
+        keel("init", str(third), "--mode", "local")
+        self.assertEqual(keel("-C", str(third), "workspace")[0], 0)
+        self.assertEqual(json.loads(path.read_text())["kb"], "third-kb")
+
+    def test_the_record_names_a_file_only_after_its_backup_exists(self) -> None:
+        self.md.write_text("mine\n")
+        seen: list[bool] = []
+
+        def spy(root: Path, record: object) -> None:
+            if "AGENTS.md" in record.touched:  # type: ignore[attr-defined]
+                seen.append(bool(self.backups()))
+            save_record(root, record)  # type: ignore[arg-type]
+
+        with unittest.mock.patch("keel.workspace.save_record", side_effect=spy):
+            self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.assertTrue(seen)
+        self.assertTrue(all(seen))
+        self.assertIn("AGENTS.md", load_record(self.root).touched)  # type: ignore[union-attr]
+
+    def test_a_block_added_to_user_text_leaves_one_note(self) -> None:
+        self.md.write_text("mine\n")
+        run = workspace.workspace(Kb.load(self.kb_home), check=False)
+        self.assertEqual(len(run.notes), 1)
+        self.assertIn("AGENTS.md", run.notes[0])
+        self.assertEqual(workspace.workspace(Kb.load(self.kb_home), check=False).notes, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

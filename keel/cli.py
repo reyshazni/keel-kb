@@ -681,10 +681,10 @@ def _agent_names(agents: str | None) -> tuple[str, ...]:
 def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
     changes = project.upgrade(kb, check=args.check)
     if workspace.is_set_up(kb):
-        changes += [
-            project.Change(f"../{c.path}", c.old, c.new)
-            for c in workspace.workspace(kb, check=args.check)[1]
-        ]
+        run = workspace.workspace(kb, check=args.check)
+        changes += [project.Change(f"../{c.path}", c.old, c.new) for c in run.changes]
+        for note in run.notes:
+            ui.info(note)
     for change in changes:
         print(_diff(change))
     if not changes:
@@ -706,12 +706,15 @@ def _diff(change: project.Change) -> str:
 
 
 def _workspace(kb: Kb, args: argparse.Namespace) -> int:
-    cloned, changes, skipped = workspace.workspace(kb, check=args.check)
+    run = workspace.workspace(kb, check=args.check)
+    changes = run.changes
     root = kb.home.parent
-    for line in skipped:
+    for line in run.skipped:
         ui.warn(f"skipped {line}")
-    for name in cloned:
+    for name in run.cloned:
         ui.ok(f"cloned {name}")
+    for note in run.notes:
+        ui.info(note)
     if args.check:
         return _workspace_check(root, changes, diff=args.diff)
     ui.ok(f"workspace ready: {root}", f"{len(changes)} files written")

@@ -1,4 +1,3 @@
-<!-- Managed by keel. `keel workspace` writes this file from {{kb}}/keel.yaml. -->
 # Workspace
 
 Start your agent in this folder. It holds one knowledge base and the team's code repositories. This folder is not a git repository: `{{kb}}/` and each code repository have their own git.
@@ -12,3 +11,4 @@ Start your agent in this folder. It holds one knowledge base and the team's code
 - Run git for the KB inside it: `git -C {{kb}} status`.
 - Before you change code in a repository, read its `AGENTS.md`, `CLAUDE.md`, or `README.md`, and follow it.
 - Run git inside each repository: `git -C <folder> status`.
+- If a rule in this file outside this block conflicts with a rule in this block, ask the user before you follow either one.

@@ -55,16 +55,22 @@ class WorkspaceTest(unittest.TestCase):
             self.assertIn("keel -C team-kb hook pre-tool", (self.root / rel).read_text(), rel)
         self.assertTrue((self.root / ".agents" / "skills" / "kb-add" / "SKILL.md").exists())
         self.assertEqual(keel("-C", str(self.kb_home), "workspace", "--check")[0], 0)
-        (self.root / "AGENTS.md").write_text((self.root / "AGENTS.md").read_text() + "x\n")
+        text = (self.root / "AGENTS.md").read_text()
+        (self.root / "AGENTS.md").write_text(text.replace("# Workspace", "# Workspace x"))
         code, out = keel("-C", str(self.kb_home), "workspace", "--check")
         self.assertEqual((code, out.strip()), (1, "change: AGENTS.md"))
 
     def test_never_replaces_a_users_own_workspace_file(self) -> None:
         (self.root / "AGENTS.md").write_text("my notes\n")
         code, out = keel("-C", str(self.kb_home), "workspace")
+        self.assertEqual(code, 0, out)
+        self.assertTrue((self.root / "AGENTS.md").read_text().startswith("my notes\n"))
+        (self.root / "CLAUDE.md").unlink()
+        (self.root / "CLAUDE.md").write_text("my claude notes\n")
+        code, out = keel("-C", str(self.kb_home), "workspace")
         self.assertEqual(code, 1)
-        self.assertIn("AGENTS.md, not written by keel", out)
-        self.assertEqual((self.root / "AGENTS.md").read_text(), "my notes\n")
+        self.assertIn("CLAUDE.md, not written by keel", out)
+        self.assertEqual((self.root / "CLAUDE.md").read_text(), "my claude notes\n")
 
     @unittest.skipUnless(shutil.which("git"), "needs git")
     def test_clones_missing_repositories_from_keel_yaml(self) -> None:
@@ -142,7 +148,7 @@ class WorkspaceTest(unittest.TestCase):
     def test_upgrade_refreshes_the_workspace(self) -> None:
         keel("-C", str(self.kb_home), "workspace")
         agents_md = self.root / "AGENTS.md"
-        agents_md.write_text(agents_md.read_text() + "edited\n")
+        agents_md.write_text(agents_md.read_text().replace("# Workspace", "# Workspace edited"))
         self.assertEqual(keel("-C", str(self.kb_home), "upgrade", "--check")[0], 1)
         keel("-C", str(self.kb_home), "upgrade")
         self.assertNotIn("edited", agents_md.read_text())
