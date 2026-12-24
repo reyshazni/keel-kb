@@ -23,7 +23,7 @@ It never changes `kb/`, `raw/`, `evals/`, `keel.yaml`, or `.claude/settings.loca
 - It replaces your edits to a managed file in the KB. Put rules in `AGENTS.local.md`, see [Your own settings](agents.md#your-own-settings).
 - It stops, and changes nothing, if a managed path holds a file keel did not write. The shared team folder files below are the exception.
 
-In git mode, commit the upgrade. CI fails when `keel upgrade --check` finds a difference.
+In git mode, commit the upgrade. CI fails when `keel upgrade --check` finds a difference. This includes missing keel lines in `.gitignore` and `.gitattributes`, and a deleted `README.md` or `AGENTS.local.md`.
 
 ## The team folder
 
@@ -54,7 +54,7 @@ If you remove an agent from `agents:`, keel takes out only its own part:
 
 If two workspaces link `AGENTS.md` or `CLAUDE.md` to one outside file, each run replaces the block of the other workspace. keel prints a note and does not stop. A settings file that two workspaces share holds the entries of both.
 
-To see the result first, run `keel workspace --check` or `keel upgrade --check`. The list shows `new:`, `change:`, `change (backup would be made):`, and `removed:`. `keel upgrade --check` prints the backup line before the diff. `--check --diff` does not mark the backup.
+To see the result first, run `keel workspace --check` or `keel upgrade --check`. The list shows `new:`, `change:`, `change (backup would be made):`, `emptied:`, and `removed:`. `keel upgrade --check` prints the backup line before the diff. `--check --diff` does not mark the backup.
 
 `keel doctor` warns when the block is missing or changed, and when `disableAllHooks` is set. When `codex` is in `agents:`, it also warns about `AGENTS.override.md` and an `AGENTS.md` over 32 KiB.
 

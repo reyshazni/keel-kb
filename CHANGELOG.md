@@ -14,12 +14,27 @@ Your own text in the workspace `AGENTS.md` and `CLAUDE.md` now stays. Run `keel 
 - Claude Code reads `AGENTS.md` by itself only when no other Claude file hides it. keel adds a `CLAUDE.md`, which hides it. If nothing hides `AGENTS.md`, keel puts `@AGENTS.md` in the `CLAUDE.md` block. If your `CLAUDE.md` has text and no `@AGENTS.md` line, keel puts the workspace rules in the block instead. If your `CLAUDE.md` already has the line, keel does not add it again.
 - The answer protocol in the KB's `AGENTS.md` changed. A new Step 0 tells the agent to compare your rules with the steps before any tool call. If a rule conflicts, the agent asks which to follow before it acts. In one conflict case, measured on 2026-12-24 with `claude-haiku-5-5`, the agent asked in 9 of 10 runs, and in 10 of 10 on a repeat. Without keel's conflict rule the agent asked in 0 of 10 runs. With the rule but without Step 0, two earlier texts asked in at most 1 of 10 runs (0 of 10 and 1 of 10). We did not measure the effect on answer accuracy. Run `keel upgrade`.
 - `keel doctor` warns when the block is missing or changed, and when `disableAllHooks` is set. With `codex` in `agents:`, it also warns about an `AGENTS.override.md` and an `AGENTS.md` over 32 KiB. It checks that the workspace hook names its own KB.
-- `keel workspace --check` lists `new:`, `change:`, `change (backup would be made):`, and `removed:`. `keel workspace --check --diff` does not mark the backup. `keel upgrade --check` prints the backup line before the diff. After you remove an agent, a file that still holds your text or entries shows as `change:`. Only a file that keel deletes, or a link it empties, shows as `removed:`.
+- `keel workspace --check` lists `new:`, `change:`, `change (backup would be made):`, `emptied:`, and `removed:`. `keel workspace --check --diff` does not mark the backup. `keel upgrade --check` prints the backup line before the diff. After you remove an agent, a file that still holds your text or entries shows as `change:`. Only a file that keel deletes shows as `removed:`. A link whose target keel empties shows as `emptied:`.
 - A 1.4.0 workspace converts on the next `keel workspace` or `keel upgrade`, also when you renamed its KB folder.
 - A file counts as keel's own only when a line starts with the `Managed by keel.` comment. The words in the middle of your text no longer make keel replace the file.
 - A link to a file outside the workspace: keel writes its block or entries through the link and prints a note. If you remove an agent, keel leaves that file as it is and prints a note to remove keel's part by hand if no other workspace uses it.
 - Limit: two workspaces that link `AGENTS.md` or `CLAUDE.md` to one outside file replace each other's block on each run. keel prints a note and does not refuse. A shared settings file holds the entries of both.
 - A comma inside a quoted list value no longer splits it: `["a, b", c]` is two values. `keel import`, `keel ingest`, and `keel migrate` quote a list value that holds a comma. Before, `keel import` broke one source into several.
+- `keel upgrade --check` lists every file that `keel upgrade` writes, also `.gitignore`, `.gitattributes`, and a deleted `README.md` or `AGENTS.local.md`. It exits 1 for these, so CI can fail until you run `keel upgrade` and commit.
+- `keel import` keeps all text of a page that has a horizontal rule near its top. Before, it lost the text above the last rule.
+- `keel import` finds the page of a `[[folder/page]]` link by its path. The report lists links that fit several pages. `supersedes` stays a relation, and the last line gives the number of files copied.
+- `keel lint --mask` and `keel import` no longer mask what `masking.allow` accepts.
+- `keel migrate` removes a block list together with its old key. If your `masking:` block lacks a setting that an old key holds, keel stops, changes nothing, and names the keys to move.
+- `keel mode` no longer damages a `keel.yaml` that has no `mode` line and no final newline.
+- `keel index` deletes its own index files in a domain folder with no docs. A `|` in a title no longer adds a table column.
+- `keel lint` reports an impossible `last_verified` date on a connector card. Before, it crashed.
+- `keel ingest`, `keel capture`, and `keel import` accept a `MANIFEST.csv` that starts with a byte order mark.
+- `keel graph` ignores links inside code, as `keel lint` does. `keel graph orphans` lists docs whose file name ends in `glossary.md`. The Mermaid export numbers its nodes (`n0`, `n1`), so two nodes never become one.
+- A search with several queries no longer merges notes that have no id.
+- `keel doctor` finds an open git revert, and gives the correct fix for a rebase, cherry-pick, or revert. It reads the `.gitignore` lines correctly when `kb_root` is set.
+- `keel get --toc`, `keel get --section`, `keel lint`, and `keel sync --continue` read a code fence inside a longer fence correctly.
+- `keel metric` finds a value with an accent, such as Café, when the question says cafe, and no longer says that the word names nothing.
+- `keel move` says that only `[[id]]` links keep working. Run `keel lint` to find relative Markdown links that broke.
 
 ## 1.4.0 (2026-12-16)
 

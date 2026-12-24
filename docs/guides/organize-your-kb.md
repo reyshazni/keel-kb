@@ -113,7 +113,7 @@ keel prints a note after it adds a block to a file that holds your text. Use it 
 
 #### Change the agents
 
-If you remove an agent from `agents:` in `keel.yaml`, keel removes only its own part. Your text stays. `keel workspace --check` shows a file that still holds your text or entries as `change:`. It shows a file that keel deletes, or a link that keel empties, as `removed:`.
+If you remove an agent from `agents:` in `keel.yaml`, keel removes only its own part. Your text stays. `keel workspace --check` shows a file that still holds your text or entries as `change:`. It shows a file that keel deletes as `removed:`, and a link whose target keel empties as `emptied:`.
 
 - A link inside the team folder stays. Its target loses keel's part.
 - A link to a file outside the team folder does not change. keel prints a note. If no other workspace uses that file, remove keel's part by hand.
