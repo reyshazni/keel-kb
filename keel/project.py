@@ -1,6 +1,7 @@
 """A KB folder's life cycle: keel init makes it, keel upgrade keeps keel's files current."""
 
 import difflib
+import json
 import os
 import re
 import shutil
@@ -44,8 +45,8 @@ WRITE_ONCE = ("README.md", "AGENTS.local.md")
 KEEPS = (*WRITE_ONCE, "kb/glossary.md")
 # Files where keel adds its lines and keeps the user's.
 MERGED_FILES = (".gitignore", ".gitattributes")
-# Text only keel writes. Settings files from before the hook existed carry only keel's allow rules.
-KEEL_MARKERS = ("Managed by keel", "hook pre-tool", "Bash(keel search")
+# A whole line that starts with one of these marks a Markdown, TOML, or YAML file keel generated.
+KEEL_MARKER = re.compile(r"^(?:<!-- |# )Managed by keel\.", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -118,8 +119,31 @@ def _write(home: Path, rel: str, text: str) -> None:
 
 
 def keel_wrote(text: str) -> bool:
-    """Tell a file keel wrote from one a person or another tool wrote, by keel's marker."""
-    return any(m in text for m in KEEL_MARKERS) or text.startswith("---\nname: kb-")
+    """Tell a file keel generated from one a person or another tool wrote."""
+    return (
+        KEEL_MARKER.search(text) is not None
+        or text.startswith("---\nname: kb-")
+        or _has_guard_hook(text)
+    )
+
+
+def _has_guard_hook(text: str) -> bool:
+    """Tell whether text is JSON that holds keel's guard hook, a command ending in hook pre-tool."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return False
+    stack = [data]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            command = node.get("command")
+            if isinstance(command, str) and command.endswith("hook pre-tool"):
+                return True
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return False
 
 
 def foreign_paths(changes: list[Change]) -> list[str]:
