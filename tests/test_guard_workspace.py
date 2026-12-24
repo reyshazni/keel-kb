@@ -1,4 +1,4 @@
-"""Checks that fail if the guard blocks the workspace's AGENTS.md and CLAUDE.md, or lets keel's files go."""
+"""Checks that fail if the guard blocks workspace AGENTS.md or lets keel files go."""
 
 import contextlib
 import io

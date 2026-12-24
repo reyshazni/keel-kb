@@ -100,7 +100,7 @@ def _path_reason(kb: Kb, path: Path) -> str | None:
 
 
 def _workspace_reason(kb: Kb, path: Path) -> str | None:
-    # The workspace's AGENTS.md, CLAUDE.md, and code sit next to the KB and are the agent's to change.
+    # The workspace's AGENTS.md, CLAUDE.md, and code are the agent's to change.
     rel = _rel(path, kb.home.parent)
     if rel and _matches(rel, WORKSPACE_CONFIG):
         return f"{rel} is the workspace's agent configuration. Run keel workspace"
