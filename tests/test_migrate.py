@@ -73,6 +73,13 @@ class MigrateTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(Kb.load(self.home).config, replace(before, legacy=()))
 
+    def test_lines_that_do_not_belong_to_an_old_key_stay(self) -> None:
+        kept = "  # about teams\nteam.x:\n  - ops\n"
+        self.config.write_text(self.config.read_text() + "languages: [en]\n" + kept)
+        code, out = keel("-C", str(self.home), "migrate")
+        self.assertEqual(code, 0, out)
+        self.assertIn(kept, self.config.read_text())
+
     def test_old_keys_that_masking_lacks_are_never_dropped(self) -> None:
         self.config.write_text(self.config.read_text() + "masking:\n  packs: [secrets]\n")
         text = self.config.read_text()

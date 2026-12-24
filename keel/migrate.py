@@ -15,7 +15,7 @@ _API_VERSION = (
     "apiVersion: keel/v{n}",
 )
 _TOP_KEY = re.compile(r"^([A-Za-z_][\w-]*):")
-_NESTED = re.compile(r"^(\s+\S|-)")
+_NESTED = re.compile(r"^(\s+[^\s#]|-)")
 
 
 def masking_block(settings: MaskingSettings) -> str:
@@ -82,9 +82,12 @@ def _without_keys(text: str, old: list[str]) -> list[str]:
     """Return the lines without the old keys, the lines nested under them, and their comments."""
     kept, removing = [], False
     for line in text.splitlines():
-        if key := _TOP_KEY.match(line):
-            removing = key.group(1) in old
         nested = _NESTED.match(line) is not None
-        if not (removing and (key or nested)) and not _OLD_COMMENT.match(line):
+        comment = line.lstrip().startswith("#")
+        if line.strip() and not nested and not comment:
+            key = _TOP_KEY.match(line)
+            removing = key is not None and key.group(1) in old
+        belongs = removing and line.strip() and not comment
+        if not belongs and not _OLD_COMMENT.match(line):
             kept.append(line)
     return kept
