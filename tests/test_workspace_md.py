@@ -14,7 +14,7 @@ from keel import cli, workspace
 from keel.errors import KeelError
 from keel.kb import Kb, today
 from keel.own.block import BEGIN, END, block_body, put_block, strip_block
-from keel.own.record import RECORD, load_record, save_record
+from keel.own.record import RECORD, Record, load_record, save_record
 from keel.own.safeio import write_text
 
 
@@ -218,6 +218,39 @@ class AgentsMdTest(unittest.TestCase):
         keel("init", str(third), "--mode", "local")
         self.assertEqual(keel("-C", str(third), "workspace")[0], 0)
         self.assertEqual(json.loads(path.read_text())["kb"], "third-kb")
+
+    def test_a_file_the_user_puts_over_keels_gets_one_backup_and_no_second(self) -> None:
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        mine = {"AGENTS.md": "# My agents\n", "CLAUDE.md": "# My claude\n"}
+        for rel, text in mine.items():
+            (self.root / rel).write_text(text)
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        for rel, text in mine.items():
+            found = sorted(self.root.glob(f"{rel}.keel-backup-*"))
+            self.assertEqual([p.read_bytes() for p in found], [text.encode()])
+            (self.root / rel).write_text(strip_block((self.root / rel).read_text(), rel))
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        for rel in mine:
+            self.assertEqual(len(sorted(self.root.glob(f"{rel}.keel-backup-*"))), 1)
+
+    def test_a_user_line_added_to_keels_own_file_is_kept_without_a_backup(self) -> None:
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        for rel in ("AGENTS.md", "CLAUDE.md"):
+            path = self.root / rel
+            path.write_text(
+                path.read_text().replace("# Workspace", "# Workspace EDITED") + "mine\n"
+            )
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        for rel in ("AGENTS.md", "CLAUDE.md"):
+            text = (self.root / rel).read_text()
+            self.assertNotIn("EDITED", text)
+            self.assertTrue(strip_block(text, rel).endswith("mine\n"))
+            self.assertEqual(sorted(self.root.glob(f"{rel}.keel-backup-*")), [])
+
+    def test_a_record_from_before_the_fix_still_loads_and_runs(self) -> None:
+        save_record(self.root, Record(kb="team-kb", touched=["AGENTS.md", "CLAUDE.md"]))
+        self.assertEqual(load_record(self.root).touched, ["AGENTS.md", "CLAUDE.md"])  # type: ignore[union-attr]
+        self.assertEqual(self.run_keel("workspace")[0], 0)
 
     def test_the_record_names_a_file_only_after_its_backup_exists(self) -> None:
         self.md.write_text("mine\n")

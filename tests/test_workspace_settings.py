@@ -107,6 +107,27 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.run_keel("workspace", "--check")[0], 0)
 
+    def test_a_file_the_user_puts_over_keels_gets_one_backup_and_no_second(self) -> None:
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        mine = self.put(CLAUDE, USER_CLAUDE)
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.assertEqual([p.read_text() for p in self.backups(CLAUDE)], [mine])
+        settings = self.load(CLAUDE)
+        settings["hooks"]["PreToolUse"].pop()
+        self.put(CLAUDE, settings)
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.assertEqual(len(self.backups(CLAUDE)), 1)
+
+    def test_a_changed_template_rewrites_keels_own_file_without_a_backup(self) -> None:
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        settings = self.load(CLAUDE)
+        settings["permissions"]["deny"].pop()
+        settings["hooks"]["PreToolUse"].pop()
+        self.put(CLAUDE, settings)
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.assertEqual(commands(self.load(CLAUDE)), [KEEL_HOOK])
+        self.assertEqual(self.backups(CLAUDE), [])
+
     def test_a_failed_write_leaves_the_file_and_the_record_as_they_were(self) -> None:
         self.put(CLAUDE, USER_CLAUDE)
         self.run_keel("workspace")

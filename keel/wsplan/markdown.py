@@ -118,16 +118,16 @@ def md_plan(kb: Kb, root: Path, record: Record) -> Plan:
             keeps_text = bool(old) and find_block(old, rel) is None
         # Text outside keel's block is the user's: keep it, and back it up before the first change.
         if new != old:
-            backup = keeps_text and (record.legacy or rel not in record.touched)
+            backup = keeps_text and rel not in record.touched
             plan.changes.append(Change(rel, old, new, backup=backup))
+            if backup:
+                record.touched.append(rel)
         if keeps_text:
             plan.notes.append(
                 f"{rel} has the user's own rules, and keel added its block to the end. Compare "
                 "the rules in the file with the block, and ask the user about each conflict."
             )
         plan.notes += _outside_notes(root, rel)
-        if rel not in record.touched:
-            record.touched.append(rel)
     unread = [rel for rel in (AGENTS_MD, CLAUDE_MD) if rel not in wanted]
     removals = [_removal(root, rel, record) for rel in unread if not _is_linked_twin(root, rel)]
     plan.changes += [change for change in removals if change]

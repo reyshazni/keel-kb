@@ -63,6 +63,15 @@ def _parse(rel: str, text: str) -> dict[str, Any] | None:
     return data
 
 
+def _holds_data(node: Any) -> bool:  # noqa: ANN401
+    """Tell if the tree holds a value besides empty lists and dicts."""
+    if isinstance(node, dict):
+        return any(_holds_data(v) for v in node.values())
+    if isinstance(node, list):
+        return any(_holds_data(v) for v in node)
+    return True
+
+
 def _owned(rel: str, record: Record) -> list[dict[str, Any]]:
     """Return the entries keel recorded in the file. A record edited by hand can hold junk."""
     return [
@@ -119,19 +128,19 @@ def settings_plan(kb: Kb, root: Path, record: Record) -> Plan:
         user = _parse(rel, old)
         owned = _owned(rel, record)
         template = _template(kb, agent)
-        # A 1.4.0 file was keel's whole. Its entries from the template are keel's, its retired
-        # ones go, and only a file that holds more than that needs a backup.
-        keeps = bool(user)
+        # A file needs a backup only if it holds more than keel's entries (1.4.0 files: via adopt).
         if record.legacy:
             owned, keeps = adopt(user or {}, _legacy_templates(kb, root, agent, old))
+        else:
+            keeps = user is not None and _holds_data(unmerge_settings(user, owned))
         tree, added = merge_settings(user, template, owned, rel)
         record.added[rel] = added
         if tree != user:
             first = keeps and rel not in record.touched
             new = json.dumps(tree, indent=2, ensure_ascii=False) + "\n"
             plan.changes.append(Change(rel, old, new, backup=first))
-        if rel not in record.touched:
-            record.touched.append(rel)
+            if first:
+                record.touched.append(rel)
         if target := outside_link(root, rel):
             plan.notes.append(
                 f"{rel} is a link to {target}, outside this workspace. keel merged into that "

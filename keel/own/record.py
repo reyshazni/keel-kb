@@ -19,7 +19,7 @@ class Record:
     claude: str | None = None
     # True while a conversion from keel 1.4.0 is not complete, so a crashed one resumes.
     legacy: bool = False
-    # Files keel already changed once. keel backs a file up only before the first change.
+    # Files keel backed up. keel backs a file up once, before the first change that keeps its text.
     touched: list[str] = field(default_factory=list)
     # What keel merged into the user's files, by file, so a later run removes only that.
     added: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
