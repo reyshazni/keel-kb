@@ -49,7 +49,12 @@ class Period(NamedTuple):
     end: str | None
 
 
-Reading = tuple[str, str]  # what the question is taken to mean, and the number for it
+class Reading(NamedTuple):
+    """What the question is taken to mean, and the number for it."""
+
+    label: str
+    value: str
+    named: str = ""  # the folded dimension value it filters on, empty for everything
 
 
 def _search(kb: Kb, args: argparse.Namespace) -> int:
@@ -308,14 +313,14 @@ def _print_readings(readings: list[Reading], extra: list[str]) -> None:
     if len(readings) <= 1:
         return
     # A reading that ignores a word of the question is less plausible, so it goes last.
-    named = {_value_of(label) for label, _ in readings} - {""}
-    ranked = sorted(readings, key=lambda r: len(named - {_value_of(r[0])}))
+    named = {r.named for r in readings} - {""}
+    ranked = sorted(readings, key=lambda r: len(named - {r.named}))
     print("# Readings of the question, the one that uses the most of its words first:")
-    for label, value in ranked:
-        missed = sorted(named - {_value_of(label)})
+    for reading in ranked:
+        missed = sorted(named - {reading.named})
         note = f"  (leaves out: {', '.join(missed)})" if missed else ""
-        print(f"#   {label}: {value}{note}")
-    if len({value for _, value in readings}) > 1:
+        print(f"#   {reading.label}: {reading.value}{note}")
+    if len({r.value for r in readings}) > 1:
         print(
             "# The readings give different numbers. Lead with the first reading, then the "
             "others, then ask the user one short question."
@@ -323,13 +328,8 @@ def _print_readings(readings: list[Reading], extra: list[str]) -> None:
     else:
         print("# Every reading gives the same number. Answer it, with no question.")
     for word in extra:
-        if not any(f"= {word}" in label.casefold() for label, _ in readings):
+        if word not in named:
             print(f"# '{word}' names no metric and no value of a dimension.")
-
-
-def _value_of(label: str) -> str:
-    """Return the dimension value a reading filters on, such as store, or empty for everything."""
-    return fold(label.split("= ", 1)[1]) if "= " in label else ""
 
 
 def _print_metric(kb: Kb, doc: Doc, period: Period, extra: list[str]) -> list[Reading]:
@@ -356,7 +356,7 @@ def _print_metric(kb: Kb, doc: Doc, period: Period, extra: list[str]) -> list[Re
     print(f"# period: {start} to {end} (end exclusive)")
     bound = bind_period(query, start, end)
     rows = _print_select(kb, bound, SQL_LIMIT)
-    total = [(f"{doc.id}, everything", str(rows[0][0]))] if rows else []
+    total = [Reading(f"{doc.id}, everything", str(rows[0][0]))] if rows else []
     return total + _print_breakdowns(kb, doc, bound, extra)
 
 
@@ -369,9 +369,9 @@ def _print_breakdowns(kb: Kb, doc: Doc, query: str, extra: list[str]) -> list[Re
             print(f"# by {dimension}:")
             rows = _print_select(kb, grouped, SQL_LIMIT)
             named += [
-                (f"{doc.id}, {dimension} = {row[0]}", str(row[1]))
+                Reading(f"{doc.id}, {dimension} = {row[0]}", str(row[1]), value)
                 for row in rows
-                if fold(str(row[0])) in extra
+                if (value := fold(str(row[0]))) in extra
             ]
     print(
         "# If the question names a channel, product, or team, answer with its row above. "

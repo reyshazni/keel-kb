@@ -260,6 +260,21 @@ class MetricEdgeTest(TempKb):
             self.assertEqual(code, 1, argv)
             self.assertIn(message, out)
 
+    @unittest.skipUnless(HAS_DB, "needs duckdb")
+    def test_an_accented_value_counts_as_named(self) -> None:
+        home = Path(self.tmp.name) / "demo"
+        run_main("init", str(home), "--demo")
+        orders = home / "raw" / "sales" / "orders.csv"
+        orders.write_text(orders.read_text().replace(",store,", ",Café,"), encoding="utf-8")
+        run_in(str(home), "index")
+        period = ("--from", "2026-10-01", "--to", "2026-12-01")
+        code, out = run_in(str(home), "metric", "revenue", "cafe", "nope", *period)
+        self.assertEqual(code, 0, out)
+        self.assertIn("channel = Café: ", out)
+        self.assertIn("(leaves out: cafe)", out)
+        self.assertIn("'nope' names no metric", out)
+        self.assertNotIn("'cafe' names no metric", out)
+
     def test_external_query_gets_the_dates(self) -> None:
         metric = self.home / "kb" / "metrics" / "ops-rides.md"
         metric.parent.mkdir(parents=True)
