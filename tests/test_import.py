@@ -258,6 +258,18 @@ class ImportTest(unittest.TestCase):
         self.assertNotIn(card, str(refund.meta))
         self.assertIn("[masked card number]", refund.meta["x_owner_note"])
 
+    def test_masking_leaves_what_allow_accepts(self) -> None:
+        config = self.home / "keel.yaml"
+        text = config.read_text().replace("  errors: block", "  errors: mask")
+        config.write_text(text.replace("  allow: []", "  allow: [kb/docs/concepts/refund.md]"))
+        card = "4111 1111 1111 1111"
+        page = f"---\ntitle: Test card {card}\n---\n\nUse {card}.\n"
+        (self.wiki / "concepts" / "refund.md").write_text(page)
+        importer = Importer(Kb.load(self.home), self.wiki, "me", "internal")
+        refund = next(p for p in importer.build_plan().pages if p.doc_id == "refund")
+        self.assertIn(card, str(refund.meta["title"]))
+        self.assertIn(card, refund.body)
+
     def test_ids_stay_unique(self) -> None:
         for rel in ("hr/Payroll.md", "ops/payroll.md"):
             (self.wiki / rel).parent.mkdir(parents=True, exist_ok=True)

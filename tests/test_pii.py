@@ -196,6 +196,16 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("Primary at *********", doc.read_text())
 
+    def test_lint_mask_leaves_what_allow_accepts(self) -> None:
+        self.configure(packs="[infra]", warnings="mask", allow="[kb/docs/ops/ops-db.md]")
+        doc = self.home / "kb" / "docs" / "ops" / "ops-db.md"
+        doc.parent.mkdir(parents=True)
+        meta = "id: ops-db\ntitle: DB\nsummary: s\ntype: note\nstatus: draft"
+        doc.write_text(f"---\n{meta}\n---\n\nPrimary at 10.0.0.12\n")
+        code, out = keel("-C", str(self.home), "lint", "--mask")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Primary at 10.0.0.12", doc.read_text())
+
 
 if __name__ == "__main__":
     unittest.main()

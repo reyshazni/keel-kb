@@ -387,7 +387,7 @@ class Importer:
         _keep_unknown_fields(meta, new)
         rel = self.kb.rel(dest)
         blocked, secret = self._pii_blocks(text, rel)
-        masked, body = self._masked(new), self.kb.pii.mask(body)
+        masked, body = self._masked(new, rel), self.kb.pii_mask(body, rel)
         return Page(path, doc_id, dest.parent.name, masked, body, blocked, rel, secret)
 
     def _sources(self, meta: Meta, doc_id: str) -> Sources:
@@ -435,10 +435,11 @@ class Importer:
                 relations[key] = ids[0] if key == "superseded_by" else ids
         return relations
 
-    def _masked(self, meta: Meta) -> Meta:
-        mask = self.kb.pii.mask
+    def _masked(self, meta: Meta, rel: str) -> Meta:
+        mask = self.kb.pii_mask
         return {
-            k: [mask(i) for i in v] if isinstance(v, list) else mask(v) for k, v in meta.items()
+            k: [mask(i, rel) for i in v] if isinstance(v, list) else mask(v, rel)
+            for k, v in meta.items()
         }
 
     def _id(self, value: str) -> str | None:

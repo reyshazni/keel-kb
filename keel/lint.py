@@ -426,7 +426,7 @@ def fix_pii(kb: Kb) -> list[Path]:
     changed = []
     for path in kb.doc_paths(include_archive=True):
         text = path.read_text(encoding="utf-8")
-        masked = kb.pii.mask(text)
+        masked = kb.pii_mask(text, kb.rel(path))
         if masked != text:
             path.write_text(masked, encoding="utf-8")
             changed.append(path)

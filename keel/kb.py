@@ -408,6 +408,11 @@ class Kb:
 
         return [f for f in self.pii.scan(text) if not allowed(f.label)]
 
+    def pii_mask(self, text: str, *rels: str) -> str:
+        """Mask what pii_scan finds with action mask, so masking.allow holds here too."""
+        found = self.pii_scan(text, *rels)
+        return self.pii.mask(text, {f.label for f in found if f.action == "mask"})
+
     @property
     def glossary_path(self) -> Path:
         return self.kb / "glossary.md"
