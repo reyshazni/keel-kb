@@ -3,12 +3,15 @@
 import contextlib
 import io
 import json
+import os
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 from typing import Any
 
 from keel import cli, workspace
+from keel.errors import KeelError
 from keel.kb import Kb
 from keel.own.merge import adopt
 from keel.own.record import load_record, save_record
@@ -139,6 +142,102 @@ class LegacySettingsTest(unittest.TestCase):
 
     def convert(self) -> workspace.Run:
         return workspace.workspace(Kb.load(self.kb_home), check=False)
+
+    def rename_kb(self) -> None:
+        self.kb_home = self.kb_home.rename(self.root / "new-kb")
+
+    def files(self) -> dict[str, str]:
+        rels = ["AGENTS.md", "CLAUDE.md", CLAUDE, CODEX, AGY]
+        return {r: (self.root / r).read_text() for r in rels if (self.root / r).exists()}
+
+    def renamed_1_4_0(self, claude: dict[str, Any] = V14_CLAUDE) -> dict[str, str]:
+        """Lay down a 1.4.0 workspace of team-kb, rename the KB folder, return the file texts."""
+        self.as_1_4_0()
+        (self.root / "CLAUDE.md").write_text(MARKER + "@AGENTS.md\n@team-kb/AGENTS.md\n")
+        self.put(CLAUDE, claude)
+        self.put(CODEX, V14_CODEX)
+        self.put(AGY, V14_AGY)
+        self.rename_kb()
+        return self.files()
+
+    def assert_new_name_only(self) -> None:
+        for rel, text in self.files().items():
+            self.assertNotIn("team-kb", text, rel)
+        for rel in (CLAUDE, CODEX, AGY):
+            self.assertIn("keel -C new-kb hook pre-tool", (self.root / rel).read_text(), rel)
+        deny = self.load(CLAUDE)["permissions"]["deny"]
+        self.assertIn("Edit(/new-kb/raw/**)", deny)
+        for rule in RETIRED:
+            self.assertNotIn(rule, deny)
+
+    def test_a_renamed_kb_folder_converts_every_file_to_the_new_name(self) -> None:
+        self.renamed_1_4_0()
+        self.convert()
+        self.assert_new_name_only()
+        for rel in (CLAUDE, CODEX, AGY):
+            self.assertEqual(self.backups(rel), [], rel)
+        after = self.files()
+        code, out = keel("-C", str(self.kb_home), "workspace")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.files(), after)
+
+    def test_a_renamed_kb_folder_keeps_user_entries_with_one_backup_per_file(self) -> None:
+        user = {"env": {"TEAM": "payments"}, **json.loads(json.dumps(V14_CLAUDE))}
+        user["permissions"]["allow"].append("Bash(make:*)")
+        self.renamed_1_4_0(user)
+        codex = {**V14_CODEX, "note": "mine"}
+        self.put(CODEX, codex)
+        self.convert()
+        self.assert_new_name_only()
+        merged = self.load(CLAUDE)
+        self.assertEqual(merged["env"], {"TEAM": "payments"})
+        self.assertIn("Bash(make:*)", merged["permissions"]["allow"])
+        self.assertEqual(self.load(CODEX)["note"], "mine")
+        self.assertEqual(len(self.backups(CLAUDE)), 1)
+        self.assertEqual(len(self.backups(CODEX)), 1)
+        self.assertEqual(self.backups(AGY), [])
+
+    def test_a_crash_after_the_markdown_files_then_a_new_run_ends_as_with_no_crash(self) -> None:
+        self.renamed_1_4_0()
+        real = os.replace
+
+        def fail_on_settings(src: object, dst: object) -> None:
+            if Path(str(dst)).name in {"settings.json", "hooks.json"}:
+                raise OSError(5, "disk error")
+            real(src, dst)  # type: ignore[arg-type]
+
+        with (
+            unittest.mock.patch("os.replace", side_effect=fail_on_settings),
+            self.assertRaises(KeelError),
+        ):
+            self.convert()
+        self.assertNotIn("team-kb", (self.root / "AGENTS.md").read_text())
+        self.convert()
+        crashed = self.files()
+        self.assert_new_name_only()
+        fresh = Path(self.tmp.name) / "fresh"
+        keel("init", str(fresh / "team-kb"), "--mode", "local")
+        self.root, self.kb_home = fresh, fresh / "team-kb"
+        self.renamed_1_4_0()
+        self.convert()
+        self.assertEqual(self.files(), crashed)
+
+    def test_a_renamed_kb_folder_clears_the_file_of_an_agent_no_longer_configured(self) -> None:
+        self.renamed_1_4_0()
+        with (self.kb_home / "keel.yaml").open("a") as f:
+            f.write("agents: [claude]\n")
+        self.convert()
+        self.assertFalse((self.root / CODEX).exists())
+        self.assertFalse((self.root / AGY).exists())
+        self.assertNotIn("team-kb", (self.root / CLAUDE).read_text())
+
+    def test_an_old_kb_folder_that_still_has_its_keel_yaml_refuses_and_writes_nothing(self) -> None:
+        self.renamed_1_4_0()
+        keel("init", str(self.root / "team-kb"), "--mode", "local")
+        before = self.files()
+        code, out = keel("-C", str(self.kb_home), "workspace")
+        self.assertEqual(code, 1, out)
+        self.assertEqual(self.files(), before)
 
     def test_an_unchanged_file_converts_with_no_backup_and_loses_the_retired_rules(self) -> None:
         self.as_1_4_0()

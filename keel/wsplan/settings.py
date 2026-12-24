@@ -7,7 +7,7 @@ from typing import Any
 from keel.agents import CLAUDE, REGISTRY, Agent, agents_named
 from keel.errors import KeelError
 from keel.kb import Kb
-from keel.own.legacy import RETIRED
+from keel.own.legacy import RETIRED, legacy_names
 from keel.own.merge import adopt, merge_settings, unmerge_settings
 from keel.own.record import Record
 from keel.own.safeio import read_text
@@ -28,9 +28,9 @@ ROOT_RULES = [
 ]
 
 
-def _template(kb: Kb, agent: Agent) -> dict[str, Any]:
+def _template(kb: Kb, agent: Agent, name: str | None = None) -> dict[str, Any]:
     """Return what keel wants in the agent's settings file, pointed at the KB folder."""
-    name = kb.home.name
+    name = name or kb.home.name
     hook = f"keel -C {name} hook pre-tool"
     asset = managed_files(kb.config.mode, (agent.name,))[agent.hook_file]
 
@@ -70,6 +70,12 @@ def _owned(rel: str, record: Record) -> list[dict[str, Any]]:
     ]
 
 
+def _legacy_templates(kb: Kb, root: Path, agent: Agent, text: str) -> list[dict[str, Any]]:
+    """Return what keel 1.4.0 wrote for this file, under the current KB name and any old one."""
+    names = {kb.home.name} | legacy_names(root, text)
+    return [_template(kb, agent, n) for n in sorted(names)] + [RETIRED.get(agent.hook_file, {})]
+
+
 def _removal_plan(kb: Kb, root: Path, record: Record, plan: Plan) -> None:
     """Take keel's entries out of the settings file of each agent no longer in keel.yaml.
 
@@ -88,7 +94,7 @@ def _removal_plan(kb: Kb, root: Path, record: Record, plan: Plan) -> None:
             continue
         owned, keeps = _owned(rel, record), bool(user)
         if record.legacy:
-            owned, keeps = adopt(user or {}, [_template(kb, agent), RETIRED.get(rel, {})])
+            owned, keeps = adopt(user or {}, _legacy_templates(kb, root, agent, old))
         if user:
             tree = unmerge_settings(user, owned)
             if tree != user:  # a file that keel takes nothing out of stays as it is, byte for byte
@@ -113,7 +119,7 @@ def settings_plan(kb: Kb, root: Path, record: Record) -> Plan:
         # ones go, and only a file that holds more than that needs a backup.
         keeps = bool(user)
         if record.legacy:
-            owned, keeps = adopt(user or {}, [template, RETIRED.get(rel, {})])
+            owned, keeps = adopt(user or {}, _legacy_templates(kb, root, agent, old))
         tree, added = merge_settings(user, template, owned, rel)
         record.added[rel] = added
         if tree != user:

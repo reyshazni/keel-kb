@@ -1,7 +1,10 @@
 """keel 1.4.0 and older owned the whole workspace AGENTS.md and named its KB on line 1."""
 
 import re
+from pathlib import Path
 from typing import Any
+
+from keel.own.safeio import read_text
 
 # Settings entries keel 1.4.0 wrote that keel no longer owns. The conversion removes them once.
 RETIRED: dict[str, dict[str, Any]] = {
@@ -17,6 +20,15 @@ def legacy_owner(text: str) -> str | None:
     """Return the KB folder named by the old first line, else None."""
     found = _OWNER.match(text)
     return found.group(1) if found else None
+
+
+_HOOK = re.compile(r"keel -C ([A-Za-z0-9][A-Za-z0-9._-]*) hook pre-tool")
+
+
+def legacy_names(root: Path, settings_text: str) -> set[str]:
+    """Return the KB folder names a 1.4.0 workspace may have used: the .md first lines and hooks."""
+    owners = (legacy_owner(read_text(root / name)) for name in ("AGENTS.md", "CLAUDE.md"))
+    return {n for n in (*owners, *_HOOK.findall(settings_text)) if n}
 
 
 _LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")

@@ -76,7 +76,8 @@ def plan(kb: Kb) -> tuple[Plan, Record]:
         # Another KB can take over a workspace whose KB folder is gone: only the name changes.
         record.kb = kb.home.name
     else:
-        legacy = legacy_owner(read_text(root / "AGENTS.md")) == kb.home.name
+        # The KB folder may have been renamed since 1.4.0: any owner means a 1.4.0 workspace.
+        legacy = legacy_owner(read_text(root / "AGENTS.md")) is not None
         record = Record(kb=kb.home.name, legacy=legacy)
     result = md_plan(kb, root, record)
     settings = settings_plan(kb, root, record)

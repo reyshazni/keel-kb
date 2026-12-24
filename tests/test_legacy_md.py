@@ -203,6 +203,54 @@ class LegacyMdTest(unittest.TestCase):
         # The failed run and the new run each copied the file: both copies are the original.
         self.assertEqual({b.read_text() for b in self.backups("CLAUDE.md")}, {claude})
 
+    def test_a_renamed_kb_folder_converts_and_keeps_user_text(self) -> None:
+        self.legacy(
+            agents=legacy_agents() + "- Use tabs.\n", claude=legacy_claude() + "Be brief.\n"
+        )
+        self.kb_home = self.kb_home.rename(self.root / "new-kb")
+        self.convert()
+        for path, user in ((self.agents, "- Use tabs.\n"), (self.claude, "Be brief.\n")):
+            text = path.read_text()
+            self.assertNotIn("team-kb", text)
+            self.assertIn("new-kb/AGENTS.md", text)
+            self.assertEqual(strip_block(text, path.name), user)
+            self.assertEqual(len(self.backups(path.name)), 1)
+        after = (self.agents.read_text(), self.claude.read_text())
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.assertEqual((self.agents.read_text(), self.claude.read_text()), after)
+
+    def test_a_renamed_kb_folder_converts_with_no_user_text(self) -> None:
+        self.legacy()
+        self.kb_home = self.kb_home.rename(self.root / "new-kb")
+        self.convert()
+        for path in (self.agents, self.claude):
+            self.only_block(path)
+            self.assertNotIn("team-kb", path.read_text())
+            self.assertEqual(self.backups(path.name), [])
+
+    def test_a_crash_after_agents_md_on_a_renamed_workspace_finishes_on_the_next_run(self) -> None:
+        agents, claude = legacy_agents() + "- Use tabs.\n", legacy_claude() + "Be brief.\n"
+        self.legacy(agents=agents, claude=claude)
+        self.kb_home = self.kb_home.rename(self.root / "new-kb")
+        real = os.replace
+
+        def fail_on_claude(src: object, dst: object) -> None:
+            if Path(str(dst)).name == "CLAUDE.md":
+                raise OSError(5, "disk error")
+            real(src, dst)  # type: ignore[arg-type]
+
+        with (
+            unittest.mock.patch("os.replace", side_effect=fail_on_claude),
+            self.assertRaises(KeelError),
+        ):
+            self.convert()
+        self.assertNotIn("team-kb", self.agents.read_text())
+        self.convert()
+        for path in (self.agents, self.claude):
+            self.assertNotIn("team-kb", path.read_text())
+        self.assertEqual(strip_block(self.claude.read_text(), "CLAUDE.md"), "Be brief.\n")
+        self.assertEqual(strip_block(self.agents.read_text(), "AGENTS.md"), "- Use tabs.\n")
+
     def test_two_conversions_on_one_day_keep_the_first_backup(self) -> None:
         original = legacy_agents() + "- Use tabs.\n"
         self.legacy(agents=original)
