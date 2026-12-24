@@ -12,14 +12,6 @@ from keel.index import build_index
 from keel.kb import Kb
 from keel.text import conflict_marker_lines
 
-# A path git leaves while another operation is open, and the operation's name.
-IN_PROGRESS = {
-    "rebase-merge": "rebase",
-    "rebase-apply": "rebase",
-    "REBASE_HEAD": "rebase",
-    "CHERRY_PICK_HEAD": "cherry-pick",
-    "REVERT_HEAD": "revert",
-}
 # Bytes git reads to tell a binary file, which has a NUL among them.
 BINARY_PROBE_BYTES = 8000
 
@@ -86,7 +78,7 @@ def _require_ready(kb: Kb) -> None:
     if _merging(kb):
         msg = "a sync is in progress. Fix the notes, then keel sync --continue, or --abort"
         raise KeelError(msg)
-    if operation := _operation(kb):
+    if operation := git.open_operation(kb.root):
         msg = f"a git {operation} is in progress: finish or abort the git {operation} first"
         raise KeelError(msg)
     # Only the KB folder: code changes next to a KB in a bigger repository do not block.
@@ -115,14 +107,6 @@ def _ref_exists(cwd: Path, ref: str) -> bool:
 
 def _merging(kb: Kb) -> bool:
     return _ref_exists(kb.root, "MERGE_HEAD")
-
-
-def _operation(kb: Kb) -> str | None:
-    """Name the rebase, cherry-pick, or revert that is open in this repository."""
-    for name, operation in IN_PROGRESS.items():
-        if (kb.root / git.output(kb.root, "rev-parse", "--git-path", name).strip()).exists():
-            return operation
-    return None
 
 
 def _fetch(kb: Kb, branch: str) -> tuple[str, list[str]]:

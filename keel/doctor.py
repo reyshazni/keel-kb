@@ -20,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Literal
 
-from keel import __version__, guard, project, workspace
+from keel import __version__, git, guard, project, workspace
 from keel.agents import AGENTS, PROBE, REGISTRY, Agent, agents_named
 from keel.db import has_duckdb
 from keel.errors import KeelError
@@ -42,11 +42,6 @@ MIN_RECALL = 0.8
 EVAL_K = 5
 MIN_NAME = 3  # a shorter name would replace parts of ordinary words
 IGNORE_FILES = (".gitignore", ".gitattributes")
-GIT_STATES = (
-    ("MERGE_HEAD", "a sync (merge)"),
-    ("REBASE_HEAD", "a rebase"),
-    ("CHERRY_PICK_HEAD", "a cherry-pick"),
-)
 GIT_SETTINGS = ("core.autocrlf", "commit.gpgsign", "core.hooksPath", "pull.rebase")
 BRANCHES = {"": "detached HEAD", "main": "main", "master": "master"}
 SECONDS_PER_DAY = 86400
@@ -470,14 +465,20 @@ def _git_state(report: Report, kb: Kb) -> None:
             "git does not know who you are",
             'git config --global user.name "Your Name"',
         )
-    for marker, name in GIT_STATES:
-        if _git_run(kb, "rev-parse", "-q", "--verify", marker)[0] == 0:
-            report.check(
-                "fail",
-                "git",
-                f"{name} is in progress",
-                "keel sync --continue, or keel sync --abort",
-            )
+    if _git_run(kb, "rev-parse", "-q", "--verify", "MERGE_HEAD")[0] == 0:
+        report.check(
+            "fail",
+            "git",
+            "a sync (merge) is in progress",
+            "keel sync --continue, or keel sync --abort",
+        )
+    if operation := git.open_operation(kb.home):
+        report.check(
+            "fail",
+            "git",
+            f"a {operation} is in progress",
+            f"finish or abort the git {operation}",
+        )
 
 
 def _git_sync(report: Report, kb: Kb) -> None:
