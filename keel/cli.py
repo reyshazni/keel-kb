@@ -705,7 +705,7 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def _printable(text: str) -> str:
-    """Show a byte that is not UTF-8 as an escape, so printing cannot fail. Never use it to write."""
+    """Show a byte that is not UTF-8 as an escape, so a print cannot fail. Not for writing."""
     return text.encode("utf-8", "backslashreplace").decode("utf-8")
 
 
