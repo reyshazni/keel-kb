@@ -44,15 +44,22 @@ MAX_REPORT_ROWS = 40
 
 
 @dataclass(frozen=True)
+class Blocked:
+    """Why a page or raw file stays out: the rules that matched, and the path to allow."""
+
+    rel: str
+    labels: list[str]
+    secret: bool
+
+
+@dataclass(frozen=True)
 class Page:
     source: Path
     doc_id: str
     domain: str
     meta: Meta
     body: str
-    blocked: list[str] = field(default_factory=list)
-    rel: str = ""
-    secret: bool = False
+    blocked: Blocked | None
 
 
 @dataclass(frozen=True)
@@ -77,7 +84,7 @@ class Plan:
     outside: list[Path] = field(default_factory=list)
     # Files the wiki's own git ignores, such as private contracts: never copied.
     ignored: list[Path] = field(default_factory=list)
-    blocked_raw: dict[Path, tuple[str, list[str], bool]] = field(default_factory=dict)
+    blocked_raw: dict[Path, Blocked] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
     domains: list[str] = field(default_factory=list)
     page_sources: int = 0
@@ -136,14 +143,14 @@ class Plan:
         ]
 
     def _blocked_rows(self) -> list[str]:
-        rows = [(p.doc_id, p.blocked, p.rel, p.secret) for p in self.blocked_pages]
-        rows += [(f"raw {r}", labels, r, s) for r, labels, s in self.blocked_raw.values()]
+        rows = {p.doc_id: p.blocked for p in self.pages if p.blocked}
+        rows |= {f"raw {b.rel}": b for b in self.blocked_raw.values()}
         lines = []
-        for name, labels, rel, secret in sorted(rows)[:MAX_REPORT_ROWS]:
-            lines.append(f"BLOCKED {name}: {', '.join(labels)}")
-            if secret:
+        for name, blocked in sorted(rows.items())[:MAX_REPORT_ROWS]:
+            lines.append(f"BLOCKED {name}: {', '.join(blocked.labels)}")
+            if blocked.secret:
                 lines.append(f"  a real secret: remove it from the old wiki. {KEYCHAIN_HINT}")
-            lines.append(f"  not a secret: add to masking.allow in keel.yaml: {rel}")
+            lines.append(f"  not a secret: add to masking.allow in keel.yaml: {blocked.rel}")
         return lines
 
     def _unresolved_rows(self) -> list[str]:
@@ -251,20 +258,20 @@ class Importer:
             return False
         return True
 
-    def _pii_blocks(self, text: str, rel: str) -> tuple[list[str], bool]:
-        """Return the rules that block text at rel, and whether one of them is a secret."""
+    def _pii_blocks(self, text: str, rel: str) -> Blocked | None:
+        """Return the rules that block text at rel, or None when no rule does."""
         hits = [f for f in self.kb.pii_scan(text, rel) if f.action == "block"]
-        return [_found(f) for f in hits], any(f.secret for f in hits)
+        return (
+            Blocked(rel, [_found(f) for f in hits], any(f.secret for f in hits)) if hits else None
+        )
 
     def _scan_raw(self, path: Path) -> None:
         try:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             return
-        rel = self.kb.rel(self.raw_target(path))
-        labels, secret = self._pii_blocks(text, rel)
-        if labels:
-            self.plan.blocked_raw[path] = (rel, labels, secret)
+        if blocked := self._pii_blocks(text, self.kb.rel(self.raw_target(path))):
+            self.plan.blocked_raw[path] = blocked
 
     def build_plan(self) -> Plan:
         paths = self._page_paths()
@@ -392,9 +399,8 @@ class Importer:
         new.update(self._relations(meta, sources.linked, doc_id))
         _keep_unknown_fields(meta, new)
         rel = self.kb.rel(dest)
-        blocked, secret = self._pii_blocks(text, rel)
         masked, body = self._masked(new, rel), self.kb.pii_mask(body, rel)
-        return Page(path, doc_id, dest.parent.name, masked, body, blocked, rel, secret)
+        return Page(path, doc_id, dest.parent.name, masked, body, self._pii_blocks(text, rel))
 
     def _sources(self, meta: Meta, doc_id: str) -> Sources:
         """Pin each frontmatter source; one that names a [[page]] becomes a related id instead."""
@@ -470,22 +476,26 @@ class Importer:
             return [msg + "Fix them or use --skip-blocked"]
         # Before raw/ changes, so it never holds a file the manifest lacks.
         upgrade_manifest(self.kb)
-        kept = self._copy_raw()
-        written, skipped = self._write_pages()
-        return self._applied(written, skipped, kept)
-
-    def _copy_raw(self) -> list[str]:
-        """Copy raw files and history into raw/import; return those already there that differ."""
         raw_ok = [p for p in self.plan.raw_files if p not in self.plan.blocked_raw]
-        copies = [(p, self.raw_target(p)) for p in raw_ok]
-        copies += [(p, self.import_dir / p.name) for p in self.plan.history]
-        kept = []
-        for source, target in copies:
+        raw, kept_raw = self._copy({p: self.raw_target(p) for p in raw_ok})
+        history, kept = self._copy({p: self.import_dir / p.name for p in self.plan.history})
+        written, skipped = self._write_pages()
+        return [
+            f"wrote {written} docs, {raw} raw files, {history} history files",
+            *_kept_lines(skipped, kept_raw + kept),
+            "Next: keel index && keel lint",
+        ]
+
+    def _copy(self, targets: dict[Path, Path]) -> tuple[int, list[str]]:
+        """Copy files into raw/import; return the count, and those already there that differ."""
+        copied, kept = 0, []
+        for source, target in targets.items():
             if copy_new(source, target):
                 manifest_add(self.kb, target, f"import:{self.wiki.name}", self.classification)
+                copied += 1
             elif sha256(target) != sha256(source):
                 kept.append(self.kb.rel(target))
-        return kept
+        return copied, kept
 
     def _write_pages(self) -> tuple[int, list[str]]:
         """Write each page that is not blocked; return the count and the ids of docs that differ."""
@@ -501,20 +511,21 @@ class Importer:
             written += 1
         return written, skipped
 
-    def _applied(self, written: int, skipped: list[str], kept: list[str]) -> list[str]:
-        raw, history = len(self.plan.raw_files), len(self.plan.history)
-        lines = [f"wrote {written} docs, {raw} raw files, {history} history files"]
-        if skipped:
-            lines.append(
-                f"kept {len(skipped)} existing docs that differ: "
-                + ", ".join(skipped[:MAX_REPORT_ROWS])
-            )
-        if kept:
-            lines.append(
-                f"kept {len(kept)} raw/ files that differ from the wiki's, because raw/ never "
-                "changes: " + ", ".join(kept[:MAX_REPORT_ROWS])
-            )
-        return [*lines, "Next: keel index && keel lint"]
+
+def _kept_lines(skipped: list[str], kept: list[str]) -> list[str]:
+    """Say which docs and raw/ files stay as they are because they differ from the wiki's."""
+    lines = []
+    if skipped:
+        lines.append(
+            f"kept {len(skipped)} existing docs that differ: "
+            + ", ".join(skipped[:MAX_REPORT_ROWS])
+        )
+    if kept:
+        lines.append(
+            f"kept {len(kept)} raw/ files that differ from the wiki's, because raw/ never "
+            "changes: " + ", ".join(kept[:MAX_REPORT_ROWS])
+        )
+    return lines
 
 
 def _keep_unknown_fields(meta: Meta, new: Meta) -> None:

@@ -189,7 +189,8 @@ class ImportTest(unittest.TestCase):
         (self.wiki / "raw" / "creds.txt").write_text(KEY_PAGE)
         importer = self.importer()
         self.assertIn("refused", importer.apply(skip_blocked=False)[0])
-        importer.apply(skip_blocked=True)
+        lines = importer.apply(skip_blocked=True)
+        self.assertEqual(lines[0], "wrote 2 docs, 2 raw files, 2 history files")
         self.assertFalse((self.home / "raw" / "import" / "old-wiki" / "creds.txt").exists())
 
     def test_setup_report_problems_are_fixed(self) -> None:
@@ -208,9 +209,10 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(pages["old-decision"].meta["superseded_by"], "ledger")
         self.assertEqual(pages["intake"].meta["related"], ["ledger"])
         self.assertNotIn("intake", importer.plan.unresolved_sources)
-        ((rel, labels, secret),) = importer.plan.blocked_raw.values()
-        self.assertTrue(secret)
-        self.assertEqual(labels, ["meeting passcode (line 2)"])
+        (blocked,) = importer.plan.blocked_raw.values()
+        self.assertTrue(blocked.secret)
+        self.assertEqual(blocked.labels, ["meeting passcode (line 2)"])
+        rel = blocked.rel
         report = "\n".join(importer.plan.report())
         self.assertIn(f"masking.allow in keel.yaml: {rel}", report)
         config = self.home / "keel.yaml"
