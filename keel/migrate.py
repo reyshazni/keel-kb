@@ -2,8 +2,9 @@
 
 import re
 
-from keel.frontmatter import inline_list, parse_frontmatter
-from keel.kb import CONFIG, Kb, MaskingSettings, legacy_keys
+from keel.errors import KeelError
+from keel.frontmatter import Meta, inline_list, parse_frontmatter
+from keel.kb import CONFIG, LEGACY_KEYS, Kb, MaskingSettings, legacy_keys
 
 # Comment lines keel 0.0.x wrote above the keys this migration removes.
 _OLD_COMMENT = re.compile(
@@ -14,6 +15,7 @@ _API_VERSION = (
     "apiVersion: keel/v{n}",
 )
 _TOP_KEY = re.compile(r"^([A-Za-z_][\w-]*):")
+_NESTED = re.compile(r"^(\s+\S|-)")
 
 
 def masking_block(settings: MaskingSettings) -> str:
@@ -52,7 +54,9 @@ def _migrate_config(kb: Kb) -> list[str]:
     old = legacy_keys(raw)
     if not old:
         return []
-    kept = [line for line in text.splitlines() if not _removed(line, old)]
+    if "masking" in raw:
+        _refuse_unmoved(raw)
+    kept = _without_keys(text, old)
     if "format" in old:
         at = 1 if kept and kept[0].startswith("#") else 0
         kept[at:at] = [line.format(n=kb.config.api_version) for line in _API_VERSION]
@@ -61,6 +65,26 @@ def _migrate_config(kb: Kb) -> list[str]:
     return [f"keel.yaml: replaced {', '.join(old)}" + (" with a masking: block" if block else "")]
 
 
-def _removed(line: str, old: list[str]) -> bool:
-    key = _TOP_KEY.match(line)
-    return bool(key and key.group(1) in old) or bool(_OLD_COMMENT.match(line))
+def _refuse_unmoved(raw: Meta) -> None:
+    """Refuse when the user's masking: block lacks an old key, which would drop its value."""
+    unmoved = [
+        f"{old} to {new}" for old, new in LEGACY_KEYS.items() if old in raw and new not in raw
+    ]
+    if unmoved:
+        msg = (
+            "keel.yaml has a masking: block and older keys that it does not set. "
+            f"Move these by hand, then run again: {', '.join(unmoved)}"
+        )
+        raise KeelError(msg)
+
+
+def _without_keys(text: str, old: list[str]) -> list[str]:
+    """Return the lines without the old keys, the lines nested under them, and their comments."""
+    kept, removing = [], False
+    for line in text.splitlines():
+        if key := _TOP_KEY.match(line):
+            removing = key.group(1) in old
+        nested = _NESTED.match(line) is not None
+        if not (removing and (key or nested)) and not _OLD_COMMENT.match(line):
+            kept.append(line)
+    return kept

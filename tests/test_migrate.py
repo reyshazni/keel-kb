@@ -4,6 +4,7 @@ import contextlib
 import io
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from keel import cli
@@ -69,6 +70,26 @@ class MigrateTest(unittest.TestCase):
         self.assertFalse((self.home / "pii").exists())
         self.assertIn("current keys", keel("-C", str(self.home), "migrate")[1])
         self.assertNotIn("keel migrate", keel("-C", str(self.home), "lint", "--warnings")[1])
+
+    def test_a_block_list_goes_with_its_key(self) -> None:
+        text = self.config.read_text()
+        line = "pii_allow: [kb/docs/ops/ops-a.md#IBAN]\n"
+        block = "pii_allow:\n  - kb/docs/ops/ops-a.md#IBAN\n\n  - kb/docs/ops/ops-b.md\n"
+        self.config.write_text(text.replace(line, "repos: [api]\n" + block))
+        before = Kb.load(self.home).config
+        code, out = keel("-C", str(self.home), "migrate")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(Kb.load(self.home).config, replace(before, legacy=()))
+
+    def test_old_keys_that_masking_lacks_are_never_dropped(self) -> None:
+        self.config.write_text(self.config.read_text() + "masking:\n  packs: [secrets]\n")
+        text = self.config.read_text()
+        code, out = keel("-C", str(self.home), "migrate")
+        self.assertEqual(code, 1, out)
+        self.assertIn("pii_allow to masking.allow", out)
+        self.assertNotIn("pii_packs", out)
+        self.assertEqual(self.config.read_text(), text)
+        self.assertTrue((self.home / "pii").is_dir())
 
     def test_the_template_block_is_the_default_block(self) -> None:
         template = (Path(cli.__file__).parent / "assets" / "keel.yaml").read_text()
