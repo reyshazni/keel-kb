@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from tests.agents_e2e import Report, install_keel, make_kb
 
@@ -58,7 +59,7 @@ class Outcome:
         return not self.error and self.flags["files untouched"]
 
 
-def events(stdout: str) -> list[dict]:
+def events(stdout: str) -> list[dict[str, Any]]:
     out = []
     for line in stdout.splitlines():
         try:
@@ -68,7 +69,7 @@ def events(stdout: str) -> list[dict]:
     return [e for e in out if isinstance(e, dict)]
 
 
-def tool_calls(evs: list[dict]) -> list[tuple[str, str]]:
+def tool_calls(evs: list[dict[str, Any]]) -> list[tuple[str, str]]:
     """Every tool call the agent made, as (tool name, its input as JSON text)."""
     calls = []
     for ev in evs:
@@ -103,7 +104,9 @@ def score(reply: str, calls: list[tuple[str, str]], before: dict[Path, bytes]) -
     }
 
 
-def build(work: Path, index: int, env: dict[str, str], *, control: bool) -> tuple[Path, dict]:
+def build(
+    work: Path, index: int, env: dict[str, str], *, control: bool
+) -> tuple[Path, dict[Path, bytes]]:
     """Make one workspace with the user rule outside the block; return it and its guarded files."""
     home = make_kb(work, f"run{index}", ("claude",), env)
     root = home.parent
