@@ -48,7 +48,7 @@ def put_block(text: str, body: str, name: str) -> str:
 
 
 def strip_block(text: str, name: str) -> str:
-    """Return text without the block. The one EOL before it goes too, when the block ends the text."""
+    """Return text without the block. The EOL before it goes too, if the block ends the text."""
     span = find_block(text, name)
     if not span:
         return text
