@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 (2026-12-24)
 
 Your own text in the workspace `AGENTS.md` and `CLAUDE.md` now stays. Run `keel workspace` or `keel upgrade` in each workspace.
 
