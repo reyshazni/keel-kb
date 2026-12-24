@@ -162,9 +162,8 @@ class WorkspaceTest(unittest.TestCase):
         self.assertIn("agents: [codex]", config.read_text())
         code, out = keel("-C", str(self.kb_home), "upgrade")
         self.assertEqual(code, 0, out)
-        # The CLAUDE.md block of a removed agent goes in a later task.
-        for rel in (".claude", ".agents/hooks.json"):
-            self.assertFalse((self.root / rel).exists(), rel)
+        # The CLAUDE.md block and the merged settings of a removed agent go in a later task.
+        self.assertFalse((self.root / ".claude" / "skills").exists())
         self.assertTrue((self.root / ".codex" / "hooks.json").exists())
         self.assertTrue((self.root / ".agents" / "skills" / "kb-add" / "SKILL.md").exists())
         self.assertEqual(keel("-C", str(self.kb_home), "workspace", "--check")[0], 0)

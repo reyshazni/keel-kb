@@ -1,0 +1,93 @@
+"""The agent settings files at the workspace root: keel merges its entries into the user's."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+from keel.agents import CLAUDE, Agent, agents_named
+from keel.errors import KeelError
+from keel.kb import Kb
+from keel.own.merge import merge_settings
+from keel.own.record import Record
+from keel.own.safeio import read_text
+from keel.project import Change, managed_files
+from keel.wsplan import Plan
+
+HOOK = "keel hook pre-tool"  # the command in the KB asset, before it is pointed at the KB
+# Agent settings at the workspace root, which the guard keeps away from the agent.
+# AGENTS.md and CLAUDE.md are not here: the user and the agent edit those.
+ROOT_RULES = [
+    "Edit(/.claude/settings.json)",
+    "Edit(/.claude/settings.local.json)",
+    "Edit(/.claude/skills/kb-*/**)",
+    "Edit(/.codex/**)",
+    "Edit(/.agents/**)",
+    "Edit(/.mcp.json)",
+    "Edit(/.keel/**)",
+]
+
+
+def _template(kb: Kb, agent: Agent) -> dict[str, Any]:
+    """Return what keel wants in the agent's settings file, pointed at the KB folder."""
+    name = kb.home.name
+    hook = f"keel -C {name} hook pre-tool"
+    asset = managed_files(kb.config.mode, kb.config.agents)[agent.hook_file]
+
+    def walk(node: Any) -> Any:  # noqa: ANN401
+        if isinstance(node, dict):
+            return {key: walk(value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [walk(value) for value in node]
+        if isinstance(node, str):
+            return hook if node == HOOK else node.replace("Edit(/", f"Edit(/{name}/", 1)
+        return node
+
+    template: dict[str, Any] = walk(json.loads(asset))
+    if agent is CLAUDE:
+        template["permissions"]["deny"] += ROOT_RULES
+    return template
+
+
+def _parse(rel: str, text: str) -> dict[str, Any] | None:
+    if not text.strip():
+        return None
+    try:
+        data = json.loads(text)
+    except ValueError as err:
+        msg = f"{rel} is not valid JSON, so keel cannot merge into it. Fix it, then run keel again"
+        raise KeelError(msg) from err
+    if not isinstance(data, dict):
+        msg = f"{rel} does not hold a JSON object, so keel cannot merge into it"
+        raise KeelError(msg)
+    return data
+
+
+def settings_plan(kb: Kb, root: Path, record: Record) -> Plan:
+    """Plan each agent's settings file: the user's entries stay, keel's are added once."""
+    plan = Plan()
+    for agent in agents_named(kb.config.agents):
+        rel = agent.hook_file
+        path = root / rel
+        old = read_text(path)
+        user = _parse(rel, old)
+        # A record edited by hand can hold junk: keep only what looks like an entry.
+        owned = [
+            e
+            for e in record.added.get(rel, [])
+            if isinstance(e, dict) and {"at", "value"} <= e.keys()
+        ]
+        tree, added = merge_settings(user, _template(kb, agent), owned, rel)
+        record.added[rel] = added
+        if tree != user:
+            first = bool(user) and rel not in record.touched
+            new = json.dumps(tree, indent=2, ensure_ascii=False) + "\n"
+            plan.changes.append(Change(rel, old, new, backup=first))
+        if rel not in record.touched:
+            record.touched.append(rel)
+        target = path.resolve()
+        if path.is_symlink() and not target.is_relative_to(root.resolve()):
+            plan.notes.append(
+                f"{rel} is a link to {target}, outside this workspace. keel merged into that "
+                "file, and other projects that use it get keel's entries too."
+            )
+    return plan

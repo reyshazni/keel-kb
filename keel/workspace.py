@@ -1,14 +1,12 @@
 """The workspace around a KB: one agent session for the KB and the team's code repositories."""
 
-import json
 import re
 import shutil
 import subprocess
-from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from keel.agents import AGENTS, CLAUDE, agents_named
+from keel.agents import AGENTS, REGISTRY
 from keel.errors import KeelError
 from keel.kb import CONFIG, Kb, today
 from keel.own.legacy import legacy_owner
@@ -24,20 +22,9 @@ from keel.project import (
 )
 from keel.wsplan import Plan, backup_files
 from keel.wsplan.markdown import md_plan
+from keel.wsplan.settings import settings_plan
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-HOOK = "keel hook pre-tool"
-# Agent settings at the workspace root, which the guard keeps away from the agent.
-AGENT_CONFIG = (
-    "Edit(/.claude/settings.json)",
-    "Edit(/.claude/settings.local.json)",
-    "Edit(/.claude/skills/kb-*/**)",
-    "Edit(/.codex/**)",
-    "Edit(/.agents/**)",
-    "Edit(/.mcp.json)",
-    "Edit(/AGENTS.md)",
-    "Edit(/CLAUDE.md)",
-)
 
 
 def repo_folder(url: str) -> str:
@@ -49,51 +36,14 @@ def repo_folder(url: str) -> str:
     return name
 
 
-def _json(text: str, fix: Callable[[str], str], deny: tuple[str, ...] = ()) -> str:
-    """Rewrite every string in a JSON file with fix, and add deny rules to its permissions."""
-
-    def walk(node: object) -> object:
-        if isinstance(node, dict):
-            return {key: walk(value) for key, value in node.items()}
-        if isinstance(node, list):
-            return [walk(value) for value in node]
-        return fix(node) if isinstance(node, str) else node
-
-    config = walk(json.loads(text))
-    if deny and isinstance(config, dict):
-        config["permissions"]["deny"] += deny
-    return json.dumps(config, indent=2, ensure_ascii=False) + "\n"
-
-
 def workspace_files(kb: Kb, agents: tuple[str, ...] | None = None) -> dict[str, str]:
-    """Return the agent files for the KB's parent folder, by path relative to it."""
-    name = kb.home.name
+    """Return the skill files keel owns whole in the KB's parent folder, by path relative to it."""
     agents = kb.config.agents if agents is None else agents
-    kb_files = managed_files(kb.config.mode, agents)
-    hook = f"keel -C {name} hook pre-tool"
-    files = {
+    return {
         rel: text
-        for rel, text in kb_files.items()
+        for rel, text in managed_files(kb.config.mode, agents).items()
         if rel.startswith((".claude/skills/", ".agents/skills/"))
     }
-    for agent in agents_named(agents):
-        # Claude Code also needs deny rules; the others only need the hook.
-        if agent is CLAUDE:
-            files |= _claude_files(name, kb_files[agent.hook_file], hook)
-        else:
-            files[agent.hook_file] = _json(
-                kb_files[agent.hook_file], lambda s: hook if s == HOOK else s
-            )
-    return files
-
-
-def _claude_files(name: str, settings: str, hook: str) -> dict[str, str]:
-    """Return the Claude Code settings that point into the KB folder."""
-
-    def fix(s: str) -> str:
-        return hook if s == HOOK else s.replace("Edit(/", f"Edit(/{name}/", 1)
-
-    return {".claude/settings.json": _json(settings, fix, AGENT_CONFIG)}
 
 
 def _clone(root: Path, url: str) -> str:
@@ -125,6 +75,9 @@ def plan(kb: Kb) -> tuple[Plan, Record]:
         legacy = legacy_owner(read_text(root / "AGENTS.md")) == kb.home.name
         record = Record(kb=kb.home.name, legacy=legacy)
     result = md_plan(kb, root, record)
+    settings = settings_plan(kb, root, record)
+    result.changes += settings.changes
+    result.notes += settings.notes
     result.changes += _file_changes(kb)
     return result, record
 
@@ -197,8 +150,8 @@ def workspace(kb: Kb, *, check: bool) -> Run:
     cloned, skipped = _repos(kb, check=check)
     result, record = plan(kb)
     root = kb.home.parent
-    md_files = {"AGENTS.md", "CLAUDE.md"}
-    refuse_foreign(root, foreign_paths([c for c in result.changes if c.path not in md_files]))
+    merged = {"AGENTS.md", "CLAUDE.md", *(a.hook_file for a in REGISTRY.values())}
+    refuse_foreign(root, foreign_paths([c for c in result.changes if c.path not in merged]))
     backups: list[Path] = []
     if not check:
         prior = load_record(root)
