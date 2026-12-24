@@ -6,7 +6,7 @@ import re
 import sys
 import webbrowser
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import NamedTuple, TextIO
 
@@ -625,7 +625,7 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
     changes = project.upgrade(kb, check=args.check)
     if set_up:
         run = workspace.workspace(kb, check=args.check)
-        changes += [project.Change(f"../{c.path}", c.old, c.new, c.backup) for c in run.changes]
+        changes += [replace(c, path=f"../{c.path}") for c in run.changes]
         _report(kb, run)
     for change in changes:
         if args.check and change.backup:

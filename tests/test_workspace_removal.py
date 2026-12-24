@@ -323,6 +323,8 @@ class RemovalTest(unittest.TestCase):
             _, out = self.run_keel("workspace", "--check", *flags)
             self.assertIn("emptied: CLAUDE.md", out)
             self.assertNotIn("removed: CLAUDE.md", out)
+        _, out = self.run_keel("upgrade", "--check")
+        self.assertIn("emptied: ../CLAUDE.md", out)
         self.assertEqual(self.snapshot(), before)
         self.upgrade()
         after = self.snapshot()
