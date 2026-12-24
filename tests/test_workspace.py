@@ -1,7 +1,5 @@
 """Checks that fail if keel workspace drops the guard, overwrites files, or breaks discovery."""
 
-import contextlib
-import io
 import json
 import os
 import shutil
@@ -11,10 +9,10 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from keel import cli
 from keel.errors import KeelError
 from keel.guard import check_tool_call
 from keel.kb import Kb, find_home
+from tests.helpers import keel
 
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "t",
@@ -22,13 +20,6 @@ GIT_ENV = {
     "GIT_COMMITTER_NAME": "t",
     "GIT_COMMITTER_EMAIL": "t@example.com",
 }
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class WorkspaceTest(unittest.TestCase):

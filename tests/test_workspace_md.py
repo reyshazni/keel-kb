@@ -1,7 +1,5 @@
 """Checks that keel workspace keeps the user's text in AGENTS.md and owns only one block."""
 
-import contextlib
-import io
 import json
 import os
 import shutil
@@ -10,19 +8,13 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from keel import cli, workspace
+from keel import workspace
 from keel.errors import KeelError
 from keel.kb import Kb, today
 from keel.own.block import BEGIN, END, block_body, put_block, strip_block
 from keel.own.record import RECORD, Record, load_record, save_record
 from keel.own.safeio import write_text
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
+from tests.helpers import keel
 
 
 class AgentsMdTest(unittest.TestCase):

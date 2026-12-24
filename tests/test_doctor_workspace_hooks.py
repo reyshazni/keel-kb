@@ -1,7 +1,5 @@
 """Checks that keel doctor probes the hooks in the workspace's own agent files."""
 
-import contextlib
-import io
 import json
 import os
 import tempfile
@@ -10,7 +8,7 @@ import unittest.mock
 from pathlib import Path
 from typing import Any
 
-from keel import cli
+from tests.helpers import keel
 
 REPO = Path(__file__).resolve().parent.parent
 CLAUDE = ".claude/settings.json"
@@ -25,13 +23,6 @@ USER = {
     AGY: {"keel-guard": {"enabled": True, "PreToolUse": [GROUP]}},
 }
 BLOCKS = "the workspace hook blocks a write to the KB's raw/"
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 def groups(tree: dict[str, Any]) -> list[dict[str, Any]]:

@@ -1,7 +1,5 @@
 """Checks that fail if keel sync stops merging the team's KB or mishandles a conflict."""
 
-import contextlib
-import io
 import shutil
 import subprocess
 import tempfile
@@ -9,7 +7,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from keel import cli
+from tests.helpers import keel
 
 ENV = {
     "GIT_AUTHOR_NAME": "t",
@@ -22,13 +20,6 @@ NOTE = (
     "status: draft\nclassification: internal\nsources: []\nlast_reviewed: 2026-12-14\n"
     "review_by: 2027-06-14\n---\n\n{body}\n"
 )
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 def git(cwd: Path, *args: str) -> str:

@@ -1,7 +1,5 @@
 """Checks that fail if keel init, keel upgrade, KB discovery, or the version range break."""
 
-import contextlib
-import io
 import shutil
 import subprocess
 import tempfile
@@ -9,23 +7,16 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from keel import cli
 from keel.db import has_duckdb
 from keel.errors import KeelError
 from keel.frontmatter import parse_frontmatter
 from keel.ingest import capture
 from keel.kb import Kb, find_home, user_name
 from keel.project import managed_files, pending_changes, version_range
+from tests.helpers import keel
 
 REPO = Path(__file__).resolve().parent.parent
 DEMO = REPO / "examples" / "acme-kb"
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 HAS_DUCKDB = has_duckdb()

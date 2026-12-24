@@ -1,8 +1,6 @@
 """Checks that keel workspace merges into the agent settings files and keeps what the user has."""
 
-import contextlib
 import errno
-import io
 import json
 import os
 import tempfile
@@ -11,11 +9,11 @@ import unittest.mock
 from pathlib import Path
 from typing import Any
 
-from keel import cli
 from keel.errors import KeelError
 from keel.kb import today
 from keel.own.record import load_record
 from keel.own.safeio import write_text
+from tests.helpers import keel
 
 CLAUDE = ".claude/settings.json"
 CODEX = ".codex/hooks.json"
@@ -28,13 +26,6 @@ USER_CLAUDE = {
     "permissions": {"allow": ["Bash(make:*)"]},
     "hooks": {"PreToolUse": [USER_HOOK]},
 }
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 def commands(settings: dict[str, Any]) -> list[str]:

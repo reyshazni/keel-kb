@@ -1,6 +1,5 @@
 """Checks that fail if ingest or capture lets a secret through, loses data, or crashes."""
 
-import contextlib
 import io
 import re
 import tempfile
@@ -8,19 +7,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from keel import cli
 from keel.db import run_select
 from keel.errors import KeelError
 from keel.kb import Config, Kb, today
+from tests.helpers import keel
 
 KEY = "AKIA" + "ABCDEFGHIJKLMNOP"
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class IngestEdgeTest(unittest.TestCase):

@@ -1,8 +1,6 @@
 """Checks that upgrade and workspace keep user text, list their changes, and refuse first."""
 
-import contextlib
 import hashlib
-import io
 import json
 import os
 import re
@@ -13,12 +11,12 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from keel import cli
 from keel.agents import AGENTS
 from keel.own.block import block_body, strip_block
 from keel.own.record import RECORD, Record, save_record
 from keel.own.safeio import read_text, write_text
 from keel.project import managed_files
+from tests.helpers import keel
 from tests.test_workspace import GIT_ENV
 
 CLAUDE_SETTINGS = ".claude/settings.json"
@@ -33,13 +31,6 @@ END = b"<!-- END:keel -->"
 USER_CLAUDE = b"\xef\xbb\xbfmy claude rules\r\nsecond line\r\n"
 USER_AGENTS = b"my rules\nlast line \xff has no final newline"
 BROKEN_BLOCK = b"my rules\n<!-- BEGIN:keel -->\nnever closed\n"
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class UpgradeWorkspaceTest(unittest.TestCase):

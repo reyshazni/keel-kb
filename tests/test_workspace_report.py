@@ -1,7 +1,5 @@
 """Checks that keel workspace and keel upgrade print backups, notes, warnings."""
 
-import contextlib
-import io
 import json
 import os
 import subprocess
@@ -10,16 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from keel import cli
 from keel.own.block import BEGIN
+from tests.helpers import keel
 from tests.test_legacy_md import legacy_agents, legacy_claude
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class WorkspaceReportTest(unittest.TestCase):

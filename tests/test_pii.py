@@ -1,7 +1,5 @@
 """Checks that fail if PII toggles, per-rule actions, or masking styles stop working."""
 
-import contextlib
-import io
 import json
 import re
 import tempfile
@@ -9,21 +7,14 @@ import time
 import unittest
 from pathlib import Path
 
-from keel import cli
 from keel.errors import KeelError
 from keel.ingest import capture
 from keel.kb import Kb
 from keel.pii import Masking, load_pii
+from tests.helpers import keel
 
 CARD = "4111 1111 1111 1111"
 KEY = "AKIA" + "ABCDEFGHIJKLMNOP"
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class DefaultPackTest(unittest.TestCase):

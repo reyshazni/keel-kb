@@ -1,7 +1,5 @@
 """Checks that fail if a keel 0.0.x keel.yaml stops loading or keel migrate loses a setting."""
 
-import contextlib
-import io
 import tempfile
 import unittest
 from dataclasses import replace
@@ -10,6 +8,7 @@ from pathlib import Path
 from keel import cli
 from keel.kb import Kb, MaskingSettings
 from keel.migrate import masking_block
+from tests.helpers import keel
 
 OLD_KEYS = """format: 1
 languages: [en, id]
@@ -21,13 +20,6 @@ pii_mask: keep-ends
 pii_mask_keep: 2
 pii_allow: [kb/docs/ops/ops-a.md#IBAN]
 """
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class MigrateTest(unittest.TestCase):

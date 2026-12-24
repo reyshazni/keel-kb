@@ -1,7 +1,5 @@
 """Checks that fail if switching between local and git mode loses work or breaks keel.yaml."""
 
-import contextlib
-import io
 import os
 import shutil
 import subprocess
@@ -10,8 +8,8 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from keel import cli
 from keel.kb import Kb
+from tests.helpers import keel
 
 REPO = Path(__file__).resolve().parent.parent
 ENV = {
@@ -26,13 +24,6 @@ NOTE = (
     "status: draft\nclassification: internal\nsources: []\nlast_reviewed: 2026-12-15\n"
     "review_by: 2027-06-15\n---\n\nx\n"
 )
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 def git(cwd: Path, *args: str) -> str:

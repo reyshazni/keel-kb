@@ -1,7 +1,5 @@
 """Checks that a workspace from keel 1.4.0 or older converts to blocks and loses no user line."""
 
-import contextlib
-import io
 import json
 import os
 import tempfile
@@ -9,11 +7,12 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from keel import cli, workspace
+from keel import workspace
 from keel.errors import KeelError
 from keel.kb import Kb, today
 from keel.own.block import BEGIN, END, block_body, strip_block
 from keel.own.record import RECORD, load_record
+from tests.helpers import keel
 
 # Text keel wrote, from the git history of keel/assets/workspace-AGENTS.md and keel/workspace.py.
 MARKER = "<!-- Managed by keel. `keel workspace` writes this file from {kb}/keel.yaml. -->\n"
@@ -53,13 +52,6 @@ def legacy_agents(bullets: str = _LATER, *, repos: bool = False) -> str:
 
 def legacy_claude() -> str:
     return CLAUDE_MD.replace("{kb}", "team-kb")
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class LegacyMdTest(unittest.TestCase):
