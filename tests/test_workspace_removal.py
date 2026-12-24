@@ -327,6 +327,10 @@ class RemovalTest(unittest.TestCase):
         before = self.snapshot()
         self.set_agents("codex", "antigravity")
         listed = {c.path for c in workspace.pending(Kb.load(self.kb_home))}
+        for flags in ((), ("--diff",)):
+            _, out = self.run_keel("workspace", "--check", *flags)
+            self.assertIn("emptied: CLAUDE.md", out)
+            self.assertNotIn("removed: CLAUDE.md", out)
         self.assertEqual(self.snapshot(), before)
         self.upgrade()
         after = self.snapshot()

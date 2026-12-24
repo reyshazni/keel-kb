@@ -709,7 +709,7 @@ def _printable(text: str) -> str:
 
 def _diff(change: project.Change) -> str:
     if not change.new:
-        return f"removed: {change.path}"
+        return f"{_kind(change)}: {change.path}"
     return _printable(change.diff()) or f"new file: {change.path}"
 
 
@@ -754,7 +754,7 @@ def _workspace_check(root: Path, changes: list[project.Change], *, diff: bool) -
 
 def _kind(change: project.Change) -> str:
     if not change.new:
-        return "removed"
+        return "emptied" if change.empty else "removed"  # a link stays, its target is emptied
     if change.backup:
         return "change (backup would be made)"
     return "change" if change.old else "new"
