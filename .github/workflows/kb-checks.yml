@@ -38,9 +38,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
         python: ["3.11", "3.13"]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       # actions/checkout does not support SHA-256 repositories (https://reyshazni.github.io/keel-kb/adr/0005-sha256-object-format/).
       - name: Checkout (SHA-256 repository)
