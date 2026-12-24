@@ -80,7 +80,7 @@ def upgrade_manifest(kb: Kb) -> None:
 
 def _read_manifest(kb: Kb) -> tuple[list[dict[str, str]], tuple[str, ...]]:
     """Return the manifest's rows and header, or refuse a manifest with no header line."""
-    with kb.manifest.open(newline="", encoding="utf-8") as f:
+    with kb.manifest.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         rows, header = list(reader), tuple(reader.fieldnames or ())
     if header and not {"path", "sha256"} <= set(header):

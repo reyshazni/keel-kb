@@ -11,6 +11,8 @@ _CHILD = re.compile(r"^\s+([A-Za-z_][\w-]*):\s*(.*)$")
 _QUOTED = 2
 # One item of an inline list: quoted, where a comma is text and '' is one quote, or up to a comma.
 _INLINE_ITEM = re.compile(r"""\s*("[^"]*"|'(?:[^']|'')*'|[^,]*)\s*(?:,|$)""")
+# What YAML reads as more than plain text inside an inline list.
+_NEEDS_QUOTES = re.compile(r"""^["'#&*!|>%@`]|[,\[\]{}]|:(\s|$)|\s#""")
 
 
 def _scalar(value: str) -> str:
@@ -28,8 +30,8 @@ def _value(raw: str) -> str | list[str]:
 
 
 def inline_list(items: Iterable[str]) -> str:
-    """Write items as `[a, b]`, quoted where a comma or a leading quote would change them."""
-    return "[" + ", ".join(_quoted(i) if "," in i or i[:1] in "\"'" else i for i in items) + "]"
+    """Write items as `[a, b]`, quoted where YAML would read them as something else."""
+    return "[" + ", ".join(_quoted(i) if _NEEDS_QUOTES.search(i) else i for i in items) + "]"
 
 
 def _quoted(item: str) -> str:
@@ -38,23 +40,35 @@ def _quoted(item: str) -> str:
 
 def parse_frontmatter(text: str) -> tuple[Meta, str, int]:
     """Split text into (meta, body, line where the body starts); no frontmatter gives empty meta."""
-    if not text.startswith("---"):
-        return {}, text, 0
     lines = text.split("\n")
-    end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
-    if end is None:
+    end = _end(lines)
+    if not end:
         return {}, text, 0
-    return _parse_meta(lines[1:end]), "\n".join(lines[end + 1 :]), end + 1
+    return _parse_meta(lines[1:end])[0], "\n".join(lines[end + 1 :]), end + 1
 
 
-def _parse_meta(lines: list[str]) -> Meta:
-    """Read `key: value` lines, `- item` lists, and indented `name: value` as `key.name`."""
+def unread_lines(text: str) -> list[str]:
+    """Return the frontmatter lines that parse_frontmatter skips: comments, and other YAML."""
+    lines = text.split("\n")
+    return _parse_meta(lines[1 : _end(lines)])[1]
+
+
+def _end(lines: list[str]) -> int:
+    """Return the index of the --- line that closes the frontmatter, or 0 without frontmatter."""
+    if not lines[0].startswith("---"):
+        return 0
+    return next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), 0)
+
+
+def _parse_meta(lines: list[str]) -> tuple[Meta, list[str]]:
+    """Read `key: value`, `- item`, and indented `name: value` lines; return the others too."""
     meta: Meta = {}
+    unread = []
     key = parent = None
     for line in lines:
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        if match := _KEY.match(line):
+        if line.lstrip().startswith("#"):
+            unread.append(line.strip())
+        elif match := _KEY.match(line):
             key = match.group(1)
             meta[key] = _value(match.group(2).strip())
             parent = key if not match.group(2).strip() else None
@@ -63,7 +77,9 @@ def _parse_meta(lines: list[str]) -> Meta:
             meta[key] = _value(child.group(2).strip())
         elif key and (item := _ITEM.match(line)):
             _append_item(meta, key, _scalar(line[item.end() :]))
-    return meta
+        elif line.strip():
+            unread.append(line.strip())
+    return meta, unread
 
 
 def _append_item(meta: Meta, key: str, item: str) -> None:

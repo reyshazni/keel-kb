@@ -1,6 +1,5 @@
 """Checks that fail if ingest or capture lets a secret through, loses data, or crashes."""
 
-import contextlib
 import io
 import re
 import tempfile
@@ -8,19 +7,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from keel import cli
 from keel.db import run_select
 from keel.errors import KeelError
 from keel.kb import Config, Kb, today
+from tests.helpers import keel
 
 KEY = "AKIA" + "ABCDEFGHIJKLMNOP"
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class IngestEdgeTest(unittest.TestCase):
@@ -98,6 +90,17 @@ class IngestEdgeTest(unittest.TestCase):
         self.assertTrue(lines[0].endswith("source_modified,note"), lines[0])
         self.assertTrue(lines[1].endswith(",x"), lines[1])
         self.assertEqual(len(lines), 3)
+
+    def test_a_manifest_saved_with_a_byte_order_mark_still_works(self) -> None:
+        note = self.write("note.md", "# Note\n\nPlain text.\n")
+        self.assertEqual(self.ingest(note, "--domain", "ops")[0], 0)
+        manifest = self.home / "raw" / "MANIFEST.csv"
+        manifest.write_text(manifest.read_text(), encoding="utf-8-sig")
+        other = self.write("other.md", "# Other\n\nPlain text.\n")
+        code, out = self.ingest(other, "--domain", "ops")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("ERROR raw", keel("-C", str(self.home), "lint")[1])
+        self.assertEqual(len(manifest.read_text().splitlines()), 3)
 
     def test_tables_survive_refusals_and_name_clashes(self) -> None:
         orders = self.write("a/order.csv", "id,total\n1,10\n")

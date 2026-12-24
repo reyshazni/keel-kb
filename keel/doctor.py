@@ -20,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Literal
 
-from keel import __version__, guard, project, workspace
+from keel import __version__, git, guard, project, workspace
 from keel.agents import AGENTS, PROBE, REGISTRY, Agent, agents_named
 from keel.db import has_duckdb
 from keel.errors import KeelError
@@ -34,19 +34,12 @@ from keel.text import plural
 from keel.wsplan.checks import findings
 
 TIMEOUT = 5
-KEEL_HOOK = "hook pre-tool"  # keel's hook command ends with this; a user hook may come first
 Status = Literal["ok", "warn", "fail", "info"]
 MARKS: dict[Status, str] = {"ok": "✓", "warn": "!", "fail": "✗", "info": "·"}
 STALE_FETCH_DAYS = 7
 MIN_RECALL = 0.8
 EVAL_K = 5
 MIN_NAME = 3  # a shorter name would replace parts of ordinary words
-IGNORE_FILES = (".gitignore", ".gitattributes")
-GIT_STATES = (
-    ("MERGE_HEAD", "a sync (merge)"),
-    ("REBASE_HEAD", "a rebase"),
-    ("CHERRY_PICK_HEAD", "a cherry-pick"),
-)
 GIT_SETTINGS = ("core.autocrlf", "commit.gpgsign", "core.hooksPath", "pull.rebase")
 BRANCHES = {"": "detached HEAD", "main": "main", "master": "master"}
 SECONDS_PER_DAY = 86400
@@ -243,64 +236,39 @@ def _files(report: Report, kb: Kb) -> None:
         )
     else:
         report.check("ok", "files", "managed files match this keel")
-    for name in IGNORE_FILES:
-        missing = _missing_lines(kb.home / name, project.ASSETS / name.removeprefix("."))
-        if missing:
-            report.check(
-                "warn", "files", f"{name} misses {len(missing)} keel lines", "keel upgrade"
-            )
+    for change in project.merged_changes(kb.home):
+        report.check("warn", "files", f"{change.path} misses keel lines", "keel upgrade")
     unknown = [a for a in kb.config.agents if a not in AGENTS]
     if unknown:
         report.check("fail", "files", f"unknown agents in keel.yaml: {', '.join(unknown)}")
 
 
-def _missing_lines(have: Path, want: Path) -> list[str]:
-    """Return the lines of a keel asset, blanks and comments aside, that the KB's copy lacks."""
-    present = set(have.read_text(encoding="utf-8").splitlines()) if have.is_file() else set()
-    wanted = want.read_text(encoding="utf-8").splitlines()
-    return [x for x in wanted if x.strip() and not x.startswith("#") and x not in present]
-
-
 def _hooks(report: Report, kb: Kb) -> None:
     """Run each agent's configured hook command on a fake raw/ write: it must block."""
     for agent in agents_named(kb.config.agents):
-        _hook_blocks(report, kb, agent)
+        _probe(report, kb, agent, in_workspace=False)
         if workspace.is_set_up(kb):
-            _workspace_hook_blocks(report, kb, agent)
+            _probe(report, kb, agent, in_workspace=True)
         if agent.note:
             report.check("info", "hooks", f"{agent.name}: {agent.note}")
 
 
-def _keel_commands(node: object) -> list[str]:
-    """Return the hook commands in a settings tree that are keel's, in file order."""
-    if isinstance(node, dict):
-        found = [node["command"]] if isinstance(node.get("command"), str) else []
-        return found + [c for v in node.values() for c in _keel_commands(v)]
-    if isinstance(node, list):
-        return [c for v in node for c in _keel_commands(v)]
-    return []
-
-
-def _own_commands(tree: object, kb: Kb, *, workspace: bool) -> list[str]:
+def _own_commands(tree: object, kb: Kb, *, in_workspace: bool) -> list[str]:
     """Return keel's hook commands that name this KB: a workspace file can hold several KBs."""
-    own = f" -C {kb.home.name} {KEEL_HOOK}" if workspace else KEEL_HOOK  # the space ends a name
-    return [c for c in _keel_commands(tree) if c.endswith(own)]
+    commands = project.guard_commands(tree)
+    if not in_workspace:
+        return commands
+    own = f" -C {kb.home.name} {project.GUARD_HOOK}"  # the space ends a name
+    return [c for c in commands if c.endswith(own)]
 
 
-def _hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
-    _probe(report, kb, agent, kb.home)
-
-
-def _workspace_hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
-    _probe(report, kb, agent, kb.home.parent, workspace=True)
-
-
-def _probe(report: Report, kb: Kb, agent: Agent, base: Path, *, workspace: bool = False) -> None:
-    """Run keel's hook command from the hook file at `base` on a fake write to the KB's raw/."""
+def _probe(report: Report, kb: Kb, agent: Agent, *, in_workspace: bool) -> None:
+    """Run keel's hook command from the KB's or the workspace's hook file on a fake raw/ write."""
+    base = kb.home.parent if in_workspace else kb.home
     path = base / agent.hook_file
     name = agent.name
-    where = "workspace " if workspace else ""
-    fix = "keel workspace" if workspace else "keel upgrade"
+    where = "workspace " if in_workspace else ""
+    fix = "keel workspace" if in_workspace else "keel upgrade"
     if not path.is_file():
         report.check("fail", "hooks", f"{name}: {where}{agent.hook_file} is missing", fix)
         return
@@ -308,12 +276,12 @@ def _probe(report: Report, kb: Kb, agent: Agent, base: Path, *, workspace: bool 
         tree = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
         tree = None
-    commands = _own_commands(tree, kb, workspace=workspace)
+    commands = _own_commands(tree, kb, in_workspace=in_workspace)
     if not commands:
         report.check("fail", "hooks", f"{name}: no keel hook in {where}{agent.hook_file}", fix)
         return
     # The event names the KB from where the agent runs: a bare raw/ is outside it in a workspace.
-    probe = PROBE if not workspace else f"{kb.home.name}/{PROBE}"
+    probe = PROBE if not in_workspace else f"{kb.home.name}/{PROBE}"
     event = json.dumps(
         {**json.loads(json.dumps(agent.probe).replace(PROBE, probe)), "cwd": str(base)}
     )
@@ -323,7 +291,7 @@ def _probe(report: Report, kb: Kb, agent: Agent, base: Path, *, workspace: bool 
     if blocked and not (kb.raw / Path(PROBE).name).exists():
         text = (
             "the workspace hook blocks a write to the KB's raw/"
-            if workspace
+            if in_workspace
             else "the hook blocks a write to raw/"
         )
         report.check("ok", "hooks", f"{name}: {text}")
@@ -470,14 +438,20 @@ def _git_state(report: Report, kb: Kb) -> None:
             "git does not know who you are",
             'git config --global user.name "Your Name"',
         )
-    for marker, name in GIT_STATES:
-        if _git_run(kb, "rev-parse", "-q", "--verify", marker)[0] == 0:
-            report.check(
-                "fail",
-                "git",
-                f"{name} is in progress",
-                "keel sync --continue, or keel sync --abort",
-            )
+    if _git_run(kb, "rev-parse", "-q", "--verify", "MERGE_HEAD")[0] == 0:
+        report.check(
+            "fail",
+            "git",
+            "a sync (merge) is in progress",
+            "keel sync --continue, or keel sync --abort",
+        )
+    if operation := git.open_operation(kb.home):
+        report.check(
+            "fail",
+            "git",
+            f"a {operation} is in progress",
+            f"finish or abort the git {operation}",
+        )
 
 
 def _git_sync(report: Report, kb: Kb) -> None:
@@ -578,9 +552,9 @@ def _render(report: Report) -> str:
 def doctor(start: Path, folder: Path | None) -> tuple[str, bool]:
     """Run every check offline; return the redacted report and whether a problem was found."""
     report = Report()
-    guard = _guarded(report, "doctor")
-    guard(lambda: _environment(report))
-    guard(lambda: _install(report))
+    guarded = _guarded(report, "doctor")
+    guarded(lambda: _environment(report))
+    guarded(lambda: _install(report))
     kb = None
     try:
         kb = Kb.load(find_home(folder or start))

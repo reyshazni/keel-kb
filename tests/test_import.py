@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 
 from keel import cli
-from keel.frontmatter import parse_frontmatter
+from keel.frontmatter import inline_list, parse_frontmatter
 from keel.importer import Importer
-from keel.kb import Kb
+from keel.kb import Doc, Kb
 
 ENTITY = """---
 title: Payments API
@@ -81,6 +81,52 @@ class ImportTest(unittest.TestCase):
         importer.build_plan()
         return importer
 
+    def imported(self, name: str, text: str) -> Doc:
+        """Import the wiki with this extra page in entities/ and return its doc."""
+        (self.wiki / "entities" / f"{name}.md").write_text(text)
+        self.importer().apply(skip_blocked=False)
+        return Kb.load(self.home).by_id()[name]
+
+    def test_a_relation_that_names_no_page_is_kept(self) -> None:
+        doc = self.imported(
+            "memo", '---\ntitle: Memo\nsupersedes: ["[[ledger]]", the 2023 handbook]\n---\nText.\n'
+        )
+        self.assertEqual(doc.items("supersedes"), ["ledger"])
+        self.assertEqual(doc.items("x_unresolved_supersedes"), ["the 2023 handbook"])
+
+    def test_prose_between_rules_is_kept(self) -> None:
+        text = "# T\nintro\n\n---\nstatus: we shipped it\nplain prose\n\n---\nrest"
+        self.assertEqual(self.imported("prose", text).body.strip(), text)
+
+    def test_frontmatter_lines_keel_cannot_read_are_kept(self) -> None:
+        doc = self.imported("folded", "---\ntitle: F\nnotes: >\n  one\n  two\n# why\n---\nText.\n")
+        self.assertEqual(doc.items("x_unread_frontmatter"), ["one", "two", "# why"])
+
+    def test_a_blank_line_above_the_frontmatter_changes_nothing(self) -> None:
+        doc = self.imported("blank", "\n---\ntags: [x, y]\n---\nText.\n")
+        self.assertEqual((doc.field("x_tags"), doc.body.strip()), ("x, y", "Text."))
+
+    def test_links_find_the_page_by_the_longest_path(self) -> None:
+        for folder in ("x", "y"):
+            (self.wiki / folder).mkdir()
+            (self.wiki / folder / "page.md").write_text("Text.\n")
+        doc = self.imported("links", "[[wiki/y/page]] [[../y/page]] | [[ledger\\|the book]] |\n")
+        self.assertEqual(doc.body.strip(), "[[page-2]] [[page-2]] | the book [[ledger]] |")
+
+    def test_a_link_with_a_folder_never_goes_to_the_root_page_unreported(self) -> None:
+        for rel in ("page.md", "a/b/page.md"):
+            (self.wiki / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.wiki / rel).write_text("Text.\n")
+        (self.wiki / "links.md").write_text("[[page]] [[b/page]] [[z/page]]\n")
+        plan = self.importer().plan
+        page_ids = {
+            p.source.relative_to(self.wiki.resolve()).as_posix(): p.doc_id for p in plan.pages
+        }
+        root, nested = page_ids["page.md"], page_ids["a/b/page.md"]
+        body = next(p.body for p in plan.pages if p.doc_id == "links").split()
+        self.assertEqual(body[:2], [f"[[{root}]]", f"[[{nested}]]"])
+        self.assertEqual(len(plan.ambiguous_links["links"]), 1)
+
     def test_a_source_with_commas_stays_one_source(self) -> None:
         sources = [
             'audit of id-{s,p}-02, "read only", 2026-12-04',
@@ -96,6 +142,14 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(doc.items("sources"), [sources[2]])
         self.assertEqual(doc.items("x_unresolved_sources"), [sources[0], sources[1], sources[3]])
 
+    def test_a_list_value_is_quoted_where_yaml_needs_it(self) -> None:
+        items = ["# note: x", "a: b", "see #3", "[[gone]]", "https://a.co/x#y", "plain"]
+        text = inline_list(items)
+        self.assertEqual(
+            text, '["# note: x", "a: b", "see #3", "[[gone]]", https://a.co/x#y, plain]'
+        )
+        self.assertEqual(parse_frontmatter(f"---\nk: {text}\n---\n")[0]["k"], items)
+
     def test_an_inline_list_splits_only_outside_quotes(self) -> None:
         for raw, want in {
             '[a, "b, c", d]': ["a", "b, c", "d"],
@@ -108,6 +162,16 @@ class ImportTest(unittest.TestCase):
             with self.subTest(raw=raw):
                 meta, _, _ = parse_frontmatter(f"---\nk: {raw}\n---\n")
                 self.assertEqual(meta["k"], want)
+
+    def test_a_horizontal_rule_is_not_frontmatter(self) -> None:
+        ruled = "# Rules\n\nIntro.\n\n---\n\nNote: middle.\nMore.\n\n---\n\nEnd.\n"
+        (self.wiki / "concepts" / "rules.md").write_text(ruled)
+        late = "<!-- moved here -->\n---\ntitle: Late\n---\n\nBody.\n"
+        (self.wiki / "concepts" / "late.md").write_text(late)
+        pages = {p.doc_id: p for p in self.importer().plan.pages}
+        self.assertEqual(pages["rules"].body.strip(), ruled.strip())
+        self.assertEqual(pages["late"].meta["title"], "Late")
+        self.assertIn("<!-- moved here -->", pages["late"].body)
 
     def test_plan_reports_every_loss(self) -> None:
         plan = self.importer().plan
@@ -179,7 +243,8 @@ class ImportTest(unittest.TestCase):
         (self.wiki / "raw" / "creds.txt").write_text(KEY_PAGE)
         importer = self.importer()
         self.assertIn("refused", importer.apply(skip_blocked=False)[0])
-        importer.apply(skip_blocked=True)
+        lines = importer.apply(skip_blocked=True)
+        self.assertEqual(lines[0], "wrote 2 docs, 2 raw files, 2 history files")
         self.assertFalse((self.home / "raw" / "import" / "old-wiki" / "creds.txt").exists())
 
     def test_setup_report_problems_are_fixed(self) -> None:
@@ -198,9 +263,10 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(pages["old-decision"].meta["superseded_by"], "ledger")
         self.assertEqual(pages["intake"].meta["related"], ["ledger"])
         self.assertNotIn("intake", importer.plan.unresolved_sources)
-        ((rel, labels, secret),) = importer.plan.blocked_raw.values()
-        self.assertTrue(secret)
-        self.assertEqual(labels, ["meeting passcode (line 2)"])
+        (blocked,) = importer.plan.blocked_raw.values()
+        self.assertTrue(blocked.secret)
+        self.assertEqual(blocked.labels, ["meeting passcode (line 2)"])
+        rel = blocked.rel
         report = "\n".join(importer.plan.report())
         self.assertIn(f"masking.allow in keel.yaml: {rel}", report)
         config = self.home / "keel.yaml"
@@ -248,6 +314,18 @@ class ImportTest(unittest.TestCase):
         self.assertNotIn(card, str(refund.meta))
         self.assertIn("[masked card number]", refund.meta["x_owner_note"])
 
+    def test_masking_leaves_what_allow_accepts(self) -> None:
+        config = self.home / "keel.yaml"
+        text = config.read_text().replace("  errors: block", "  errors: mask")
+        config.write_text(text.replace("  allow: []", "  allow: [kb/docs/concepts/refund.md]"))
+        card = "4111 1111 1111 1111"
+        page = f"---\ntitle: Test card {card}\n---\n\nUse {card}.\n"
+        (self.wiki / "concepts" / "refund.md").write_text(page)
+        importer = Importer(Kb.load(self.home), self.wiki, "me", "internal")
+        refund = next(p for p in importer.build_plan().pages if p.doc_id == "refund")
+        self.assertIn(card, str(refund.meta["title"]))
+        self.assertIn(card, refund.body)
+
     def test_ids_stay_unique(self) -> None:
         for rel in ("hr/Payroll.md", "ops/payroll.md"):
             (self.wiki / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -266,6 +344,36 @@ class ImportTest(unittest.TestCase):
         self.assertTrue((self.home / "kb" / "docs" / "concepts" / "ledger-2.md").exists())
         # A second run finds its own docs, not new clashes.
         self.assertEqual(len(self.importer().plan.renamed), 2)
+
+    def test_pages_with_one_name_are_told_apart_by_path(self) -> None:
+        for rel, text in {
+            "concepts/refund.md": "Concept.\n",
+            "entities/refund.md": "Entity.\n",
+            "a.md": (
+                "---\ntitle: A\nsources:\n  - '[[concepts/refund]]'\n  - '[[no-source]]'\n"
+                "depends_on:\n  - '[[no-page]]'\n---\n\nSee [[entities/refund]].\n"
+            ),
+            "b.md": "See [[refund]].\n",
+        }.items():
+            (self.wiki / rel).write_text(text)
+        plan = self.importer().plan
+        pages = {p.doc_id: p for p in plan.pages}
+        self.assertIn("See [[refund-2]].", pages["a"].body)
+        self.assertEqual(pages["a"].meta["related"], ["refund"])
+        self.assertEqual(plan.unresolved_links["a"], {"no-source", "no-page"})
+        self.assertIn("AMBIGUOUS b: refund (refund or refund-2, linked to refund)", plan.report())
+
+    def test_supersedes_stays_a_relation(self) -> None:
+        page = "---\ntitle: New ledger\nsupersedes: [[ledger]]\n---\n\nx\n"
+        (self.wiki / "concepts" / "new-ledger.md").write_text(page)
+        self.importer().apply(skip_blocked=False)
+        doc = Kb.load(self.home).by_id()["new-ledger"]
+        self.assertEqual(doc.items("supersedes"), ["ledger"])
+        self.assertNotIn("x_supersedes", doc.meta)
+        keel("-C", str(self.home), "index")
+        self.assertIn("0 errors", keel("-C", str(self.home), "lint"))
+        out = keel("-C", str(self.home), "graph", "neighbors", "new-ledger")
+        self.assertIn("--supersedes--> ledger", out)
 
     def test_edited_docs_are_never_overwritten(self) -> None:
         self.importer().apply(skip_blocked=False)

@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import random
 import re
 import subprocess
@@ -129,15 +130,18 @@ def keel_command(kit: Path, *args: str) -> list[str]:
 
 
 def keel_system(kit: Path) -> Search:
-    subprocess.run(keel_command(kit, "index"), capture_output=True, check=False)
+    subprocess.run(keel_command(kit, "index"), capture_output=True, check=True)
+    return keel_search(kit)
+
+
+def keel_search(kit: Path, path: str | None = None) -> Search:
+    """Search a kit as it is, with the given PATH or this process's own."""
+    env = os.environ | {"PATH": path or os.environ["PATH"]}
 
     def search(q: str) -> list[str]:
         cmd = keel_command(kit, "search", q, "-n", str(K), "--json")
-        out = subprocess.run(cmd, capture_output=True, text=True, check=False)
-        try:
-            return [hit["id"] for hit in json.loads(out.stdout or "[]")]
-        except ValueError:
-            return []
+        out = subprocess.run(cmd, capture_output=True, text=True, check=True, env=env)
+        return [hit["id"] for hit in json.loads(out.stdout)]
 
     return search
 
@@ -197,11 +201,8 @@ def qmd_system(root: Path, docs: Corpus, mode: str) -> Search:
 
     def search(q: str) -> list[str]:
         cmd = [*qmd, mode, q, "--format", "json", "--full-path", "-n", str(K)]
-        out = subprocess.run(cmd, capture_output=True, text=True, check=False)
-        try:
-            return [Path(r["file"]).stem for r in json.loads(out.stdout or "[]")]
-        except (ValueError, KeyError, TypeError):
-            return []
+        out = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        return [Path(r["file"]).stem for r in json.loads(out.stdout or "[]")]
 
     return search
 

@@ -8,10 +8,11 @@ from threading import Thread
 from urllib.request import ProxyHandler, build_opener
 
 from keel import graph, graph_view
+from keel.connectors import connector_problems
 from keel.db import has_duckdb
 from keel.fts import SearchIndex
 from keel.kb import Kb
-from keel.search import search
+from keel.search import search, search_many
 from keel.text import fold, tokenize
 from tests.test_cli import HAS_DB, run, run_in, run_main
 
@@ -79,6 +80,14 @@ class SearchEdgeTest(TempKb):
         for query in ("???", "... --", "//"):
             self.assertEqual(search(kb, query), [], query)
 
+    def test_notes_without_an_id_stay_apart(self) -> None:
+        for word in ("apples", "pears"):
+            path = self.home / "kb" / "docs" / f"{word}.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"# {word}\n\nAll about {word}.\n")
+        hits = search_many(Kb.load(self.home), ["apples", "pears"])
+        self.assertEqual([h.path for h in hits], ["kb/docs/apples.md", "kb/docs/pears.md"])
+
     def test_glossary_with_bad_bytes_still_reads(self) -> None:
         glossary = self.home / "kb" / "glossary.md"
         glossary.write_bytes(glossary.read_bytes() + b"\n| wash | lavado, l\xffx | clean it |\n")
@@ -115,6 +124,15 @@ class GetEdgeTest(TempKb):
         self.assertNotIn("two", out)
         self.assertIn("2 headings match", out)
 
+    def test_a_longer_fence_holds_a_shorter_one(self) -> None:
+        inner = "```\n# not a heading\n<<<<<<< HEAD\n```\n"
+        self.note("ops-nested", f"## Steps\n````md\n{inner}````\n~~~\n{inner}~~~\n## End\n")
+        _, out = self.keel("get", "ops-nested", "--toc")
+        self.assertIn("## End", out)
+        self.assertNotIn("not a heading", out)
+        _, out = self.keel("lint")
+        self.assertNotIn("conflict markers", out)
+
     def test_bad_line_ranges_and_binary_files_are_refused(self) -> None:
         self.note("ops-short", "one\ntwo")
         for span in ("5:2", "0:0", "99:"):
@@ -130,6 +148,28 @@ class GetEdgeTest(TempKb):
         path = self.note("ops-bom", "Body text.")
         path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
         self.assertIn("ops-bom", Kb.load(self.home).by_id())
+
+
+class IndexEdgeTest(TempKb):
+    def test_an_emptied_domain_loses_its_generated_index(self) -> None:
+        self.note("ops-a", "First.", extra="domain: hr\n")
+        self.keel("move", "ops-a", "--domain", "hr")
+        folder = self.home / "kb" / "docs" / "hr"
+        self.assertTrue((folder / "INDEX.md").is_file())
+        copy = folder / "INDEX-notes.md"
+        copy.write_text((folder / "INDEX.md").read_text() + "My own line.\n")
+        self.keel("move", "ops-a", "--domain", "ops")
+        self.assertFalse((folder / "INDEX.md").exists())
+        self.assertTrue(copy.is_file())
+        (folder / "INDEX.md").write_text("Written by a person.\n")
+        self.keel("index")
+        self.assertTrue((folder / "INDEX.md").is_file())
+
+    def test_a_pipe_in_a_title_adds_no_column(self) -> None:
+        self.note("ops-a", "First.", title="A | B")
+        self.keel("move", "ops-a", "--domain", "ops")
+        index = (self.home / "kb" / "docs" / "ops" / "INDEX.md").read_text()
+        self.assertIn("| [A / B](ops-a.md) |", index)
 
 
 class GraphEdgeTest(TempKb):
@@ -153,6 +193,19 @@ class GraphEdgeTest(TempKb):
         self.assertIn('"id": "ops-gone", "kind": "ghost"', page)
         self.assertIn('"wantedBy": ["ops-a"]', page)
 
+    def test_links_in_code_make_no_edge_and_no_missing_note(self) -> None:
+        self.note("ops-a", "Write `[[ops-gone]]` or:\n```md\n[[ops-b]]\n```\n")
+        self.note("ops-b", "B.")
+        data = graph_view.page_data(Kb.load(self.home))
+        self.assertEqual({n["id"] for n in data["nodes"]}, {"ops-a", "ops-b", "glossary"})
+        self.assertEqual(data["links"], [])
+
+    def test_a_link_after_a_nested_fence_makes_an_edge(self) -> None:
+        self.note("ops-a", "````md\n```\n````\n\n[[ops-b]]\n\n```sh\nls\n```\n")
+        self.note("ops-b", "B.")
+        links = graph_view.page_data(Kb.load(self.home))["links"]
+        self.assertEqual([(x["source"], x["target"]) for x in links], [("ops-a", "ops-b")])
+
     def test_live_view_serves_the_page_and_a_version_that_follows_edits(self) -> None:
         note = self.note("ops-a", "First.")
         # Port 0 asks the system for any free port, so the test never clashes with a running view.
@@ -171,6 +224,24 @@ class GraphEdgeTest(TempKb):
             server.server_close()
         self.assertIn('"id": "ops-a"', page)
         self.assertNotEqual(before, after)
+
+    def test_only_the_glossary_itself_is_never_an_orphan(self) -> None:
+        self.note("billing-glossary", "Nobody links here.")
+        self.keel("index")
+        out = self.keel("graph", "orphans")[1]
+        self.assertIn("billing-glossary", out)
+        self.assertEqual(len(out.splitlines()), 1)
+
+    def test_exports_keep_every_node_apart(self) -> None:
+        node = graph.Node(kind="term", title="", summary="", status="", domain="", path="")
+        built = graph.Graph(
+            nodes={"term:日本": node, "term:中国": node, 'term:5" disk': node},
+            edges=[("term:日本", "related", "term:中国")],
+        )
+        mermaid = graph.to_mermaid(built)
+        self.assertEqual(len({line.split("((")[0] for line in mermaid[1:4]}), 3, mermaid)
+        self.assertIn("  n0 -->|related| n1", mermaid)
+        self.assertIn('  "term:5\\" disk" [', "\n".join(graph.to_dot(built)))
 
     def test_a_damaged_cache_is_rebuilt(self) -> None:
         self.note("ops-a", "See [[ops-b|the b note]].")
@@ -197,6 +268,21 @@ class MetricEdgeTest(TempKb):
             code, out = run("metric", "sales-net-sales", *argv)
             self.assertEqual(code, 1, argv)
             self.assertIn(message, out)
+
+    @unittest.skipUnless(HAS_DB, "needs duckdb")
+    def test_an_accented_value_counts_as_named(self) -> None:
+        home = Path(self.tmp.name) / "demo"
+        run_main("init", str(home), "--demo")
+        orders = home / "raw" / "sales" / "orders.csv"
+        orders.write_text(orders.read_text().replace(",store,", ",Café,"), encoding="utf-8")
+        run_in(str(home), "index")
+        period = ("--from", "2026-10-01", "--to", "2026-12-01")
+        code, out = run_in(str(home), "metric", "revenue", "cafe", "nope", *period)
+        self.assertEqual(code, 0, out)
+        self.assertIn("channel = Café: ", out)
+        self.assertIn("(leaves out: cafe)", out)
+        self.assertIn("'nope' names no metric", out)
+        self.assertNotIn("'cafe' names no metric", out)
 
     def test_external_query_gets_the_dates(self) -> None:
         metric = self.home / "kb" / "metrics" / "ops-rides.md"
@@ -247,6 +333,10 @@ class LintEdgeTest(TempKb):
         self.note("ops-date", "Body.", extra="review_by: 2026-02-30\n")
         self.assertIn("review_by 2026-02-30 must be a real date", self.lint())
         self.assertEqual(self.keel("stale")[0], 0)
+
+    def test_an_impossible_verify_date_is_an_error(self) -> None:
+        errors, _ = connector_problems({"tool": "jira", "last_verified": "2026-02-30"}, "")
+        self.assertIn("last_verified must be a real YYYY-MM-DD date", errors)
 
     def test_links_in_code_are_ignored_and_odd_links_checked(self) -> None:
         self.note("ops-b", "B.")

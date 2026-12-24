@@ -94,9 +94,7 @@ def search(
     *,
     include_inactive: bool = False,
 ) -> list[Hit]:
-    scope = Scope(domain, include_inactive)
-    with closing(_index(kb)) as index:
-        return _search(kb, query, n or kb.config.search.results, scope, index)
+    return search_many(kb, [query], n, domain, include_inactive=include_inactive)
 
 
 def _index(kb: Kb) -> SearchIndex:
@@ -134,10 +132,10 @@ def _fuse(lists: list[list[Hit]], n: int, rrf_k: int) -> list[Hit]:
     best: dict[str, Hit] = {}
     for hits in lists:
         for rank, hit in enumerate(hits):
-            fused[hit.id] = fused.get(hit.id, 0.0) + 1 / (rrf_k + rank)
-            best[hit.id] = _stronger(best.get(hit.id), hit)
-    ranked = sorted(fused, key=lambda doc_id: (-fused[doc_id], doc_id))
-    return [best[doc_id] for doc_id in ranked[:n]]
+            fused[hit.path] = fused.get(hit.path, 0.0) + 1 / (rrf_k + rank)
+            best[hit.path] = _stronger(best.get(hit.path), hit)
+    ranked = sorted(fused, key=lambda path: (-fused[path], path))
+    return [best[path] for path in ranked[:n]]
 
 
 def _stronger(seen: Hit | None, hit: Hit) -> Hit:

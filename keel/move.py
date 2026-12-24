@@ -1,4 +1,4 @@
-"""keel move: put a doc in another domain. Its id stays, so every link to it still works."""
+"""keel move: put a doc in another domain. Its id stays, so [[id]] links to it still work."""
 
 import re
 from pathlib import Path

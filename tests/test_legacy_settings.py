@@ -1,7 +1,5 @@
 """Checks that a keel 1.4.0 settings file converts once and keel's retired deny rules go."""
 
-import contextlib
-import io
 import json
 import os
 import tempfile
@@ -10,11 +8,12 @@ import unittest.mock
 from pathlib import Path
 from typing import Any
 
-from keel import cli, workspace
+from keel import workspace
 from keel.errors import KeelError
 from keel.kb import Kb
 from keel.own.merge import adopt
 from keel.own.record import load_record, save_record
+from tests.helpers import keel
 
 CLAUDE = ".claude/settings.json"
 CODEX = ".codex/hooks.json"
@@ -95,13 +94,6 @@ V14_AGY: dict[str, Any] = {
         ],
     }
 }
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 def converted(settings: dict[str, Any]) -> dict[str, Any]:

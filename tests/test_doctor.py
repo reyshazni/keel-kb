@@ -1,23 +1,14 @@
 """Checks that fail if keel doctor misses a broken setup or leaks names into its report."""
 
-import contextlib
-import io
 import os
 import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
 
-from keel import cli
+from tests.helpers import keel
 
 REPO = Path(__file__).resolve().parent.parent
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class DoctorTest(unittest.TestCase):

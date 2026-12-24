@@ -1,5 +1,6 @@
 """The knowledge base on disk: keel.yaml, paths, docs, and the glossary."""
 
+import contextlib
 import datetime as dt
 import getpass
 import json
@@ -16,6 +17,7 @@ from keel.agents import AGENTS
 from keel.errors import KeelError
 from keel.frontmatter import Meta, as_list, parse_frontmatter
 from keel.pii import ACTIONS, MASK_STYLES, Finding, Level, Masking, PiiScanner, load_pii
+from keel.text import unfenced_lines
 
 PACKAGE = Path(__file__).resolve().parent
 CONFIG = "keel.yaml"
@@ -24,6 +26,7 @@ MODES = ("git", "local")
 PUBLISH = ("pr", "push")  # how keel propose sends an approved change in git mode
 # Lowest to highest. "restricted" never lives in a KB.
 CLASSIFICATIONS = ("public", "internal", "confidential")
+STATUSES = frozenset({"draft", "active", "deprecated", "superseded", "archived"})
 SKIP_NAMES = frozenset({"index.md", "README.md"})
 GENERATED_INDEX = re.compile(r"^INDEX(-\d+)?\.md$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -31,6 +34,7 @@ EXTERNAL_SOURCE = re.compile(r"^(https?://|gdrive:|sheet:|db:|repo:)")
 # A file in a git repository at one commit: repo:<remote>@<sha, 40 or 64 hex>:<path>[#L10-L20].
 PINNED_REPO = re.compile(r"^repo:\S+@(?:[0-9a-f]{40}|[0-9a-f]{64}):[^\s#]+(#L\d+(-L\d+)?)?$")
 _DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")
+_INLINE_CODE = re.compile(r"`[^`\n]*`")
 _META_CHARS = re.compile(r"[:#\[\]{},\"'`]")
 _NAME_CHARS = 60
 _GLOSSARY_RULE = re.compile(r"^\|\s*-")
@@ -76,6 +80,14 @@ def plain_value(text: str) -> str:
 
 def today() -> dt.date:
     return dt.datetime.now(dt.UTC).astimezone().date()
+
+
+def parse_date(value: str) -> dt.date | None:
+    """Return the day a YYYY-MM-DD value names, or None when it is not a real day."""
+    if DATE.match(value):
+        with contextlib.suppress(ValueError):
+            return dt.date.fromisoformat(value)
+    return None
 
 
 def _text(raw: Meta, key: str, default: str) -> str:
@@ -299,6 +311,12 @@ class Doc:
     def status(self) -> str:
         return self.field("status")
 
+    @cached_property
+    def prose(self) -> str:
+        """The body without code, where links and footnotes are only examples."""
+        lines = (line for _, line in unfenced_lines(self.body.splitlines()))
+        return _INLINE_CODE.sub("", "\n".join(lines))
+
     def field(self, key: str, default: str = "") -> str:
         """One frontmatter value as text, a list reads as its comma-joined items."""
         value = self.meta.get(key)
@@ -407,6 +425,11 @@ class Kb:
             return False
 
         return [f for f in self.pii.scan(text) if not allowed(f.label)]
+
+    def pii_mask(self, text: str, *rels: str) -> str:
+        """Mask what pii_scan finds with action mask, so masking.allow holds here too."""
+        found = self.pii_scan(text, *rels)
+        return self.pii.mask(text, {f.label for f in found if f.action == "mask"})
 
     @property
     def glossary_path(self) -> Path:

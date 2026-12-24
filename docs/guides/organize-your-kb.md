@@ -113,7 +113,7 @@ keel prints a note after it adds a block to a file that holds your text. Use it 
 
 #### Change the agents
 
-If you remove an agent from `agents:` in `keel.yaml`, keel removes only its own part. Your text stays. `keel workspace --check` shows a file that still holds your text or entries as `change:`. It shows a file that keel deletes, or a link that keel empties, as `removed:`.
+If you remove an agent from `agents:` in `keel.yaml`, keel removes only its own part. Your text stays. `keel workspace --check` shows a file that still holds your text or entries as `change:`. It shows a file that keel deletes as `removed:`, and a link whose target keel empties as `emptied:`.
 
 - A link inside the team folder stays. Its target loses keel's part.
 - A link to a file outside the team folder does not change. keel prints a note. If no other workspace uses that file, remove keel's part by hand.
@@ -140,6 +140,7 @@ chmod -R a-w old-wiki          # make the old wiki read-only
 | `sources keel cannot pin` | Nothing. keel keeps them in `x_unresolved_sources` |
 | `domains, from the wiki's top folders` | If the folders are page types, such as `runbooks`, pass `--domain <name>` |
 | `links with no target` | Fix them after the import, or leave them |
+| `links that fit several pages` | keel links to the first page. The `AMBIGUOUS` lines name the others. Fix the wrong ones after the import |
 | `files the wiki's git ignores, skipped` | Nothing. The old wiki kept them private, so keel leaves them out. The `IGNORED` lines name the folders |
 
 ```yaml
@@ -182,7 +183,7 @@ A domain is a folder under `kb/docs/` and the value of the `domain` field.
 - List them in `domains:` so lint rejects a typo.
 - Never nest domains.
 
-An import gives domains by the wiki's folders, which are often doc types. To move docs to a domain by owner, run `keel move`. Ids stay the same, so no link breaks, and keel rebuilds the indexes:
+An import gives domains by the wiki's folders, which are often doc types. To move docs to a domain by owner, run `keel move`. Ids stay the same, so `[[id]]` links still work, and keel rebuilds the indexes. A relative Markdown link to or from a moved doc can break. Run `keel lint` after the move to find it:
 
 ```sh
 keel move payments-api ledger --domain payments

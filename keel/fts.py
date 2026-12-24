@@ -113,7 +113,7 @@ def _contents(path: Path) -> tuple[int, set[str]] | None:
 _CANDIDATES = (
     "SELECT path, status, id, title, aliases, summary, body FROM notes"
     " WHERE notes MATCH ? AND (? = '' OR domain = ?) AND (? OR status != 'archived')"
-    " ORDER BY bm25(notes, ?, ?, ?, ?, 1.0), path LIMIT ?"
+    " ORDER BY bm25(notes, ?, ?, ?, ?, ?), path LIMIT ?"
 )
 
 
@@ -209,11 +209,10 @@ class SearchIndex:
         match = _match(terms)
         if not match:
             return []
-        domain = scope.domain or ""
-        weights = [rank.id_weight, rank.title_weight, rank.alias_weight, rank.summary_weight]
-        params = [match, domain, domain, scope.include_inactive, *weights, rank.candidates]
+        domain, fields = scope.domain or "", _fields(rank, self.average)
+        params = [match, domain, domain, scope.include_inactive, *fields.weight, rank.candidates]
         rows = self.con.execute(_CANDIDATES, params).fetchall()
-        idfs, fields = self._idfs(terms), _fields(rank, self.average)
+        idfs = self._idfs(terms)
         scored = [
             (self.root / row[0], _scaled(bm25f(row[2:], idfs, fields, rank.k1), row[1], rank))
             for row in rows

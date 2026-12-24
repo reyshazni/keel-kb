@@ -8,6 +8,15 @@ from pathlib import Path
 from keel.errors import KeelError
 from keel.kb import Kb
 
+# A path git leaves while an operation is open, and the operation's name.
+IN_PROGRESS = {
+    "rebase-merge": "rebase",
+    "rebase-apply": "rebase",
+    "REBASE_HEAD": "rebase",
+    "CHERRY_PICK_HEAD": "cherry-pick",
+    "REVERT_HEAD": "revert",
+}
+
 
 def run(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     git = shutil.which("git")
@@ -51,6 +60,14 @@ def current_branch(cwd: Path) -> str:
 def has_uncommitted(cwd: Path) -> bool:
     """Tell if tracked files below cwd have changes that are not committed."""
     return bool(output(cwd, "status", "--porcelain", "--untracked-files=no", "--", ".").strip())
+
+
+def open_operation(cwd: Path) -> str | None:
+    """Name the rebase, cherry-pick, or revert that is open in this repository."""
+    for name, operation in IN_PROGRESS.items():
+        if (cwd / output(cwd, "rev-parse", "--git-path", name).strip()).exists():
+            return operation
+    return None
 
 
 def remotes(cwd: Path) -> list[str]:

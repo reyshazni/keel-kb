@@ -6,7 +6,7 @@ import re
 import sys
 import webbrowser
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import NamedTuple, TextIO
 
@@ -21,10 +21,19 @@ from keel.index import build_index
 from keel.ingest import IMAGE_MODES, Original, capture, ingest
 from keel.kb import EXTERNAL_SOURCE, MODES, PUBLISH, Doc, Kb, user_name
 from keel.lint import CLASSES, fix_pii, lint, stale
-from keel.metrics import bind_period, by_dimension, check_period, match_metrics, metric_query
+from keel.metrics import (
+    Reading,
+    bind_period,
+    by_dimension,
+    check_period,
+    match_metrics,
+    metric_query,
+    rank_readings,
+)
 from keel.migrate import migrate
 from keel.mode import switch_mode
 from keel.move import move
+from keel.outline import line_range, sections, toc
 from keel.propose import propose
 from keel.scaffold import new_doc
 from keel.search import Hit, search_many
@@ -39,7 +48,6 @@ AddStandalone = Callable[[str, Standalone, str], argparse.ArgumentParser]
 SQL_LIMIT = 200
 CHARS_PER_TOKEN = 4
 AMBIGUOUS = 2
-MAX_HEADING_LEVEL = 6
 BINARY_PROBE_BYTES = 8192
 DOC_TYPES = "note | metric | sop | policy | guide | faq | reference | decision | source | connector"
 
@@ -47,9 +55,6 @@ DOC_TYPES = "note | metric | sop | policy | guide | faq | reference | decision |
 class Period(NamedTuple):
     start: str | None
     end: str | None
-
-
-Reading = tuple[str, str]  # what the question is taken to mean, and the number for it
 
 
 def _search(kb: Kb, args: argparse.Namespace) -> int:
@@ -84,69 +89,9 @@ def _print_hit(hit: Hit) -> None:
         print(f"    L{snippet.line}{under}: {snippet.text}")
 
 
-def _line_range(lines: list[str], span: str | None) -> tuple[int, int]:
-    """1-based inclusive (start, end) for a START:END span, or the whole file."""
-    if not span:
-        return 1, len(lines)
-    start, _, end = span.partition(":")
-    if not all(part.isdecimal() or not part for part in (start, end)):
-        msg = "--lines takes START:END, for example 20:60"
-        raise KeelError(msg)
-    first, last = int(start or 1), min(len(lines), int(end or len(lines)))
-    if not 1 <= first <= last:
-        msg = f"--lines {span} holds no lines. This doc has lines 1 to {len(lines)}"
-        raise KeelError(msg)
-    return first, last
-
-
-def _sections(lines: list[str], section: str) -> list[tuple[int, int]]:
-    """1-based inclusive (start, end) of each section whose heading holds the text."""
-    target = section.lower().lstrip("# ").strip()
-    headings = _headings(lines)
-    found = [(i, level) for i, level, h in headings if target in h.lstrip("#").lower()]
-    if not found:
-        msg = "section not found. Headings: " + " | ".join(h.strip() for _, _, h in headings)
-        raise KeelError(msg)
-    return [(start, _section_end(headings, start, level, len(lines))) for start, level in found]
-
-
-def _section_end(headings: list[tuple[int, int, str]], start: int, level: int, last: int) -> int:
-    """Return the line before the next heading of the same or a higher level, else the last."""
-    return next((i - 1 for i, lv, _ in headings if i > start and lv <= level), last)
-
-
-def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
-    """(line number, level, line) for each heading outside fenced code blocks."""
-    found, fenced = [], False
-    for number, line in enumerate(lines, 1):
-        if line.lstrip().startswith(("```", "~~~")):
-            fenced = not fenced
-        elif not fenced and _is_heading(line):
-            found.append((number, len(line) - len(line.lstrip("#")), line))
-    return found
-
-
-def _is_heading(line: str) -> bool:
-    hashes = len(line) - len(line.lstrip("#"))
-    return 1 <= hashes <= MAX_HEADING_LEVEL and line[hashes : hashes + 1] in {" ", "\t"}
-
-
 def _tokens(text: str) -> int:
     """Estimate tokens as characters / 4, the usual rule of thumb for English text."""
     return max(1, len(text) // CHARS_PER_TOKEN)
-
-
-def _toc(lines: list[str]) -> list[str]:
-    """Return one line per heading: line number, words until the next heading, the heading."""
-    heads = [(i, line) for i, _, line in _headings(lines)]
-    if not heads:
-        return ["(no headings)"]
-    bounds = [i for i, _ in heads[1:]] + [len(lines) + 1]
-    rows = []
-    for (start, head), stop in zip(heads, bounds, strict=True):
-        words = sum(len(line.split()) for line in lines[start : stop - 1])
-        rows.append(f"L{start:<5} {words:>5} words  {head}")
-    return rows
 
 
 def _load(kb: Kb, ref: str) -> Doc:
@@ -168,14 +113,14 @@ def _get(kb: Kb, args: argparse.Namespace) -> int:
     if args.toc:
         _print_toc(kb, doc, lines)
         return 0
-    sections = _sections(lines, args.section) if args.section else []
-    start, end = sections[0] if sections else _line_range(lines, args.lines)
+    found = sections(lines, args.section) if args.section else []
+    start, end = found[0] if found else line_range(lines, args.lines)
     shown = lines[start - 1 : end]
     tokens = _tokens("\n".join(shown))
     print(f"# {kb.show(doc.path)}  (lines {start}-{end} of {len(lines)}, ~{tokens} tokens)")
-    if len(sections) > 1:
-        others = ", ".join(f"--lines {s}:{e}" for s, e in sections[1:])
-        print(f"# note: {len(sections)} headings match, this is the first. Others: {others}")
+    if len(found) > 1:
+        others = ", ".join(f"--lines {s}:{e}" for s, e in found[1:])
+        print(f"# note: {len(found)} headings match, this is the first. Others: {others}")
     _print_sources(kb, doc)
     for line in shown:
         print(line)
@@ -185,7 +130,7 @@ def _get(kb: Kb, args: argparse.Namespace) -> int:
 def _print_toc(kb: Kb, doc: Doc, lines: list[str]) -> None:
     words, tokens = len(doc.body.split()), _tokens(doc.text)
     print(f"# {kb.show(doc.path)}  ({len(lines)} lines, {words} words, ~{tokens} tokens)")
-    print("\n".join(_toc(lines)))
+    print("\n".join(toc(lines)))
 
 
 def _print_sources(kb: Kb, doc: Doc) -> None:
@@ -309,15 +254,11 @@ def _print_readings(readings: list[Reading], extra: list[str]) -> None:
     """List each reading of the question with its number, and say whether they disagree."""
     if len(readings) <= 1:
         return
-    # A reading that ignores a word of the question is less plausible, so it goes last.
-    named = {_value_of(label) for label, _ in readings} - {""}
-    ranked = sorted(readings, key=lambda r: len(named - {_value_of(r[0])}))
     print("# Readings of the question, the one that uses the most of its words first:")
-    for label, value in ranked:
-        missed = sorted(named - {_value_of(label)})
+    for reading, missed in rank_readings(readings):
         note = f"  (leaves out: {', '.join(missed)})" if missed else ""
-        print(f"#   {label}: {value}{note}")
-    if len({value for _, value in readings}) > 1:
+        print(f"#   {reading.label}: {reading.value}{note}")
+    if len({r.value for r in readings}) > 1:
         print(
             "# The readings give different numbers. Lead with the first reading, then the "
             "others, then ask the user one short question."
@@ -325,13 +266,8 @@ def _print_readings(readings: list[Reading], extra: list[str]) -> None:
     else:
         print("# Every reading gives the same number. Answer it, with no question.")
     for word in extra:
-        if not any(f"= {word}" in label.casefold() for label, _ in readings):
+        if word not in {r.named for r in readings}:
             print(f"# '{word}' names no metric and no value of a dimension.")
-
-
-def _value_of(label: str) -> str:
-    """Return the dimension value a reading filters on, such as store, or empty for everything."""
-    return fold(label.split("= ", 1)[1]) if "= " in label else ""
 
 
 def _print_metric(kb: Kb, doc: Doc, period: Period, extra: list[str]) -> list[Reading]:
@@ -358,7 +294,7 @@ def _print_metric(kb: Kb, doc: Doc, period: Period, extra: list[str]) -> list[Re
     print(f"# period: {start} to {end} (end exclusive)")
     bound = bind_period(query, start, end)
     rows = _print_select(kb, bound, SQL_LIMIT)
-    total = [(f"{doc.id}, everything", str(rows[0][0]))] if rows else []
+    total = [Reading(f"{doc.id}, everything", str(rows[0][0]))] if rows else []
     return total + _print_breakdowns(kb, doc, bound, extra)
 
 
@@ -371,9 +307,9 @@ def _print_breakdowns(kb: Kb, doc: Doc, query: str, extra: list[str]) -> list[Re
             print(f"# by {dimension}:")
             rows = _print_select(kb, grouped, SQL_LIMIT)
             named += [
-                (f"{doc.id}, {dimension} = {row[0]}", str(row[1]))
+                Reading(f"{doc.id}, {dimension} = {row[0]}", str(row[1]), value)
                 for row in rows
-                if fold(str(row[0])) in extra
+                if (value := fold(str(row[0]))) in extra
             ]
     print(
         "# If the question names a channel, product, or team, answer with its row above. "
@@ -573,7 +509,10 @@ def _move(kb: Kb, args: argparse.Namespace) -> int:
             print(f"moved {kb.rel(old)} to {kb.rel(new)}")
     finally:  # docs moved before an error still need fresh indexes
         build_index(kb)
-    print("Indexes rebuilt. The ids did not change, so every link still works.")
+    print(
+        "Indexes rebuilt. The ids did not change, so [[id]] links still work. "
+        "A relative Markdown link can break: run keel lint to find it."
+    )
     return 0
 
 
@@ -686,7 +625,7 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
     changes = project.upgrade(kb, check=args.check)
     if set_up:
         run = workspace.workspace(kb, check=args.check)
-        changes += [project.Change(f"../{c.path}", c.old, c.new, c.backup) for c in run.changes]
+        changes += [replace(c, path=f"../{c.path}") for c in run.changes]
         _report(kb, run)
     for change in changes:
         if args.check and change.backup:
@@ -711,7 +650,7 @@ def _printable(text: str) -> str:
 
 def _diff(change: project.Change) -> str:
     if not change.new:
-        return f"removed: {change.path}"
+        return f"{_kind(change)}: {change.path}"
     return _printable(change.diff()) or f"new file: {change.path}"
 
 
@@ -756,7 +695,7 @@ def _workspace_check(root: Path, changes: list[project.Change], *, diff: bool) -
 
 def _kind(change: project.Change) -> str:
     if not change.new:
-        return "removed"
+        return "emptied" if change.empty else "removed"  # a link stays, its target is emptied
     if change.backup:
         return "change (backup would be made)"
     return "change" if change.old else "new"

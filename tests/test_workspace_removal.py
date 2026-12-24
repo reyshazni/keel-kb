@@ -1,7 +1,5 @@
 """Checks that taking an agent out of keel.yaml removes keel's part of its files and no more."""
 
-import contextlib
-import io
 import json
 import os
 import re
@@ -12,10 +10,11 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from keel import cli, doctor, workspace
+from keel import doctor, workspace
 from keel.kb import Kb
 from keel.own.block import block_body, strip_block
 from keel.own.record import RECORD, load_record, save_record
+from tests.helpers import keel
 from tests.test_legacy_md import legacy_agents, legacy_claude
 from tests.test_legacy_settings import V14_CLAUDE
 
@@ -24,13 +23,6 @@ CODEX = ".codex/hooks.json"
 AGY = ".agents/hooks.json"
 USER_RULE = "Bash(git status:*)"
 USER_HOOK = {"my-hook": {"PreToolUse": [{"matcher": "Bash", "hooks": []}]}}
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class RemovalTest(unittest.TestCase):
@@ -327,6 +319,12 @@ class RemovalTest(unittest.TestCase):
         before = self.snapshot()
         self.set_agents("codex", "antigravity")
         listed = {c.path for c in workspace.pending(Kb.load(self.kb_home))}
+        for flags in ((), ("--diff",)):
+            _, out = self.run_keel("workspace", "--check", *flags)
+            self.assertIn("emptied: CLAUDE.md", out)
+            self.assertNotIn("removed: CLAUDE.md", out)
+        _, out = self.run_keel("upgrade", "--check")
+        self.assertIn("emptied: ../CLAUDE.md", out)
         self.assertEqual(self.snapshot(), before)
         self.upgrade()
         after = self.snapshot()

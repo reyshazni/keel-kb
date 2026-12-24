@@ -1,7 +1,5 @@
 """Checks that keel doctor reports a missing or changed block and the Codex limits."""
 
-import contextlib
-import io
 import json
 import os
 import tempfile
@@ -9,20 +7,13 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from keel import cli
 from keel.kb import Kb
 from keel.own.block import BEGIN
 from keel.wsplan.checks import findings
 from keel.wsplan.markdown import block_status
+from tests.helpers import keel
 
 REPO = Path(__file__).resolve().parent.parent
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class WorkspaceChecksTest(unittest.TestCase):

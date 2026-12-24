@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from keel.project import keel_wrote
-from tests.test_project import keel
+from tests.helpers import keel
 
 
 def new_kb(tmp: str) -> Path:

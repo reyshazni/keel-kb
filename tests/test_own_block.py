@@ -1,24 +1,15 @@
 """Checks that the keel block survives odd line ends, a BOM, fences, and broken markers."""
 
-import contextlib
-import io
 import tempfile
 import unittest
 from pathlib import Path
 
-from keel import cli
 from keel.errors import KeelError
 from keel.own.block import BEGIN, END, block_body, find_block, put_block, strip_block
+from tests.helpers import keel
 
 NAME = "AGENTS.md"
 BLOCK = f"{BEGIN}\nbody\n{END}\n"
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class BlockTest(unittest.TestCase):

@@ -1,7 +1,5 @@
 """Checks that fail if keel sync stops merging the team's KB or mishandles a conflict."""
 
-import contextlib
-import io
 import shutil
 import subprocess
 import tempfile
@@ -9,7 +7,7 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from keel import cli
+from tests.helpers import keel
 
 ENV = {
     "GIT_AUTHOR_NAME": "t",
@@ -22,13 +20,6 @@ NOTE = (
     "status: draft\nclassification: internal\nsources: []\nlast_reviewed: 2026-12-14\n"
     "review_by: 2027-06-14\n---\n\n{body}\n"
 )
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -299,6 +290,28 @@ class SyncTest(unittest.TestCase):
         code, out = self.sync()
         self.assertEqual(code, 1, out)
         self.assertIn("finish or abort the git rebase first", out)
+
+    def test_doctor_gives_the_fix_for_the_git_operation_that_is_open(self) -> None:
+        write_note(self.bob, "b", "from bob")
+        commit_all(self.bob, "docs: add ops-b")
+        write_note(self.bob, "b", "changed")
+        commit_all(self.bob, "docs: change ops-b")
+        for operation, argv in {
+            "rebase": ["git", "rebase", "-q", "--exec", "false", "HEAD~1"],
+            "revert": ["git", "revert", "--no-edit", "HEAD~1"],
+        }.items():
+            subprocess.run(argv, cwd=self.bob, capture_output=True, check=False)
+            out = keel("-C", str(self.bob), "doctor")[1]
+            fix = f"a {operation} is in progress   fix: finish or abort the git {operation}"
+            self.assertIn(fix, out)
+            self.assertNotIn("keel sync --continue", out)
+            git(self.bob, operation, "--abort")
+
+    def test_doctor_gives_the_sync_commands_for_an_open_sync(self) -> None:
+        self.conflict("kb/docs/ops/ops-a.md", b"limit 200\n", b"limit 300\n")
+        out = keel("-C", str(self.bob), "doctor")[1]
+        fix = "a sync (merge) is in progress   fix: keel sync --continue, or keel sync --abort"
+        self.assertIn(fix, out)
 
     def test_remote_with_another_name(self) -> None:
         git(self.bob, "remote", "rename", "origin", "team")

@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 Level = Literal["error", "warn"]
 ACTIONS = ("block", "mask", "warn", "off")
 MASK_STYLES = ("label", "stars", "keep-ends", "redact")
-CHECKS = ("luhn", "iban", "nik")
 _LUHN_DOUBLE_OVER = 9
 _IBAN_MOVED = 4
 _RULE_FIELDS = (2, 4)
@@ -65,6 +64,7 @@ _VALID: dict[str, "Callable[[str], bool]"] = {
     "iban": iban,
     "nik": lambda value: nik(_NON_DIGIT.sub("", value)),
 }
+CHECKS = tuple(_VALID)
 
 
 @dataclass(frozen=True)
@@ -135,11 +135,10 @@ class PiiScanner:
                 findings.append(found)
         return findings
 
-    def mask(self, text: str, rules: set[str] | None = None) -> str:
-        """Mask matches of rules whose action is mask, or of the named rules."""
+    def mask(self, text: str, rules: set[str]) -> str:
+        """Mask matches of the named rules."""
         for rule in self.rules:
-            wanted = rule.label in rules if rules is not None else rule.action == "mask"
-            if not wanted or rule.action == "off":
+            if rule.label not in rules or rule.action == "off":
                 continue
             parts, last = [], 0
             for match in rule.hits(text):
@@ -151,7 +150,7 @@ class PiiScanner:
 
 
 def _rule(entry: object, level: Level, default: str, where: str) -> PiiRule:
-    """Read [label, regex, check?, action?]: check is luhn, iban, or null. Action beats level."""
+    """Read [label, regex, check?, action?]: check is one of CHECKS or null. Action beats level."""
     if not isinstance(entry, list) or not _RULE_FIELDS[0] <= len(entry) <= _RULE_FIELDS[1]:
         msg = f"{where}: each rule must be [label, regex, check?, action?], got {entry!r}"
         raise KeelError(msg)

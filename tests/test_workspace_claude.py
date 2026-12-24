@@ -1,26 +1,18 @@
 """Checks that keel workspace gives CLAUDE.md one block and keeps the loading decision."""
 
-import contextlib
-import io
 import tempfile
 import unittest
 from pathlib import Path
 
-from keel import cli, workspace
+from keel import workspace
 from keel.kb import Kb
 from keel.own.block import BEGIN, block_body, strip_block
 from keel.own.record import RECORD, load_record
 from keel.wsplan.markdown import block_status
+from tests.helpers import keel
 
 IMPORT = "@AGENTS.md"
 KB_LINES = "@team-kb/AGENTS.md\n@team-kb/AGENTS.local.md"
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class ClaudeMdTest(unittest.TestCase):

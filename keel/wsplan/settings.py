@@ -11,11 +11,11 @@ from keel.own.legacy import RETIRED, legacy_names
 from keel.own.merge import adopt, merge_settings, unmerge_settings
 from keel.own.record import Record
 from keel.own.safeio import read_text
-from keel.project import Change, managed_files, outside_link
+from keel.project import GUARD_HOOK, Change, managed_files, outside_link
 from keel.wsplan import Plan
 from keel.wsplan.markdown import kept_note
 
-HOOK = "keel hook pre-tool"  # the command in the KB asset, before it is pointed at the KB
+HOOK = f"keel {GUARD_HOOK}"  # the command in the KB asset, before it is pointed at the KB
 # Settings the guard keeps from the agent. AGENTS.md and CLAUDE.md are not here: both edit those.
 ROOT_RULES = [
     "Edit(/.claude/settings.json)",
@@ -31,7 +31,7 @@ ROOT_RULES = [
 def _template(kb: Kb, agent: Agent, name: str | None = None) -> dict[str, Any]:
     """Return what keel wants in the agent's settings file, pointed at the KB folder."""
     name = name or kb.home.name
-    hook = f"keel -C {name} hook pre-tool"
+    hook = f"keel -C {name} {GUARD_HOOK}"
     asset = managed_files(kb.config.mode, (agent.name,))[agent.hook_file]
 
     def walk(node: Any) -> Any:  # noqa: ANN401

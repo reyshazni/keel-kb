@@ -1,12 +1,12 @@
 """Metric notes: one defined query per business number, run for a period."""
 
-import contextlib
 import datetime as dt
 import re
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from keel.errors import KeelError
-from keel.kb import DATE, Doc, Kb
+from keel.kb import Doc, Kb, parse_date
 from keel.search import expand_terms
 from keel.text import fold
 
@@ -57,11 +57,11 @@ def _names_every_term(doc: Doc, groups: list[list[str]]) -> bool:
 
 def check_date(value: str) -> dt.date:
     """Refuse anything but a real YYYY-MM-DD date, so a period value cannot carry SQL."""
-    if DATE.match(value):
-        with contextlib.suppress(ValueError):
-            return dt.date.fromisoformat(value)
-    msg = f"dates must be YYYY-MM-DD, got '{value}'"
-    raise KeelError(msg)
+    day = parse_date(value)
+    if day is None:
+        msg = f"dates must be YYYY-MM-DD, got '{value}'"
+        raise KeelError(msg)
+    return day
 
 
 def check_period(start: str | None, end: str | None) -> None:
@@ -87,3 +87,18 @@ def by_dimension(query: str, dimension: str) -> str | None:
         return None
     measures, rest = match.groups()
     return f"select {dimension}, {measures} from {rest} group by 1 order by 1"  # noqa: S608 - identifier checked, run by the one-SELECT sandbox
+
+
+class Reading(NamedTuple):
+    """What the question is taken to mean, and the number for it."""
+
+    label: str
+    value: str
+    named: str = ""  # the folded dimension value it filters on, empty for everything
+
+
+def rank_readings(readings: list[Reading]) -> list[tuple[Reading, list[str]]]:
+    """Return each reading with the values it leaves out, the one that leaves out fewest first."""
+    named = {r.named for r in readings} - {""}
+    ranked = [(r, sorted(named - {r.named})) for r in readings]
+    return sorted(ranked, key=lambda pair: len(pair[1]))

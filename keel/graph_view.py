@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -10,10 +9,9 @@ from typing import Any
 from keel import git
 from keel.errors import KeelError
 from keel.graph import RELATIONS, WIKILINK, Graph, Node, build_graph
-from keel.kb import Doc, Kb, today
+from keel.kb import Doc, Kb, parse_date, today
 
 _ASSETS = Path(__file__).parent / "assets"
-_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _PORT_TRIES = 20
 
 
@@ -134,11 +132,11 @@ def _node(node_id: str, node: Node, doc: Doc | None, added: dict[str, str]) -> d
 
 def _wanted(doc: Doc) -> set[str]:
     """Ids the doc links to or relates to, found or not."""
-    return {*WIKILINK.findall(doc.body), *(t for r in RELATIONS for t in doc.items(r))} - {doc.id}
+    return {*WIKILINK.findall(doc.prose), *(t for r in RELATIONS for t in doc.items(r))} - {doc.id}
 
 
 def _date(value: str) -> str:
-    return value[:10] if _DATE.match(value[:10]) else ""
+    return value[:10] if parse_date(value[:10]) else ""
 
 
 def _added_dates(kb: Kb) -> dict[str, str]:

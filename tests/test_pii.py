@@ -1,7 +1,5 @@
 """Checks that fail if PII toggles, per-rule actions, or masking styles stop working."""
 
-import contextlib
-import io
 import json
 import re
 import tempfile
@@ -9,21 +7,14 @@ import time
 import unittest
 from pathlib import Path
 
-from keel import cli
 from keel.errors import KeelError
 from keel.ingest import capture
 from keel.kb import Kb
 from keel.pii import Masking, load_pii
+from tests.helpers import keel
 
 CARD = "4111 1111 1111 1111"
 KEY = "AKIA" + "ABCDEFGHIJKLMNOP"
-
-
-def keel(*argv: str) -> tuple[int, str]:
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-        code = cli.main(list(argv))
-    return code, out.getvalue()
 
 
 class DefaultPackTest(unittest.TestCase):
@@ -195,6 +186,16 @@ class PolicyTest(unittest.TestCase):
         code, out = keel("-C", str(self.home), "lint", "--mask")
         self.assertEqual(code, 0, out)
         self.assertIn("Primary at *********", doc.read_text())
+
+    def test_lint_mask_leaves_what_allow_accepts(self) -> None:
+        self.configure(packs="[infra]", warnings="mask", allow="[kb/docs/ops/ops-db.md]")
+        doc = self.home / "kb" / "docs" / "ops" / "ops-db.md"
+        doc.parent.mkdir(parents=True)
+        meta = "id: ops-db\ntitle: DB\nsummary: s\ntype: note\nstatus: draft"
+        doc.write_text(f"---\n{meta}\n---\n\nPrimary at 10.0.0.12\n")
+        code, out = keel("-C", str(self.home), "lint", "--mask")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Primary at 10.0.0.12", doc.read_text())
 
 
 if __name__ == "__main__":

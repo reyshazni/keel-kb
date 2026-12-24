@@ -1,14 +1,11 @@
 """KB checks: frontmatter, references, links, metrics, connectors, raw immutability, and PII."""
 
-import contextlib
 import csv
-import datetime as dt
 import os
 import re
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from functools import cached_property
 from pathlib import Path
 
 from keel import git
@@ -16,7 +13,17 @@ from keel.connectors import connector_problems, is_connector
 from keel.frontmatter import Meta
 from keel.graph import RELATIONS, WIKILINK
 from keel.ingest import sha256
-from keel.kb import CLASSIFICATIONS, DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, today
+from keel.kb import (
+    CLASSIFICATIONS,
+    DATE,
+    EXTERNAL_SOURCE,
+    PINNED_REPO,
+    STATUSES,
+    Doc,
+    Kb,
+    parse_date,
+    today,
+)
 from keel.metrics import ENGINES, metric_query
 from keel.pii import KEYCHAIN_HINT, Level
 from keel.text import conflict_marker_lines
@@ -35,7 +42,6 @@ TYPES = frozenset(
         "data-dictionary",
     }
 )
-STATUSES = frozenset({"draft", "active", "deprecated", "superseded", "archived"})
 CLASSES = frozenset(CLASSIFICATIONS)
 # mode local keeps the fields a note needs to be found and trusted, mode git adds team governance.
 REQUIRED_LOCAL = ("id", "title", "summary", "type", "status")
@@ -60,7 +66,6 @@ TODO = re.compile(r"\bTODO\b")
 FOOTNOTE_DEF = re.compile(r"^\[\^([^\]]+)\]:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 FOOTNOTE_REF = re.compile(r"\[\^([^\]]+)\](?!:)")
 CODE_BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
-INLINE_CODE = re.compile(r"`[^`\n]*`")
 RAW_SKIP = frozenset({"MANIFEST.csv", ".gitkeep"})
 _CODE_PREVIEW_CHARS = 60
 
@@ -86,11 +91,6 @@ class _Context:
     doc: Doc
     where: str
     ids: dict[str, list[str]]
-
-    @cached_property
-    def prose(self) -> str:
-        """The body without code, where links and footnotes are only examples."""
-        return INLINE_CODE.sub("", CODE_BLOCK.sub("", self.doc.body))
 
 
 _DocCheck = Callable[[_Context], Iterator[Issue]]
@@ -236,25 +236,17 @@ def _check_metric(ctx: _Context) -> Iterator[Issue]:
         yield "error", "keel-sql metric query must filter on {start} and {end}"
 
 
-def _date(value: str) -> dt.date | None:
-    """Return the day a YYYY-MM-DD value names, or None when it is not a real day."""
-    if DATE.match(value):
-        with contextlib.suppress(ValueError):
-            return dt.date.fromisoformat(value)
-    return None
-
-
 def _check_date_format(ctx: _Context) -> Iterator[Issue]:
     for key in ("last_reviewed", "review_by"):
         value = ctx.doc.field(key)
         if value and not DATE.match(value):
             yield "error", f"{key} must be YYYY-MM-DD"
-        elif value and _date(value) is None:
+        elif value and parse_date(value) is None:
             yield "error", f"{key} {value} must be a real date"
 
 
 def _check_review_due(ctx: _Context) -> Iterator[Issue]:
-    review_by = _date(ctx.doc.field("review_by"))
+    review_by = parse_date(ctx.doc.field("review_by"))
     if review_by and review_by < today() and ctx.doc.status == "active":
         yield "warn", f"STALE, review_by {review_by} passed (owner: {ctx.doc.field('owner')})"
 
@@ -290,7 +282,7 @@ def _check_source(kb: Kb, source: str) -> Iterator[Issue]:
 
 
 def _check_md_links(ctx: _Context) -> Iterator[Issue]:
-    for link in MD_LINK.findall(ctx.prose):
+    for link in MD_LINK.findall(ctx.doc.prose):
         if link.startswith(("http://", "https://")):
             continue
         if any(char.isspace() for char in link):
@@ -307,16 +299,16 @@ def _check_relations(ctx: _Context) -> Iterator[Issue]:
 
 
 def _check_wikilinks(ctx: _Context) -> Iterator[Issue]:
-    for ref in WIKILINK.findall(ctx.prose):
+    for ref in WIKILINK.findall(ctx.doc.prose):
         if ref not in ctx.ids:
             yield "error", f"unknown [[{ref}]]"
 
 
 def _check_footnotes(ctx: _Context) -> Iterator[Issue]:
     """Each claim can name its source with a footnote [^n] whose definition is one of `sources`."""
-    defined = dict(FOOTNOTE_DEF.findall(ctx.prose))
+    defined = dict(FOOTNOTE_DEF.findall(ctx.doc.prose))
     sources = set(ctx.doc.items("sources"))
-    for label in sorted(set(FOOTNOTE_REF.findall(ctx.prose)) - set(defined)):
+    for label in sorted(set(FOOTNOTE_REF.findall(ctx.doc.prose)) - set(defined)):
         yield "error", f"footnote [^{label}] has no definition"
     for label, target in sorted(defined.items()):
         # A path may hold spaces, and a note may follow the path: "raw/x.md, page 3".
@@ -426,7 +418,7 @@ def fix_pii(kb: Kb) -> list[Path]:
     changed = []
     for path in kb.doc_paths(include_archive=True):
         text = path.read_text(encoding="utf-8")
-        masked = kb.pii.mask(text)
+        masked = kb.pii_mask(text, kb.rel(path))
         if masked != text:
             path.write_text(masked, encoding="utf-8")
             changed.append(path)
@@ -520,7 +512,7 @@ def stale(kb: Kb, within_days: int) -> list[tuple[int, str, str, str]]:
     """(days left, owner, id, path) for active docs due for review within the window."""
     rows = []
     for doc in kb.docs():
-        review_by = _date(doc.field("review_by"))
+        review_by = parse_date(doc.field("review_by"))
         if doc.status == "active" and review_by:
             days = (review_by - today()).days
             if days <= within_days:
