@@ -11,6 +11,7 @@ import unittest.mock
 from pathlib import Path
 
 from keel import cli
+from keel.kb import Kb
 
 REPO = Path(__file__).resolve().parent.parent
 ENV = {
@@ -72,6 +73,13 @@ class ModeTest(unittest.TestCase):
         self.assertTrue((self.home / ".github" / "workflows" / "keel.yml").is_file())
         self.assertEqual(git(self.home, "status", "--porcelain"), "")
         self.assertIn("already in mode git", self.mode("git")[1])
+
+    def test_a_missing_mode_line_gets_its_own_line(self) -> None:
+        (self.home / "keel.yaml").write_text("name: x\ndomains: [ops]")
+        code, out = self.mode("local")
+        self.assertEqual(code, 0, out)
+        config = Kb.load(self.home).config
+        self.assertEqual((config.mode, config.domains), ("local", ("ops",)))
 
     def test_local_notes_that_miss_git_fields_are_reported(self) -> None:
         folder = self.home / "kb" / "docs" / "ops"

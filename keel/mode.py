@@ -71,7 +71,7 @@ def _set_mode_line(kb: Kb, mode: str) -> None:
     if _MODE_LINE.search(text):
         text = _MODE_LINE.sub(f"mode: {mode}", text, count=1)
     else:
-        text = f"{text}mode: {mode}\n"
+        text = "\n".join([*text.splitlines(), f"mode: {mode}\n"])
     path.write_text(text, encoding="utf-8")
 
 
