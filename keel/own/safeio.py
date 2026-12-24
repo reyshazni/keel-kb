@@ -36,10 +36,12 @@ def write_text(path: Path, text: str) -> None:
             handle.write(text.encode(**_ENC))
         Path(temp).chmod(mode)
         Path(temp).replace(target)
-    except OSError as err:
+    except BaseException as err:
         if temp:
             with contextlib.suppress(OSError):
                 Path(temp).unlink()
+        if not isinstance(err, OSError):
+            raise
         msg = f"cannot write {path}: {err.strerror or err}. The file is unchanged"
         raise KeelError(msg) from err
 

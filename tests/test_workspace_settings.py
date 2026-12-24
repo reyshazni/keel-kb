@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from keel import cli
+from keel.errors import KeelError
 from keel.kb import today
 from keel.own.record import load_record
+from keel.own.safeio import write_text
 
 CLAUDE = ".claude/settings.json"
 CODEX = ".codex/hooks.json"
@@ -75,6 +77,48 @@ class SettingsTest(unittest.TestCase):
             for p in self.root.rglob("*")
             if p.is_file() and ".git" not in p.parts
         }
+
+    def stray_temp_files(self) -> list[Path]:
+        return sorted(self.root.rglob(".*.keel-*"))
+
+    def test_a_lone_surrogate_escape_keeps_its_value_and_the_run_finishes(self) -> None:
+        for escape, raw in (("\\ud83d", b"\xed\xa0\xbd"), ("\\udc80", b"\x80")):
+            with self.subTest(escape=escape):
+                self.put(CLAUDE, f'{{"x": "{escape}"}}\n')
+                code, out = self.run_keel("workspace")
+                self.assertEqual(code, 0, out)
+                data = (self.root / CLAUDE).read_bytes()
+                self.assertNotIn(raw, data)
+                data.decode("utf-8")  # strict: the file is valid UTF-8
+                settings = self.load(CLAUDE)
+                self.assertEqual(settings["x"], json.loads(f'"{escape}"'))
+                self.assertIn(KEEL_HOOK, commands(settings))
+                self.assertEqual(self.stray_temp_files(), [])
+
+    def test_plain_non_ascii_text_is_written_as_text_not_as_an_escape(self) -> None:
+        self.put(CLAUDE, '{"x": "caf\u00e9"}\n')
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        text = (self.root / CLAUDE).read_bytes().decode("utf-8")
+        self.assertIn('"café"', text)
+        self.assertNotIn("\\u00e9", text)
+
+    def test_a_settings_file_with_a_non_utf8_byte_is_refused_before_any_write(self) -> None:
+        path = self.root / CLAUDE
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b'{"x": "caf\xe9"}\n')
+        before = self.snapshot()
+        code, out = self.run_keel("workspace")
+        self.assertEqual(code, 1, out)
+        self.assertIn(CLAUDE, out)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_write_text_that_fails_while_encoding_leaves_the_file_and_no_temp_file(self) -> None:
+        path = self.root / "f.json"
+        path.write_text("old")
+        with self.assertRaises((KeelError, UnicodeError)):
+            write_text(path, "\ud83d")
+        self.assertEqual(path.read_text(), "old")
+        self.assertEqual(self.stray_temp_files(), [])
 
     def test_user_settings_survive_and_keel_adds_its_own(self) -> None:
         original = self.put(CLAUDE, USER_CLAUDE)

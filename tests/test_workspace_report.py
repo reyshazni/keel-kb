@@ -3,6 +3,9 @@
 import contextlib
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -107,6 +110,37 @@ class WorkspaceReportTest(unittest.TestCase):
         self.assertEqual(self.run_keel("workspace", "--check")[0], 0)
         self.agents.write_text(f"{BEGIN}\nnever closed\n")
         self.assertEqual(self.run_keel("workspace", "--check")[0], 1)
+
+    def stale_block_after_a_non_utf8_byte(self) -> bytes:
+        """Set up the workspace, then put a raw 0xE9 line and a stale block line in AGENTS.md."""
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        begin = BEGIN.encode() + b"\n"
+        data = b"caf\xe9 rule\n" + self.agents.read_bytes().replace(begin, begin + b"stale\n", 1)
+        self.agents.write_bytes(data)
+        return data
+
+    def run_utf8(self, *argv: str) -> subprocess.CompletedProcess[bytes]:
+        """Run keel in a real process whose stdout is strict UTF-8, as a terminal or a pipe is."""
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8:strict"}
+        cmd = [sys.executable, "-m", "keel", "-C", str(self.kb_home), *argv]
+        return subprocess.run(cmd, env=env, capture_output=True, check=False)
+
+    def test_upgrade_prints_a_diff_that_holds_a_non_utf8_byte_and_keeps_the_byte(self) -> None:
+        self.stale_block_after_a_non_utf8_byte()
+        done = self.run_utf8("upgrade")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn(b"error", done.stderr.lower())
+        self.assertIn(b"stale", done.stdout)
+        self.assertTrue(self.agents.read_bytes().startswith(b"caf\xe9 rule\n"))
+        self.assertNotIn(b"stale", self.agents.read_bytes())
+
+    def test_check_diff_prints_a_diff_that_holds_a_non_utf8_byte(self) -> None:
+        data = self.stale_block_after_a_non_utf8_byte()
+        done = self.run_utf8("workspace", "--check", "--diff")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertEqual(done.stderr, b"")
+        self.assertIn(b"stale", done.stdout)
+        self.assertEqual(self.agents.read_bytes(), data)
 
 
 if __name__ == "__main__":

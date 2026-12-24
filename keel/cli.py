@@ -704,10 +704,15 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def _printable(text: str) -> str:
+    """Show a byte that is not UTF-8 as an escape, so printing cannot fail. Never use it to write."""
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def _diff(change: project.Change) -> str:
     if not change.new:
         return f"removed: {change.path}"
-    return change.diff() or f"new file: {change.path}"
+    return _printable(change.diff()) or f"new file: {change.path}"
 
 
 def _workspace(kb: Kb, args: argparse.Namespace) -> int:

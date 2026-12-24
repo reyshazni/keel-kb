@@ -49,10 +49,21 @@ def _template(kb: Kb, agent: Agent, name: str | None = None) -> dict[str, Any]:
     return template
 
 
+def _dump(tree: dict[str, Any]) -> str:
+    """Return the JSON text, with text as it is unless that cannot be UTF-8, else as escapes."""
+    text = json.dumps(tree, indent=2, ensure_ascii=False) + "\n"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(tree, indent=2) + "\n"
+    return text
+
+
 def _parse(rel: str, text: str) -> dict[str, Any] | None:
     if not text.strip():
         return None
     try:
+        text.encode("utf-8")  # a raw byte that is not UTF-8 is not JSON, whatever json.loads says
         data = json.loads(text)
     except ValueError as err:
         msg = f"{rel} is not valid JSON, so keel cannot merge into it. Fix it, then run keel again"
@@ -109,9 +120,7 @@ def _removal_plan(kb: Kb, root: Path, record: Record, plan: Plan) -> None:
             if tree != user:  # a file that keel takes nothing out of stays as it is, byte for byte
                 # A linked file stays, so it holds an empty object instead of being deleted.
                 linked = (root / rel).is_symlink()
-                new = (
-                    json.dumps(tree, indent=2, ensure_ascii=False) + "\n" if tree or linked else ""
-                )
+                new = _dump(tree) if tree or linked else ""
                 backup = keeps and record.legacy and rel not in record.touched
                 plan.changes.append(Change(rel, old, new, backup=backup))
         record.added.pop(rel, None)
@@ -137,7 +146,7 @@ def settings_plan(kb: Kb, root: Path, record: Record) -> Plan:
         record.added[rel] = added
         if tree != user:
             first = keeps and rel not in record.touched
-            new = json.dumps(tree, indent=2, ensure_ascii=False) + "\n"
+            new = _dump(tree)
             plan.changes.append(Change(rel, old, new, backup=first))
             if first:
                 record.touched.append(rel)
