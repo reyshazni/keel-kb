@@ -12,7 +12,7 @@ from keel.connectors import connector_problems
 from keel.db import has_duckdb
 from keel.fts import SearchIndex
 from keel.kb import Kb
-from keel.search import search
+from keel.search import search, search_many
 from keel.text import fold, tokenize
 from tests.test_cli import HAS_DB, run, run_in, run_main
 
@@ -79,6 +79,14 @@ class SearchEdgeTest(TempKb):
         self.assertEqual(search(kb, "refund " * 50 + "receipt")[0].score, once)
         for query in ("???", "... --", "//"):
             self.assertEqual(search(kb, query), [], query)
+
+    def test_notes_without_an_id_stay_apart(self) -> None:
+        for word in ("apples", "pears"):
+            path = self.home / "kb" / "docs" / f"{word}.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"# {word}\n\nAll about {word}.\n")
+        hits = search_many(Kb.load(self.home), ["apples", "pears"])
+        self.assertEqual([h.path for h in hits], ["kb/docs/apples.md", "kb/docs/pears.md"])
 
     def test_glossary_with_bad_bytes_still_reads(self) -> None:
         glossary = self.home / "kb" / "glossary.md"
