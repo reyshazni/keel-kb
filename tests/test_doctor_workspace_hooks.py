@@ -50,6 +50,7 @@ class DoctorWorkspaceHooksTest(unittest.TestCase):
         self.root = Path(tmp.name) / "payments-team"
         self.kb = self.root / "team-kb"
         keel("init", str(self.kb), "--mode", "local")
+        self.tmp = tmp.name
 
     def doctor(self) -> tuple[int, str]:
         return keel("-C", str(self.kb), "doctor")
@@ -108,6 +109,54 @@ class DoctorWorkspaceHooksTest(unittest.TestCase):
         self.assertIn("not set up", out)
         self.assertNotIn("[✗]", out)
         self.assertEqual(code, 0, out)
+
+    def shared_workspaces(self, *names: str, only_first: bool = False) -> list[Path]:
+        """Set up a workspace per KB name, then put the hooks of all of them in every file."""
+        kbs = []
+        for name in names:
+            kb = Path(self.tmp) / f"root-{name}" / name
+            keel("init", str(kb), "--mode", "local")
+            code, out = keel("-C", str(kb), "workspace")
+            self.assertEqual(code, 0, out)
+            kbs.append(kb)
+        for rel in USER:
+            trees = [json.loads((kb.parent / rel).read_text()) for kb in kbs]
+            for tree in trees[1:]:
+                if not only_first:
+                    groups(trees[0]).extend(groups(tree))
+            for kb in kbs:
+                (kb.parent / rel).write_text(json.dumps(trees[0]))
+        return kbs
+
+    def doctor_in(self, kb: Path) -> tuple[int, str]:
+        return keel("-C", str(kb), "doctor")
+
+    def test_two_workspaces_sharing_a_file_each_run_their_own_hook(self) -> None:
+        for kb in self.shared_workspaces("a-kb", "b-kb"):
+            _, out = self.doctor_in(kb)
+            for agent in ("claude", "codex", "antigravity"):
+                self.assertIn(f"[✓] hooks     {agent}: {BLOCKS}", out, kb.name)
+
+    def test_a_file_with_only_another_kbs_hook_fails_for_this_kb(self) -> None:
+        _, kb_b = self.shared_workspaces("a-kb", "b-kb", only_first=True)
+        code, out = self.doctor_in(kb_b)
+        self.assertEqual(code, 1, out)
+        for agent in ("claude", "codex", "antigravity"):
+            self.assertRegex(
+                out, rf"\[✗\] hooks\s+{agent}: no keel hook in workspace .*   fix: keel workspace"
+            )
+
+    def test_a_kb_name_that_ends_with_another_name_runs_its_own_hook(self) -> None:
+        for kb in self.shared_workspaces("team-kb", "kb"):
+            _, out = self.doctor_in(kb)
+            for agent in ("claude", "codex", "antigravity"):
+                self.assertIn(f"[✓] hooks     {agent}: {BLOCKS}", out, kb.name)
+
+    def test_a_short_kb_name_does_not_pick_the_hook_of_a_longer_one(self) -> None:
+        _, kb_short = self.shared_workspaces("team-kb", "kb", only_first=True)
+        code, out = self.doctor_in(kb_short)
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"\[✗\] hooks\s+claude: no keel hook in workspace ")
 
 
 if __name__ == "__main__":

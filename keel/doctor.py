@@ -281,6 +281,12 @@ def _keel_commands(node: object) -> list[str]:
     return []
 
 
+def _own_commands(tree: object, kb: Kb, *, workspace: bool) -> list[str]:
+    """Return keel's hook commands that name this KB: a workspace file can hold several KBs."""
+    own = f" -C {kb.home.name} {KEEL_HOOK}" if workspace else KEEL_HOOK  # the space ends a name
+    return [c for c in _keel_commands(tree) if c.endswith(own)]
+
+
 def _hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
     _probe(report, kb, agent, kb.home)
 
@@ -302,7 +308,7 @@ def _probe(report: Report, kb: Kb, agent: Agent, base: Path, *, workspace: bool 
         tree = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
         tree = None
-    commands = [c for c in _keel_commands(tree) if c.endswith(KEEL_HOOK)]
+    commands = _own_commands(tree, kb, workspace=workspace)
     if not commands:
         report.check("fail", "hooks", f"{name}: no keel hook in {where}{agent.hook_file}", fix)
         return
