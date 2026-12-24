@@ -6,24 +6,58 @@ from keel.errors import KeelError
 
 BEGIN = "<!-- BEGIN:keel -->"
 END = "<!-- END:keel -->"
-_FENCE = re.compile(r"^ {0,3}(```|~~~)")
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_LINE = re.compile(r"[^\r\n]*(?:\r\n|\n|\r|$)")
+
+
+def _lines(text: str) -> list[str]:
+    """Split on CR, LF, and CRLF only. str.splitlines also splits on U+2028 and others."""
+    return [m.group() for m in _LINE.finditer(text) if m.group()]
+
+
+def _marker(line: str) -> str:
+    return line.strip("\r\n").strip(" \t")
+
+
+def _fence_after(fence: str, line: str) -> str:
+    """Return the open fence once line is read: "" when none is open."""
+    found = _FENCE.match(line)
+    if not found:
+        return fence
+    mark, rest = found[1], line[found.end() :]
+    if fence:
+        closes = mark[0] == fence[0] and len(mark) >= len(fence) and not rest.strip()
+        return "" if closes else fence
+    return "" if mark[0] == "`" and "`" in rest else mark
+
+
+def _scan(text: str) -> tuple[list[int], list[int], str]:
+    """Return where BEGIN lines start, where END lines end, and the fence left open."""
+    begins, ends, fence, offset = [], [], "", 0
+    for i, line in enumerate(_lines(text)):
+        was_fenced = fence
+        fence = _fence_after(fence, line)
+        mark = _marker(line.removeprefix("\ufeff") if i == 0 else line)
+        if not was_fenced and not fence:
+            if mark == BEGIN:
+                begins.append(offset + (1 if i == 0 and line.startswith("\ufeff") else 0))
+            elif mark == END:
+                ends.append(offset + len(line))
+        offset += len(line)
+    return begins, ends, fence
 
 
 def find_block(text: str, name: str) -> tuple[int, int] | None:
     """Return the span of the block, from its first marker line to the end of its last one.
 
-    A marker counts only alone on its line and outside a fenced code block. One marker
-    missing, or two blocks, raises KeelError naming the file.
+    A marker counts only alone on its line (spaces and tabs aside) and outside a fenced code
+    block. One marker missing, two blocks, or a fence never closed raises KeelError naming
+    the file: a block added after such a fence would sit inside it and never be found again.
     """
-    begins, ends, fenced, offset = [], [], False, 0
-    for line in text.splitlines(keepends=True):
-        if _FENCE.match(line):
-            fenced = not fenced
-        elif not fenced and line.strip() == BEGIN:
-            begins.append(offset)
-        elif not fenced and line.strip() == END:
-            ends.append(offset + len(line))
-        offset += len(line)
+    begins, ends, fence = _scan(text)
+    if fence:
+        msg = f"{name} has a code fence that is never closed: close it, then run keel again"
+        raise KeelError(msg)
     if not begins and not ends:
         return None
     if len(begins) != 1 or len(ends) != 1 or ends[0] <= begins[0]:
@@ -33,7 +67,9 @@ def find_block(text: str, name: str) -> tuple[int, int] | None:
 
 
 def _eol(text: str) -> str:
-    return "\r\n" if "\r\n" in text else "\n"
+    """Return the first line ending in the text, LF when it has none."""
+    found = re.search(r"\r\n|\n|\r", text)
+    return found[0] if found else "\n"
 
 
 def put_block(text: str, body: str, name: str) -> str:
@@ -63,5 +99,5 @@ def block_body(text: str, name: str) -> str | None:
     span = find_block(text, name)
     if not span:
         return None
-    inner = "".join(text[span[0] : span[1]].splitlines(keepends=True)[1:-1])
+    inner = "".join(_lines(text[span[0] : span[1]])[1:-1])
     return inner.replace("\r\n", "\n").removesuffix("\n")
