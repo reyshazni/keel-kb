@@ -8,6 +8,7 @@ from threading import Thread
 from urllib.request import ProxyHandler, build_opener
 
 from keel import graph, graph_view
+from keel.connectors import connector_problems
 from keel.db import has_duckdb
 from keel.fts import SearchIndex
 from keel.kb import Kb
@@ -266,6 +267,10 @@ class LintEdgeTest(TempKb):
         self.note("ops-date", "Body.", extra="review_by: 2026-02-30\n")
         self.assertIn("review_by 2026-02-30 must be a real date", self.lint())
         self.assertEqual(self.keel("stale")[0], 0)
+
+    def test_an_impossible_verify_date_is_an_error(self) -> None:
+        errors, _ = connector_problems({"tool": "jira", "last_verified": "2026-02-30"}, "")
+        self.assertIn("last_verified must be a real YYYY-MM-DD date", errors)
 
     def test_links_in_code_are_ignored_and_odd_links_checked(self) -> None:
         self.note("ops-b", "B.")

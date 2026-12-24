@@ -1,12 +1,11 @@
 """Metric notes: one defined query per business number, run for a period."""
 
-import contextlib
 import datetime as dt
 import re
 from dataclasses import dataclass
 
 from keel.errors import KeelError
-from keel.kb import DATE, Doc, Kb
+from keel.kb import Doc, Kb, parse_date
 from keel.search import expand_terms
 from keel.text import fold
 
@@ -57,11 +56,11 @@ def _names_every_term(doc: Doc, groups: list[list[str]]) -> bool:
 
 def check_date(value: str) -> dt.date:
     """Refuse anything but a real YYYY-MM-DD date, so a period value cannot carry SQL."""
-    if DATE.match(value):
-        with contextlib.suppress(ValueError):
-            return dt.date.fromisoformat(value)
-    msg = f"dates must be YYYY-MM-DD, got '{value}'"
-    raise KeelError(msg)
+    day = parse_date(value)
+    if day is None:
+        msg = f"dates must be YYYY-MM-DD, got '{value}'"
+        raise KeelError(msg)
+    return day
 
 
 def check_period(start: str | None, end: str | None) -> None:

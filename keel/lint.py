@@ -1,8 +1,6 @@
 """KB checks: frontmatter, references, links, metrics, connectors, raw immutability, and PII."""
 
-import contextlib
 import csv
-import datetime as dt
 import os
 import re
 from collections import Counter
@@ -16,7 +14,7 @@ from keel.connectors import connector_problems, is_connector
 from keel.frontmatter import Meta
 from keel.graph import RELATIONS, WIKILINK
 from keel.ingest import sha256
-from keel.kb import CLASSIFICATIONS, DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, today
+from keel.kb import CLASSIFICATIONS, DATE, EXTERNAL_SOURCE, PINNED_REPO, Doc, Kb, parse_date, today
 from keel.metrics import ENGINES, metric_query
 from keel.pii import KEYCHAIN_HINT, Level
 from keel.text import conflict_marker_lines
@@ -236,25 +234,17 @@ def _check_metric(ctx: _Context) -> Iterator[Issue]:
         yield "error", "keel-sql metric query must filter on {start} and {end}"
 
 
-def _date(value: str) -> dt.date | None:
-    """Return the day a YYYY-MM-DD value names, or None when it is not a real day."""
-    if DATE.match(value):
-        with contextlib.suppress(ValueError):
-            return dt.date.fromisoformat(value)
-    return None
-
-
 def _check_date_format(ctx: _Context) -> Iterator[Issue]:
     for key in ("last_reviewed", "review_by"):
         value = ctx.doc.field(key)
         if value and not DATE.match(value):
             yield "error", f"{key} must be YYYY-MM-DD"
-        elif value and _date(value) is None:
+        elif value and parse_date(value) is None:
             yield "error", f"{key} {value} must be a real date"
 
 
 def _check_review_due(ctx: _Context) -> Iterator[Issue]:
-    review_by = _date(ctx.doc.field("review_by"))
+    review_by = parse_date(ctx.doc.field("review_by"))
     if review_by and review_by < today() and ctx.doc.status == "active":
         yield "warn", f"STALE, review_by {review_by} passed (owner: {ctx.doc.field('owner')})"
 
@@ -520,7 +510,7 @@ def stale(kb: Kb, within_days: int) -> list[tuple[int, str, str, str]]:
     """(days left, owner, id, path) for active docs due for review within the window."""
     rows = []
     for doc in kb.docs():
-        review_by = _date(doc.field("review_by"))
+        review_by = parse_date(doc.field("review_by"))
         if doc.status == "active" and review_by:
             days = (review_by - today()).days
             if days <= within_days:

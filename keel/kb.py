@@ -1,5 +1,6 @@
 """The knowledge base on disk: keel.yaml, paths, docs, and the glossary."""
 
+import contextlib
 import datetime as dt
 import getpass
 import json
@@ -76,6 +77,14 @@ def plain_value(text: str) -> str:
 
 def today() -> dt.date:
     return dt.datetime.now(dt.UTC).astimezone().date()
+
+
+def parse_date(value: str) -> dt.date | None:
+    """Return the day a YYYY-MM-DD value names, or None when it is not a real day."""
+    if DATE.match(value):
+        with contextlib.suppress(ValueError):
+            return dt.date.fromisoformat(value)
+    return None
 
 
 def _text(raw: Meta, key: str, default: str) -> str:
