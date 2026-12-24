@@ -7,7 +7,7 @@ from keel.errors import KeelError
 
 BEGIN = "<!-- BEGIN:keel -->"
 END = "<!-- END:keel -->"
-_OPEN = re.compile(r"^ {0,3}((?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}|~{3,})")
+_OPEN = re.compile(r"^ {0,3}((?:(?:[-*+]|\d{1,9}[.)])[ \t]+)+)?(`{3,}|~{3,})")
 _CLOSE = re.compile(r"^( *)(`{3,}|~{3,})[ \t]*$")
 _LINE = re.compile(r"[^\r\n]*(?:\r\n|\n|\r|$)")
 
@@ -43,9 +43,9 @@ def _walk(text: str) -> Iterator[tuple[int, str, bool, _Fence | None]]:
     """Yield (offset, line, outside, fence open after the line); outside is false on fence lines."""
     fence, offset = None, 0
     for line in _lines(text):
+        if fence and fence[2] and _item_ended(fence[2], line):
+            fence = None  # The list item ended: read the line as text.
         after = _fence_after(fence, line)
-        if fence and fence[2] and after and _item_ended(fence[2], line):
-            fence, after = None, _fence_after(None, line)  # The list item ended: read it as text.
         yield offset, line, not fence and not after, after
         fence, offset = after, offset + len(line)
 

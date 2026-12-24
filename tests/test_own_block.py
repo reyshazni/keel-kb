@@ -161,6 +161,23 @@ class BlockTest(unittest.TestCase):
         self.assertIsNone(find_block(text, NAME))
         self.assertEqual(strip_block(put_block(text, "y", NAME), NAME), text)
 
+    def test_an_unindented_fence_line_ends_the_item_and_opens_a_new_fence(self) -> None:
+        for fence in ("```", "~~~"):
+            text = f"- {fence}sh\n  make\n{fence}\n"
+            with self.subTest(fence=fence):
+                with self.assertRaises(KeelError):
+                    put_block(text, "x", NAME)
+                self.assertIsNone(find_block(f"{text}{BEGIN}\nx\n{END}\n{fence}\n", NAME))
+        self.assertIsNone(find_block(f"\n* ~~~\n~~~\n{BEGIN}\nx\n{END}\n", NAME))
+        with self.assertRaises(KeelError):
+            put_block("-\t```\n```\n", "x", NAME)
+
+    def test_a_closer_at_the_item_content_indent_still_closes_the_item_fence(self) -> None:
+        for closer in ("  ```", "     ```"):
+            text = f"- ```sh\n  make\n{closer}\n"
+            with self.subTest(closer=closer):
+                self.assertEqual(put_block(text, "x", NAME), f"{text}\n{BEGIN}\nx\n{END}\n")
+
     def test_a_fence_outside_a_list_indented_three_is_not_closed_by_five_spaces(self) -> None:
         for fence in ("```", "~~~"):
             text = f"   {fence}md\n     {fence}\n{BEGIN}\nx\n{END}\n   {fence}\n"
