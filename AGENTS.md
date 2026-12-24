@@ -7,6 +7,7 @@ This repo builds keel, the CLI and Python package `keel-kb`. It is the toolkit, 
 | Path | What it holds |
 |---|---|
 | `keel/` | The package. `cli.py` parses, prints, and sets exit codes. Feature modules return data and raise `KeelError`. Core: `kb.py`, `frontmatter.py`, `text.py`, `pii.py` |
+| `keel/own/`, `keel/wsplan/` | What keel owns inside the user's own files: the marked block, the backup, and the record (`own/`). The plan of what one `keel workspace` run will change, worked out before it writes (`wsplan/`) |
 | `keel/assets/` | Files `keel init` writes into a KB. All are managed, so `keel upgrade` replaces them in every KB, except `README.md`, `AGENTS.local.md`, `keel.yaml`, and `glossary.md` (written once), and `gitignore` and `gitattributes` (lines merged in) |
 | `keel/templates/`, `keel/pii/`, `keel/hints/` | Doc templates, masking packs, connector probe hints |
 | `examples/acme-kb/` | The demo KB, a real KB folder. The wheel ships it for `keel init --demo` |
@@ -32,6 +33,15 @@ After a change to agent files, hooks, or `keel init`, run the local agent check.
 .venv/bin/python3 -m tests.agents_e2e --no-live          # install, init, lint, and hook checks only
 .venv/bin/python3 -m tests.agents_e2e --agents codex --keep
 ```
+
+Two more live checks use the `claude` CLI and call its model. Each one makes its own temp folder. Run them after a change to how keel keeps the user's agent files.
+
+```sh
+.venv/bin/python3 -m tests.loading_e2e [--control]       # Claude Code still follows a workspace AGENTS.md rule. Needs claude
+.venv/bin/python3 -m tests.conflict_e2e --runs 10        # the agent asks the user when a user rule conflicts with a keel rule. Needs uv, git, claude
+```
+
+Add `--control` to run the same check without the part under test. Add `--keep` to keep the temp folder.
 
 The code standard lives in `pyproject.toml`. A hook runs it after each edit to a `.py` file and reports what to fix.
 
