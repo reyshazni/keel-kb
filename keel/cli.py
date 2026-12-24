@@ -30,6 +30,7 @@ from keel.scaffold import new_doc
 from keel.search import Hit, search_many
 from keel.sync import sync, sync_abort, sync_continue
 from keel.text import fold
+from keel.wsplan.checks import findings
 
 Command = Callable[[Kb, argparse.Namespace], int]
 Standalone = Callable[[argparse.Namespace], int]
@@ -685,10 +686,11 @@ def _upgrade(kb: Kb, args: argparse.Namespace) -> int:
     changes = project.upgrade(kb, check=args.check)
     if set_up:
         run = workspace.workspace(kb, check=args.check)
-        changes += [project.Change(f"../{c.path}", c.old, c.new) for c in run.changes]
-        for note in run.notes:
-            ui.info(note)
+        changes += [project.Change(f"../{c.path}", c.old, c.new, c.backup) for c in run.changes]
+        _report(kb, run)
     for change in changes:
+        if args.check and change.backup:
+            print(f"{_kind(change)}: {change.path}")
         print(_diff(change))
     if not changes:
         print(f"Files keel manages are current for keel {__version__}.")
@@ -716,8 +718,7 @@ def _workspace(kb: Kb, args: argparse.Namespace) -> int:
         ui.warn(f"skipped {line}")
     for name in run.cloned:
         ui.ok(f"cloned {name}")
-    for note in run.notes:
-        ui.info(note)
+    _report(kb, run)
     if args.check:
         return _workspace_check(root, changes, diff=args.diff)
     ui.ok(f"workspace ready: {root}", f"{len(changes)} files written")
@@ -725,6 +726,18 @@ def _workspace(kb: Kb, args: argparse.Namespace) -> int:
     alternatives = f" (or {', or '.join(others)})" if others else ""
     ui.info(f"Start your agent in {root}: cd {root} && {first}{alternatives}")
     return 0
+
+
+def _report(kb: Kb, run: workspace.Run) -> None:
+    """Print each backup keel made, each note for the user, and each problem in the workspace."""
+    for path in run.backups:
+        ui.info(f"backup made: {path}")
+    for note in run.notes:
+        ui.info(note)
+    # A block that is missing or changed is a change in the list already, and the run fixes it.
+    for text, fix in findings(kb):
+        if not fix:
+            ui.warn(text)
 
 
 def _workspace_check(root: Path, changes: list[project.Change], *, diff: bool) -> int:
@@ -739,6 +752,8 @@ def _workspace_check(root: Path, changes: list[project.Change], *, diff: bool) -
 def _kind(change: project.Change) -> str:
     if not change.new:
         return "removed"
+    if change.backup:
+        return "change (backup would be made)"
     return "change" if change.old else "new"
 
 
