@@ -1,8 +1,7 @@
-"""Checks that keel workspace gives CLAUDE.md one block and keeps how Claude Code loads the rules."""
+"""Checks that keel workspace gives CLAUDE.md one block and keeps the loading decision."""
 
 import contextlib
 import io
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
