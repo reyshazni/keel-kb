@@ -183,7 +183,7 @@ A domain is a folder under `kb/docs/` and the value of the `domain` field.
 - List them in `domains:` so lint rejects a typo.
 - Never nest domains.
 
-An import gives domains by the wiki's folders, which are often doc types. To move docs to a domain by owner, run `keel move`. Ids stay the same, so no link breaks, and keel rebuilds the indexes:
+An import gives domains by the wiki's folders, which are often doc types. To move docs to a domain by owner, run `keel move`. Ids stay the same, so `[[id]]` links still work, and keel rebuilds the indexes. A relative Markdown link to or from a moved doc can break. Run `keel lint` after the move to find it:
 
 ```sh
 keel move payments-api ledger --domain payments
