@@ -5,10 +5,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from keel.errors import KeelError
-from keel.own.block import strip_block
+from keel.own.block import strip_block, unfenced_lines
 from keel.own.safeio import read_text
 
-_FENCE = re.compile(r"^ {0,3}(```|~~~)")
 _IMPORT = re.compile(r"(?<!\S)@(\./)?AGENTS\.md(?!\S)")
 _NOTICE = (
     "Claude Code does not read AGENTS.md here, because another Claude file hides it. "
@@ -26,10 +25,7 @@ class Facts:
 
 
 def _mine(path: Path) -> str:
-    """Return the user's text in the file: everything outside keel's block.
-
-    Reading never fails on content. When the block cannot be parsed, all the text is the user's.
-    """
+    """Return the user's text: all but keel's block, and all of it when the block is broken."""
     text = read_text(path)
     try:
         return strip_block(text, path.name)
@@ -38,13 +34,7 @@ def _mine(path: Path) -> str:
 
 
 def _imports(text: str) -> bool:
-    fenced = False
-    for line in text.splitlines():
-        if _FENCE.match(line):
-            fenced = not fenced
-        elif not fenced and _IMPORT.search(line):
-            return True
-    return False
+    return any(_IMPORT.search(line) for line in unfenced_lines(text))
 
 
 def probe(root: Path, ceiling: Path | None = None) -> Facts:

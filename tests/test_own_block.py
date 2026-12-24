@@ -106,6 +106,35 @@ class BlockTest(unittest.TestCase):
         text = f"```\ncode\n   ```\n{BLOCK}"
         self.assertEqual(find_block(text, NAME), (len("```\ncode\n   ```\n"), len(text)))
 
+    def test_a_fence_opened_on_a_list_item_line_closes(self) -> None:
+        for item, fence in (("1.", "```"), ("-", "```"), ("*", "```"), ("+", "```"), ("-", "~~~")):
+            text = f"{item} {fence}sh\n   npm test\n   {fence}\n"
+            with self.subTest(text=text):
+                self.assertIsNone(find_block(text, NAME))
+                out = put_block(text, "x", NAME)
+                self.assertEqual(out, f"{text}\n{BEGIN}\nx\n{END}\n")
+                self.assertEqual(strip_block(out, NAME), text)
+
+    def test_a_block_below_a_list_item_fence_is_found(self) -> None:
+        head = "1. ```sh\n   npm test\n   ```\n"
+        text = f"{head}{BLOCK}"
+        self.assertEqual(find_block(text, NAME), (len(head), len(text)))
+
+    def test_a_marker_inside_a_fence_a_list_item_opens_is_not_a_block(self) -> None:
+        text = f"- ```sh\n  {BEGIN}\n  x\n  {END}\n  ```\n"
+        self.assertIsNone(find_block(text, NAME))
+        self.assertEqual(strip_block(put_block(text, "y", NAME), NAME), text)
+
+    def test_a_list_item_line_inside_an_open_fence_does_not_close_it(self) -> None:
+        text = f"````\n- ```sh\n{BEGIN}\nx\n{END}\n````\n"
+        self.assertIsNone(find_block(text, NAME))
+
+    def test_a_fence_a_list_item_opens_and_never_closes_raises_on_put(self) -> None:
+        for text in ("1. ```sh\n   npm test\n", f"- ~~~\n  {BEGIN}\n"):
+            with self.assertRaises(KeelError, msg=repr(text)) as caught:
+                put_block(text, "x", NAME)
+            self.assertIn(NAME, str(caught.exception))
+
     def test_a_marker_with_spaces_or_tabs_around_it_counts(self) -> None:
         text = f"x\n  {BEGIN} \t\nbody\n\t{END}  \n"
         self.assertEqual(find_block(text, NAME), (2, len(text)))

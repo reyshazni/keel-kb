@@ -110,6 +110,18 @@ class LoadingTest(unittest.TestCase):
         self.assertFalse(facts.imports)
         self.assertEqual(got, ("own", None))
 
+    def test_import_inside_a_longer_fence_that_holds_a_shorter_one_is_not_an_import(self) -> None:
+        self.put("home/ws/AGENTS.md")
+        self.put("home/ws/CLAUDE.md", "````\n```\n@AGENTS.md\n```\n````\n")
+        facts, got = self.run_probe()
+        self.assertFalse(facts.imports)
+        self.assertEqual(got, ("own", None))
+
+    def test_import_inside_a_fence_a_list_item_opens_is_not_an_import(self) -> None:
+        self.put("home/ws/AGENTS.md")
+        self.put("home/ws/CLAUDE.md", "1. ```sh\n   @AGENTS.md\n   ```\n")
+        self.assertFalse(self.run_probe()[0].imports)
+
     def test_links_between_the_two_files_are_own(self) -> None:
         for src, dst in (("AGENTS.md", "CLAUDE.md"), ("CLAUDE.md", "AGENTS.md")):
             with self.subTest(link=f"{dst} -> {src}"):

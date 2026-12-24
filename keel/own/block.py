@@ -1,12 +1,14 @@
 """The block keel owns in a user's Markdown file. Every other byte is the user's."""
 
 import re
+from collections.abc import Iterator
 
 from keel.errors import KeelError
 
 BEGIN = "<!-- BEGIN:keel -->"
 END = "<!-- END:keel -->"
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_OPEN = re.compile(r"^ {0,3}((?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}|~{3,})")
+_CLOSE = re.compile(r"^( *)(`{3,}|~{3,})[ \t]*$")
 _LINE = re.compile(r"[^\r\n]*(?:\r\n|\n|\r|$)")
 
 
@@ -19,41 +21,48 @@ def _marker(line: str) -> str:
     return line.strip("\r\n").strip(" \t")
 
 
-def _fence_after(fence: str, line: str) -> str:
-    """Return the open fence once line is read: "" when none is open."""
-    found = _FENCE.match(line)
-    if not found:
-        return fence
-    mark, rest = found[1], line[found.end() :]
+def _fence_after(fence: tuple[str, int] | None, line: str) -> tuple[str, int] | None:
+    """Return the open fence (mark, widest closing indent) once line is read, None if none is."""
     if fence:
-        closes = mark[0] == fence[0] and len(mark) >= len(fence) and not rest.strip()
-        return "" if closes else fence
-    return "" if mark[0] == "`" and "`" in rest else mark
+        found = _CLOSE.match(line.rstrip("\r\n"))
+        if not found or found[2][0] != fence[0][0] or len(found[2]) < len(fence[0]):
+            return fence
+        return None if len(found[1]) <= fence[1] else fence
+    found = _OPEN.match(line)
+    if not found or (found[2][0] == "`" and "`" in line[found.end() :]):
+        return None
+    return found[2], 3 + len(found[0]) - len(found[2])
 
 
-def _scan(text: str) -> tuple[list[int], list[int], str]:
-    """Return where BEGIN lines start, where END lines end, and the fence left open."""
-    begins, ends, fence, offset = [], [], "", 0
-    for i, line in enumerate(_lines(text)):
+def _walk(text: str) -> Iterator[tuple[int, str, bool, tuple[str, int] | None]]:
+    """Yield (offset, line, outside, fence open after the line); outside is false on fence lines."""
+    fence, offset = None, 0
+    for line in _lines(text):
         was_fenced = fence
         fence = _fence_after(fence, line)
-        mark = _marker(line.removeprefix("\ufeff") if i == 0 else line)
-        if not was_fenced and not fence:
-            if mark == BEGIN:
-                begins.append(offset + (1 if i == 0 and line.startswith("\ufeff") else 0))
-            elif mark == END:
-                ends.append(offset + len(line))
+        yield offset, line, not was_fenced and not fence, fence
         offset += len(line)
-    return begins, ends, fence
+
+
+def unfenced_lines(text: str) -> list[str]:
+    """Return the lines outside every fenced code block, fence lines excluded."""
+    return [line for _, line, outside, _ in _walk(text) if outside]
+
+
+def _scan(text: str) -> tuple[list[int], list[int], bool]:
+    """Return where BEGIN lines start, where END lines end, and whether a fence is left open."""
+    begins, ends, rows = [], [], list(_walk(text))
+    for offset, line, outside, _ in rows:
+        mark = _marker(line.removeprefix("\ufeff") if offset == 0 else line)
+        if outside and mark == BEGIN:
+            begins.append(offset + (1 if offset == 0 and line.startswith("\ufeff") else 0))
+        elif outside and mark == END:
+            ends.append(offset + len(line))
+    return begins, ends, bool(rows) and rows[-1][3] is not None
 
 
 def find_block(text: str, name: str) -> tuple[int, int] | None:
-    """Return the span of the block, from its first marker line to the end of its last one.
-
-    A marker counts only alone on its line (spaces and tabs aside) and outside a fenced code
-    block. One marker missing or two blocks raises KeelError naming the file. A fence never
-    closed hides what it holds, so a block before it is found and the text after it is not.
-    """
+    """Return the span of the first marker line to the end of the last, None without a block."""
     begins, ends, _ = _scan(text)
     if not begins and not ends:
         return None
