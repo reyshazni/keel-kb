@@ -246,36 +246,29 @@ def _files(report: Report, kb: Kb) -> None:
 def _hooks(report: Report, kb: Kb) -> None:
     """Run each agent's configured hook command on a fake raw/ write: it must block."""
     for agent in agents_named(kb.config.agents):
-        _hook_blocks(report, kb, agent)
+        _probe(report, kb, agent, in_workspace=False)
         if workspace.is_set_up(kb):
-            _workspace_hook_blocks(report, kb, agent)
+            _probe(report, kb, agent, in_workspace=True)
         if agent.note:
             report.check("info", "hooks", f"{agent.name}: {agent.note}")
 
 
-def _own_commands(tree: object, kb: Kb, *, workspace: bool) -> list[str]:
+def _own_commands(tree: object, kb: Kb, *, in_workspace: bool) -> list[str]:
     """Return keel's hook commands that name this KB: a workspace file can hold several KBs."""
     commands = project.guard_commands(tree)
-    if not workspace:
+    if not in_workspace:
         return commands
     own = f" -C {kb.home.name} {project.GUARD_HOOK}"  # the space ends a name
     return [c for c in commands if c.endswith(own)]
 
 
-def _hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
-    _probe(report, kb, agent, kb.home)
-
-
-def _workspace_hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
-    _probe(report, kb, agent, kb.home.parent, workspace=True)
-
-
-def _probe(report: Report, kb: Kb, agent: Agent, base: Path, *, workspace: bool = False) -> None:
-    """Run keel's hook command from the hook file at `base` on a fake write to the KB's raw/."""
+def _probe(report: Report, kb: Kb, agent: Agent, *, in_workspace: bool) -> None:
+    """Run keel's hook command from the KB's or the workspace's hook file on a fake raw/ write."""
+    base = kb.home.parent if in_workspace else kb.home
     path = base / agent.hook_file
     name = agent.name
-    where = "workspace " if workspace else ""
-    fix = "keel workspace" if workspace else "keel upgrade"
+    where = "workspace " if in_workspace else ""
+    fix = "keel workspace" if in_workspace else "keel upgrade"
     if not path.is_file():
         report.check("fail", "hooks", f"{name}: {where}{agent.hook_file} is missing", fix)
         return
@@ -283,12 +276,12 @@ def _probe(report: Report, kb: Kb, agent: Agent, base: Path, *, workspace: bool 
         tree = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
         tree = None
-    commands = _own_commands(tree, kb, workspace=workspace)
+    commands = _own_commands(tree, kb, in_workspace=in_workspace)
     if not commands:
         report.check("fail", "hooks", f"{name}: no keel hook in {where}{agent.hook_file}", fix)
         return
     # The event names the KB from where the agent runs: a bare raw/ is outside it in a workspace.
-    probe = PROBE if not workspace else f"{kb.home.name}/{PROBE}"
+    probe = PROBE if not in_workspace else f"{kb.home.name}/{PROBE}"
     event = json.dumps(
         {**json.loads(json.dumps(agent.probe).replace(PROBE, probe)), "cwd": str(base)}
     )
@@ -298,7 +291,7 @@ def _probe(report: Report, kb: Kb, agent: Agent, base: Path, *, workspace: bool 
     if blocked and not (kb.raw / Path(PROBE).name).exists():
         text = (
             "the workspace hook blocks a write to the KB's raw/"
-            if workspace
+            if in_workspace
             else "the hook blocks a write to raw/"
         )
         report.check("ok", "hooks", f"{name}: {text}")
@@ -559,9 +552,9 @@ def _render(report: Report) -> str:
 def doctor(start: Path, folder: Path | None) -> tuple[str, bool]:
     """Run every check offline; return the redacted report and whether a problem was found."""
     report = Report()
-    guard = _guarded(report, "doctor")
-    guard(lambda: _environment(report))
-    guard(lambda: _install(report))
+    guarded = _guarded(report, "doctor")
+    guarded(lambda: _environment(report))
+    guarded(lambda: _install(report))
     kb = None
     try:
         kb = Kb.load(find_home(folder or start))
