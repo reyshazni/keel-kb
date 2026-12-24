@@ -15,8 +15,8 @@ from keel.own.safeio import read_text
 from keel.project import (
     Change,
     apply_changes,
+    file_changes,
     foreign_paths,
-    keel_wrote,
     managed_files,
     refuse_foreign,
 )
@@ -80,7 +80,7 @@ def plan(kb: Kb) -> tuple[Plan, Record]:
     settings = settings_plan(kb, root, record)
     result.changes += settings.changes
     result.notes += settings.notes
-    result.changes += _file_changes(kb)
+    result.changes += file_changes(root, workspace_files(kb), set(workspace_files(kb, AGENTS)))
     merged = {"AGENTS.md", "CLAUDE.md", *(a.hook_file for a in REGISTRY.values())}
     refuse_foreign(root, foreign_paths([c for c in result.changes if c.path not in merged]))
     return result, record
@@ -89,26 +89,6 @@ def plan(kb: Kb) -> tuple[Plan, Record]:
 def pending(kb: Kb) -> list[Change]:
     """Return workspace files that differ, and keel's files for agents no longer configured."""
     return plan(kb)[0].changes
-
-
-def _file_changes(kb: Kb) -> list[Change]:
-    """Return the files keel owns whole that differ, and files of agents no longer configured."""
-    root = kb.home.parent
-    files = workspace_files(kb)
-    changes = []
-    for rel, new in files.items():
-        old = _read(root / rel)
-        if old != new:
-            changes.append(Change(rel, old, new))
-    for rel in sorted(workspace_files(kb, AGENTS).keys() - files.keys()):
-        old = _read(root / rel)
-        if keel_wrote(old):
-            changes.append(Change(rel, old, ""))
-    return changes
-
-
-def _read(path: Path) -> str:
-    return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
 
 def set_up_for(root: Path) -> str | None:

@@ -98,13 +98,17 @@ def managed_files(mode: str, agents: tuple[str, ...] = AGENTS) -> dict[str, str]
 
 def pending_changes(home: Path, mode: str, agents: tuple[str, ...] = AGENTS) -> list[Change]:
     """Return managed files that differ, and keel's files for agents or CI no longer configured."""
-    files = managed_files(mode, agents)
+    return file_changes(home, managed_files(mode, agents), set(managed_files("git")))
+
+
+def file_changes(home: Path, files: dict[str, str], known: set[str]) -> list[Change]:
+    """Return the files that differ, and each other known path that still holds a file of keel's."""
     changes = []
     for rel, new in files.items():
         old = _read(home / rel)
         if old != new:
             changes.append(Change(rel, old, new))
-    for rel in managed_files("git").keys() - files.keys():
+    for rel in sorted(known - files.keys()):
         old = _read(home / rel)
         if keel_wrote(old):
             changes.append(Change(rel, old, ""))
