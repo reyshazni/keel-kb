@@ -3,13 +3,16 @@
 import contextlib
 import io
 import json
+import os
 import re
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
-from keel import cli, workspace
+from keel import cli, doctor, workspace
 from keel.kb import Kb
 from keel.own.block import block_body, strip_block
 from keel.own.record import RECORD, load_record, save_record
@@ -334,6 +337,106 @@ class RemovalTest(unittest.TestCase):
         }
         self.assertEqual(listed, changed)
         self.assertLessEqual({"CLAUDE.md", CLAUDE}, listed)
+
+    def share(self, md: str = "", settings: str = "") -> tuple[Path, Path, Path]:
+        """Link CLAUDE.md and the settings file of two workspaces to files outside both."""
+        outside = Path(self.tmp.name) / "shared-outside"
+        outside.mkdir()
+        md_target, settings_target = outside / "CLAUDE.md", outside / "settings.json"
+        md_target.write_text(md)
+        settings_target.write_text(settings)
+        other = Path(self.tmp.name) / "other-team"
+        other_kb = other / "other-kb"
+        keel("init", str(other_kb), "--mode", "local")
+        for root in (self.root, other):
+            (root / ".claude").mkdir(parents=True, exist_ok=True)
+            (root / "CLAUDE.md").symlink_to(md_target)
+            (root / CLAUDE).symlink_to(settings_target)
+        # The other workspace goes first, so its hook is the first keel hook in the shared file.
+        keel("-C", str(other_kb), "workspace")
+        self.run_keel("workspace")
+        return md_target, settings_target, other_kb
+
+    def link_notes(self, *targets: Path) -> list[str]:
+        """Return the notes of a run that name one of the targets."""
+        notes = workspace.plan(Kb.load(self.kb_home))[0].notes
+        return [n for n in notes if any(str(t.resolve()) in n for t in targets)]
+
+    def test_removing_claude_leaves_files_that_another_workspace_links_to(self) -> None:
+        md, settings, other_kb = self.share()
+        before = {p: p.read_bytes() for p in (md, settings)}
+        self.set_agents("codex", "antigravity")
+        self.assertEqual(len(self.link_notes(md, settings)), 2)
+        listed = {c.path for c in workspace.pending(Kb.load(self.kb_home))}
+        self.assertFalse({"CLAUDE.md", CLAUDE} & listed)
+        self.upgrade()
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+        self.assertTrue(self.claude_md.is_symlink())
+        self.assertTrue((self.root / CLAUDE).is_symlink())
+        self.assertEqual(len(self.link_notes(md, settings)), 2)  # a second run, the same notes
+        self.assertFalse(
+            {"CLAUDE.md", CLAUDE} & {c.path for c in workspace.pending(Kb.load(self.kb_home))}
+        )
+        self.upgrade()
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+        bin_dir = str(Path(sys.executable).parent)
+        with mock.patch.dict(os.environ, {"PATH": bin_dir + os.pathsep + os.environ["PATH"]}):
+            report, _ = doctor.doctor(other_kb, other_kb)
+        self.assertIn("claude: the workspace hook blocks", report)
+
+    def test_the_note_stops_when_the_user_removes_keels_part_by_hand(self) -> None:
+        md, settings, _ = self.share()
+        self.set_agents("codex", "antigravity")
+        self.upgrade()
+        md.write_text("")
+        settings.write_text("{}\n")
+        self.assertEqual(self.link_notes(md, settings), [])
+        self.upgrade()
+        self.assertEqual(self.link_notes(md, settings), [])
+        record = load_record(self.root)
+        assert record is not None
+        self.assertNotIn(CLAUDE, record.added)
+
+    def test_the_agent_added_back_and_removed_on_real_files_loses_keels_part(self) -> None:
+        md, settings, _ = self.share()
+        self.set_agents("codex", "antigravity")
+        self.upgrade()
+        self.set_agents("claude", "codex", "antigravity")
+        self.upgrade()
+        for rel, target in (("CLAUDE.md", md), (CLAUDE, settings)):
+            (self.root / rel).unlink()
+            (self.root / rel).write_text(target.read_text())
+        self.set_agents("codex", "antigravity")
+        self.upgrade()
+        self.assertFalse(self.claude_md.exists())
+        self.assertNotIn("keel -C team-kb hook", (self.root / CLAUDE).read_text())
+
+    def test_user_text_and_entries_in_the_shared_files_stay_byte_equal(self) -> None:
+        md, settings, _ = self.share("# Mine\n", json.dumps({"env": {"TEAM": "payments"}}))
+        before = {p: p.read_bytes() for p in (md, settings)}
+        self.assertEqual(len(self.remove_claude()), 0)
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+        self.assertEqual(len(self.link_notes(md, settings)), 2)
+
+    def test_a_1_4_0_workspace_with_shared_links_keeps_the_files_and_the_entries(self) -> None:
+        outside = Path(self.tmp.name) / "shared-outside"
+        outside.mkdir()
+        md, settings = outside / "CLAUDE.md", outside / "settings.json"
+        md.write_text(legacy_claude())
+        settings.write_text(json.dumps({**V14_CLAUDE, "env": {"TEAM": "payments"}}))
+        self.agents_md.write_text(legacy_agents())
+        self.claude_md.symlink_to(md)
+        (self.root / ".claude").mkdir()
+        (self.root / CLAUDE).symlink_to(settings)
+        before = {p: p.read_bytes() for p in (md, settings)}
+        self.set_agents("codex", "antigravity")
+        self.assertEqual(len(self.link_notes(md, settings)), 2)
+        self.upgrade()
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+        self.assertEqual(len(self.link_notes(settings)), 1)
+        record = load_record(self.root)
+        assert record is not None
+        self.assertTrue(record.added[CLAUDE])
 
 
 if __name__ == "__main__":

@@ -120,9 +120,26 @@ def md_plan(kb: Kb, root: Path, record: Record) -> Plan:
             )
         plan.notes += _outside_notes(root, rel)
     unread = [rel for rel in (AGENTS_MD, CLAUDE_MD) if rel not in wanted]
-    removals = [_removal(root, rel, record) for rel in unread if not _is_linked_twin(root, rel)]
-    plan.changes += [change for change in removals if change]
+    _plan_removals(root, [rel for rel in unread if not _is_linked_twin(root, rel)], record, plan)
     return plan
+
+
+def _plan_removals(root: Path, rels: list[str], record: Record, plan: Plan) -> None:
+    """Plan each removal, but leave a link to a file outside the workspace and say so."""
+    for rel in rels:
+        change = _removal(root, rel, record)
+        if change and (target := outside_link(root, rel)):
+            plan.notes.append(kept_note(rel, target, "block"))  # another workspace can use it
+        elif change:
+            plan.changes.append(change)
+
+
+def kept_note(rel: str, target: Path, what: str) -> str:
+    """Return the note for a file outside the workspace that keel leaves as it is."""
+    return (
+        f"{rel} is a link to {target}, outside this workspace. keel left its {what} there, "
+        "because other workspaces can use them. If none does, remove them by hand."
+    )
 
 
 def _outside_notes(root: Path, rel: str) -> list[str]:

@@ -13,6 +13,7 @@ from keel.own.record import Record
 from keel.own.safeio import read_text
 from keel.project import Change, managed_files, outside_link
 from keel.wsplan import Plan
+from keel.wsplan.markdown import kept_note
 
 HOOK = "keel hook pre-tool"  # the command in the KB asset, before it is pointed at the KB
 # Settings the guard keeps from the agent. AGENTS.md and CLAUDE.md are not here: both edit those.
@@ -110,14 +111,17 @@ def _removal_plan(kb: Kb, root: Path, record: Record, plan: Plan) -> None:
         owned, keeps = _owned(rel, record), bool(user)
         if record.legacy:
             owned, keeps = adopt(user or {}, _legacy_templates(kb, root, agent, old))
-        if user:
-            tree = unmerge_settings(user, owned)
-            if tree != user:  # a file that keel takes nothing out of stays as it is, byte for byte
-                # A linked file stays, so it holds an empty object instead of being deleted.
-                linked = (root / rel).is_symlink()
-                new = _dump(tree) if tree or linked else ""
-                backup = keeps and record.legacy and rel not in record.touched
-                plan.changes.append(Change(rel, old, new, backup=backup))
+        tree = unmerge_settings(user or {}, owned)
+        if user and tree != user and (target := outside_link(root, rel)):
+            record.added[rel] = owned  # another workspace can use the file: it and its entries stay
+            plan.notes.append(kept_note(rel, target, "entries"))
+            continue
+        if user and tree != user:  # a file that keel takes nothing out of stays as it is
+            # A linked file stays, so it holds an empty object instead of being deleted.
+            linked = (root / rel).is_symlink()
+            new = _dump(tree) if tree or linked else ""
+            backup = keeps and record.legacy and rel not in record.touched
+            plan.changes.append(Change(rel, old, new, backup=backup))
         record.added.pop(rel, None)
 
 
