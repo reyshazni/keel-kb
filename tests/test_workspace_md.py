@@ -177,6 +177,24 @@ class AgentsMdTest(unittest.TestCase):
         self.assertEqual(target.read_text().count(BEGIN), 1)
         self.assertEqual(strip_block(target.read_text(), "AGENTS.md"), "shared\n")
 
+    def notes(self) -> list[str]:
+        return workspace.plan(Kb.load(self.kb_home))[0].notes
+
+    def test_a_link_out_of_the_workspace_gets_a_note_naming_the_file_and_its_target(self) -> None:
+        target = Path(self.tmp.name) / "shared-rules.md"
+        target.write_text("shared\n")
+        self.md.symlink_to(target)
+        (note,) = [n for n in self.notes() if "outside this workspace" in n]
+        self.assertIn("AGENTS.md", note)
+        self.assertIn(str(target.resolve()), note)
+        self.assertEqual(self.run_keel("workspace")[0], 0)
+        self.assertEqual(target.read_text().count(BEGIN), 1)
+
+    def test_a_link_inside_the_workspace_gets_no_such_note(self) -> None:
+        (self.root / "rules.md").write_text("shared\n")
+        self.md.symlink_to("rules.md")
+        self.assertEqual([n for n in self.notes() if "outside this workspace" in n], [])
+
     def test_a_renamed_or_deleted_kb_folder_gives_the_workspace_to_the_next_kb(self) -> None:
         self.run_keel("workspace")
         path = self.root / ".keel" / "workspace.json"

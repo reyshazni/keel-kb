@@ -273,6 +273,68 @@ class RemovalTest(unittest.TestCase):
         self.assertTrue((self.root / CLAUDE).is_symlink())
         self.assertEqual(json.loads(target.read_text()), {"env": {"TEAM": "payments"}})
 
+    def link(self, rel: str, text: str) -> Path:
+        """Make rel a link to a file in the workspace that holds text."""
+        target = self.root / "shared" / Path(rel).name
+        target.parent.mkdir(exist_ok=True)
+        target.write_text(text)
+        (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / rel).symlink_to(target)
+        return target
+
+    def remove_claude(self) -> list[str]:
+        """Remove claude, and return what a second run would change."""
+        self.set_agents("codex", "antigravity")
+        self.upgrade()
+        return [c.path for c in workspace.pending(Kb.load(self.kb_home))]
+
+    def test_a_linked_claude_md_stays_and_its_target_is_emptied(self) -> None:
+        target = self.link("CLAUDE.md", "")
+        self.run_keel("workspace")
+        self.assertIn("BEGIN:keel", target.read_text())
+        self.assertEqual(self.remove_claude(), [])
+        self.assertTrue(self.claude_md.is_symlink())
+        self.assertEqual(target.read_text(), "")
+
+    def test_a_linked_settings_file_with_only_keel_entries_is_left_as_empty_json(self) -> None:
+        target = self.link(CLAUDE, "")
+        self.run_keel("workspace")
+        self.assertEqual(self.remove_claude(), [])
+        self.assertTrue((self.root / CLAUDE).is_symlink())
+        self.assertEqual(target.read_text(), "{}\n")
+
+    def test_a_linked_claude_md_with_user_text_keeps_only_that_text(self) -> None:
+        target = self.link("CLAUDE.md", "# Mine\n")
+        self.run_keel("workspace")
+        self.assertEqual(self.remove_claude(), [])
+        self.assertTrue(self.claude_md.is_symlink())
+        self.assertEqual(target.read_text(), "# Mine\n")
+
+    def test_a_linked_settings_file_with_user_entries_keeps_only_those(self) -> None:
+        target = self.link(CLAUDE, json.dumps({"env": {"TEAM": "payments"}}))
+        self.run_keel("workspace")
+        self.assertEqual(self.remove_claude(), [])
+        self.assertTrue((self.root / CLAUDE).is_symlink())
+        self.assertEqual(json.loads(target.read_text()), {"env": {"TEAM": "payments"}})
+
+    def test_check_lists_the_paths_a_link_removal_changes(self) -> None:
+        self.link("CLAUDE.md", "")
+        self.link(CLAUDE, "")
+        self.run_keel("workspace")
+        before = self.snapshot()
+        self.set_agents("codex", "antigravity")
+        listed = {c.path for c in workspace.pending(Kb.load(self.kb_home))}
+        self.assertEqual(self.snapshot(), before)
+        self.upgrade()
+        after = self.snapshot()
+        changed = {
+            rel
+            for rel in before.keys() | after.keys()
+            if before.get(rel) != after.get(rel) and rel != RECORD and not rel.startswith("shared")
+        }
+        self.assertEqual(listed, changed)
+        self.assertLessEqual({"CLAUDE.md", CLAUDE}, listed)
+
 
 if __name__ == "__main__":
     unittest.main()

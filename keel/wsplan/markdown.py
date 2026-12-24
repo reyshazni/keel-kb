@@ -10,7 +10,7 @@ from keel.own.legacy import strip_legacy_md
 from keel.own.loading import decide, probe
 from keel.own.record import Record, load_record
 from keel.own.safeio import read_text
-from keel.project import ASSETS, Change
+from keel.project import ASSETS, Change, outside_link
 from keel.wsplan import Plan
 
 AGENTS_MD = "AGENTS.md"
@@ -80,7 +80,9 @@ def _wanted(kb: Kb, root: Path, record: Record) -> tuple[dict[str, str], str | N
     if AGENTS_MD in reads or (linked and CLAUDE_MD in reads):
         wanted[AGENTS_MD] = _agents_body(kb)
     if has_claude:
-        wanted[CLAUDE_MD] = _claude_body(kb, ("own" if linked else record.claude) or "own")
+        # One linked file holds one body, and md_plan writes the AGENTS.md one.
+        own = linked and AGENTS_MD in wanted
+        wanted[CLAUDE_MD] = wanted[AGENTS_MD] if own else _claude_body(kb, record.claude or "own")
     return wanted, notice
 
 
@@ -123,12 +125,25 @@ def md_plan(kb: Kb, root: Path, record: Record) -> Plan:
                 f"{rel} has the user's own rules, and keel added its block to the end. Compare "
                 "the rules in the file with the block, and ask the user about each conflict."
             )
+        plan.notes += _outside_notes(root, rel)
         if rel not in record.touched:
             record.touched.append(rel)
     unread = [rel for rel in (AGENTS_MD, CLAUDE_MD) if rel not in wanted]
     removals = [_removal(root, rel, record) for rel in unread if not _is_linked_twin(root, rel)]
     plan.changes += [change for change in removals if change]
     return plan
+
+
+def _outside_notes(root: Path, rel: str) -> list[str]:
+    """Return a note when rel is a link that leaves the workspace, as settings_plan does."""
+    target = outside_link(root, rel)
+    if not target:
+        return []
+    note = (
+        f"{rel} is a link to {target}, outside this workspace. keel put its block in that file, "
+        "and another workspace that links to it gets its block replaced."
+    )
+    return [note]
 
 
 def _is_linked_twin(root: Path, rel: str) -> bool:
@@ -148,7 +163,8 @@ def _removal(root: Path, rel: str, record: Record) -> Change | None:
         new, keeps = strip_legacy_md(new)
     if new == old:
         return None
-    return Change(rel, old, new if keeps else "", backup=keeps and record.legacy)
+    link = (root / rel).is_symlink()  # a link stays, and its target is emptied
+    return Change(rel, old, new if keeps else "", backup=keeps and record.legacy, empty=link)
 
 
 def block_status(kb: Kb) -> dict[str, str]:

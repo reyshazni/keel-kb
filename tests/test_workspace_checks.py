@@ -13,6 +13,7 @@ from keel import cli
 from keel.kb import Kb
 from keel.own.block import BEGIN
 from keel.wsplan.checks import warnings
+from keel.wsplan.markdown import block_status
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -153,6 +154,19 @@ class WorkspaceChecksTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertNotIn("crashed", out)
         self.assertRegex(out, r"\[✗\] workspace\s+.*settings.json")
+
+    def test_a_claude_md_linked_to_agents_md_is_ok_and_an_edit_is_changed(self) -> None:
+        self.agents.write_text("my rules\n")
+        self.claude.symlink_to(self.agents.name)
+        self.set_up()
+        self.assertEqual(
+            block_status(Kb.load(self.kb_home)), {"AGENTS.md": "ok", "CLAUDE.md": "ok"}
+        )
+        self.assertEqual(self.warnings(), [])
+        self.assertNotIn("keel's block", self.doctor()[1])
+        self.agents.write_text(self.agents.read_text().replace(BEGIN, f"{BEGIN}\nmy own line", 1))
+        status = block_status(Kb.load(self.kb_home))
+        self.assertEqual(status, {"AGENTS.md": "changed", "CLAUDE.md": "changed"})
 
 
 if __name__ == "__main__":

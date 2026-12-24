@@ -55,6 +55,7 @@ class Change:
     old: str
     new: str
     backup: bool = False
+    empty: bool = False  # an empty new text empties the file and keeps it, a link included
 
     def diff(self) -> str:
         lines = difflib.unified_diff(
@@ -177,10 +178,19 @@ def upgrade(kb: Kb, *, check: bool) -> list[Change]:
 def apply_changes(home: Path, changes: list[Change]) -> None:
     """Write each changed file under home, and delete each one whose new text is empty."""
     for change in changes:
-        if change.new:
+        if change.new or change.empty:
             _write(home, change.path, change.new)
         else:
             _remove(home, change.path)
+
+
+def outside_link(root: Path, rel: str) -> Path | None:
+    """Return where root/rel points when it is a link that leaves root, else None."""
+    path = root / rel
+    target = path.resolve()
+    if path.is_symlink() and not target.is_relative_to(root.resolve()):
+        return target
+    return None
 
 
 def _remove(home: Path, rel: str) -> None:

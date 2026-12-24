@@ -11,7 +11,7 @@ from keel.own.legacy import RETIRED, legacy_names
 from keel.own.merge import adopt, merge_settings, unmerge_settings
 from keel.own.record import Record
 from keel.own.safeio import read_text
-from keel.project import Change, managed_files
+from keel.project import Change, managed_files, outside_link
 from keel.wsplan import Plan
 
 HOOK = "keel hook pre-tool"  # the command in the KB asset, before it is pointed at the KB
@@ -98,7 +98,11 @@ def _removal_plan(kb: Kb, root: Path, record: Record, plan: Plan) -> None:
         if user:
             tree = unmerge_settings(user, owned)
             if tree != user:  # a file that keel takes nothing out of stays as it is, byte for byte
-                new = json.dumps(tree, indent=2, ensure_ascii=False) + "\n" if tree else ""
+                # A linked file stays, so it holds an empty object instead of being deleted.
+                linked = (root / rel).is_symlink()
+                new = (
+                    json.dumps(tree, indent=2, ensure_ascii=False) + "\n" if tree or linked else ""
+                )
                 backup = keeps and record.legacy and rel not in record.touched
                 plan.changes.append(Change(rel, old, new, backup=backup))
         record.added.pop(rel, None)
@@ -128,8 +132,7 @@ def settings_plan(kb: Kb, root: Path, record: Record) -> Plan:
             plan.changes.append(Change(rel, old, new, backup=first))
         if rel not in record.touched:
             record.touched.append(rel)
-        target = path.resolve()
-        if path.is_symlink() and not target.is_relative_to(root.resolve()):
+        if target := outside_link(root, rel):
             plan.notes.append(
                 f"{rel} is a link to {target}, outside this workspace. keel merged into that "
                 "file, and other projects that use it get keel's entries too."
