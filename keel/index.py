@@ -56,6 +56,7 @@ def build_index(kb: Kb) -> IndexReport:
     )
     graph = build_graph(kb, docs)
     save_graph(kb, graph)
+    _delete_stale_indexes(kb, by_domain)
     for domain, domain_docs in by_domain.items():
         _write_domain_index(kb, domain, domain_docs)
     _write_root_index(kb, docs, by_domain)
@@ -63,6 +64,14 @@ def build_index(kb: Kb) -> IndexReport:
     fts.build(kb, docs)
     tables = load_tables(kb, docs)
     return IndexReport(len(docs), len(by_domain), len(graph["nodes"]), len(graph["edges"]), tables)
+
+
+def _delete_stale_indexes(kb: Kb, by_domain: dict[str, list[Doc]]) -> None:
+    """Delete the index files keel generated in a domain folder that has no docs now."""
+    for path in kb.kb.glob("docs/*/INDEX*.md"):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if path.parent.name not in by_domain and text.startswith(STAMP):
+            path.unlink()
 
 
 def _write_domain_index(kb: Kb, domain: str, docs: list[Doc]) -> None:
@@ -96,10 +105,8 @@ def _write_table(path: Path, heading: str, docs: list[Doc]) -> None:
     ]
     for doc in docs:
         link = os.path.relpath(doc.path, path.parent)
-        summary = doc.field("summary").replace("|", "/")
-        lines.append(
-            f"| {doc.id} | {doc.type} | {doc.status} | [{doc.field('title')}]({link}) | {summary} |"
-        )
+        title, summary = (doc.field(key).replace("|", "/") for key in ("title", "summary"))
+        lines.append(f"| {doc.id} | {doc.type} | {doc.status} | [{title}]({link}) | {summary} |")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

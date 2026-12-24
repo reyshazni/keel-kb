@@ -132,6 +132,25 @@ class GetEdgeTest(TempKb):
         self.assertIn("ops-bom", Kb.load(self.home).by_id())
 
 
+class IndexEdgeTest(TempKb):
+    def test_an_emptied_domain_loses_its_generated_index(self) -> None:
+        self.note("ops-a", "First.", extra="domain: hr\n")
+        self.keel("move", "ops-a", "--domain", "hr")
+        folder = self.home / "kb" / "docs" / "hr"
+        self.assertTrue((folder / "INDEX.md").is_file())
+        self.keel("move", "ops-a", "--domain", "ops")
+        self.assertFalse((folder / "INDEX.md").exists())
+        (folder / "INDEX.md").write_text("Written by a person.\n")
+        self.keel("index")
+        self.assertTrue((folder / "INDEX.md").is_file())
+
+    def test_a_pipe_in_a_title_adds_no_column(self) -> None:
+        self.note("ops-a", "First.", title="A | B")
+        self.keel("move", "ops-a", "--domain", "ops")
+        index = (self.home / "kb" / "docs" / "ops" / "INDEX.md").read_text()
+        self.assertIn("| [A / B](ops-a.md) |", index)
+
+
 class GraphEdgeTest(TempKb):
     def test_every_edge_to_a_neighbor_is_shown(self) -> None:
         built: graph.Graph = {
