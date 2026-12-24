@@ -1,6 +1,12 @@
 """keel 1.4.0 and older owned the whole workspace AGENTS.md and named its KB on line 1."""
 
 import re
+from typing import Any
+
+# Settings entries keel 1.4.0 wrote that keel no longer owns. The conversion removes them once.
+RETIRED: dict[str, dict[str, Any]] = {
+    ".claude/settings.json": {"permissions": {"deny": ["Edit(/AGENTS.md)", "Edit(/CLAUDE.md)"]}}
+}
 
 _OWNER = re.compile(
     r"^<!-- Managed by keel\. `keel workspace` writes this file from (.+?)/keel\.yaml"

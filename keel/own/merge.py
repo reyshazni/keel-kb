@@ -132,3 +132,32 @@ def _prune(tree: dict[str, Any], at: list[str]) -> None:
         if trail is None or trail[-1] or not isinstance(trail[-1], dict | list):
             return
         del trail[-2][at[depth - 1]]
+
+
+def adopt(user: dict[str, Any], templates: list[dict[str, Any]]) -> tuple[list[Entry], bool]:
+    """Return the entries of a file that match a template, and whether it holds anything else.
+
+    Used once, on a file an older keel wrote whole. An entry that no template holds is the user's.
+    """
+    owned: list[Entry] = []
+    extra = False
+    for entry in _entries(user, []):
+        if any(_in_template(t, entry) for t in templates):
+            owned.append(entry)
+        else:
+            extra = True
+    return owned, extra
+
+
+def _entries(node: dict[str, Any], at: list[str]) -> list[Entry]:
+    """Return the list elements and scalars under node, in file order. An empty one counts too."""
+    found: list[Entry] = []
+    for key, value in node.items():
+        here = [*at, key]
+        if isinstance(value, dict) and value:
+            found += _entries(value, here)
+        elif isinstance(value, list) and value:
+            found += [{"at": here, "value": item} for item in value]
+        else:
+            found.append({"at": here, "value": value})
+    return found

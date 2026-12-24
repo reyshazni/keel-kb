@@ -7,7 +7,8 @@ from typing import Any
 from keel.agents import CLAUDE, Agent, agents_named
 from keel.errors import KeelError
 from keel.kb import Kb
-from keel.own.merge import merge_settings
+from keel.own.legacy import RETIRED
+from keel.own.merge import adopt, merge_settings
 from keel.own.record import Record
 from keel.own.safeio import read_text
 from keel.project import Change, managed_files
@@ -76,10 +77,16 @@ def settings_plan(kb: Kb, root: Path, record: Record) -> Plan:
             for e in record.added.get(rel, [])
             if isinstance(e, dict) and {"at", "value"} <= e.keys()
         ]
-        tree, added = merge_settings(user, _template(kb, agent), owned, rel)
+        template = _template(kb, agent)
+        # A 1.4.0 file was keel's whole. Its entries from the template are keel's, its retired
+        # ones go, and only a file that holds more than that needs a backup.
+        keeps = bool(user)
+        if record.legacy:
+            owned, keeps = adopt(user or {}, [template, RETIRED.get(rel, {})])
+        tree, added = merge_settings(user, template, owned, rel)
         record.added[rel] = added
         if tree != user:
-            first = bool(user) and rel not in record.touched
+            first = keeps and rel not in record.touched
             new = json.dumps(tree, indent=2, ensure_ascii=False) + "\n"
             plan.changes.append(Change(rel, old, new, backup=first))
         if rel not in record.touched:
