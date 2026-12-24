@@ -45,6 +45,8 @@ WRITE_ONCE = ("README.md", "AGENTS.local.md")
 KEEPS = (*WRITE_ONCE, "kb/glossary.md")
 # Files where keel adds its lines and keeps the user's.
 MERGED_FILES = (".gitignore", ".gitattributes")
+# keel's hook command ends with this. A user's hook may come before it.
+GUARD_HOOK = "hook pre-tool"
 # A whole line that starts with one of these marks a Markdown, TOML, or YAML file keel generated.
 KEEL_MARKER = re.compile(r"^(?:<!-- |# )Managed by keel\.", re.MULTILINE)
 
@@ -133,22 +135,28 @@ def keel_wrote(text: str) -> bool:
 
 
 def _has_guard_hook(text: str) -> bool:
-    """Tell whether text is JSON that holds keel's guard hook, a command ending in hook pre-tool."""
+    """Tell whether text is JSON that holds keel's guard hook."""
     try:
         data = json.loads(text)
     except ValueError:
         return False
-    stack = [data]
+    return bool(guard_commands(data))
+
+
+def guard_commands(tree: object) -> list[str]:
+    """Return the commands in a settings tree that run keel's guard hook, in file order."""
+    found = []
+    stack = [tree]
     while stack:
         node = stack.pop()
         if isinstance(node, dict):
             command = node.get("command")
-            if isinstance(command, str) and command.endswith("hook pre-tool"):
-                return True
-            stack.extend(node.values())
+            if isinstance(command, str) and command.endswith(GUARD_HOOK):
+                found.append(command)
+            stack.extend(reversed(node.values()))
         elif isinstance(node, list):
-            stack.extend(node)
-    return False
+            stack.extend(reversed(node))
+    return found
 
 
 def foreign_paths(changes: list[Change]) -> list[str]:

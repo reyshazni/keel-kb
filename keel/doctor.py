@@ -34,7 +34,6 @@ from keel.text import plural
 from keel.wsplan.checks import findings
 
 TIMEOUT = 5
-KEEL_HOOK = "hook pre-tool"  # keel's hook command ends with this; a user hook may come first
 Status = Literal["ok", "warn", "fail", "info"]
 MARKS: dict[Status, str] = {"ok": "✓", "warn": "!", "fail": "✗", "info": "·"}
 STALE_FETCH_DAYS = 7
@@ -254,20 +253,13 @@ def _hooks(report: Report, kb: Kb) -> None:
             report.check("info", "hooks", f"{agent.name}: {agent.note}")
 
 
-def _keel_commands(node: object) -> list[str]:
-    """Return the hook commands in a settings tree that are keel's, in file order."""
-    if isinstance(node, dict):
-        found = [node["command"]] if isinstance(node.get("command"), str) else []
-        return found + [c for v in node.values() for c in _keel_commands(v)]
-    if isinstance(node, list):
-        return [c for v in node for c in _keel_commands(v)]
-    return []
-
-
 def _own_commands(tree: object, kb: Kb, *, workspace: bool) -> list[str]:
     """Return keel's hook commands that name this KB: a workspace file can hold several KBs."""
-    own = f" -C {kb.home.name} {KEEL_HOOK}" if workspace else KEEL_HOOK  # the space ends a name
-    return [c for c in _keel_commands(tree) if c.endswith(own)]
+    commands = project.guard_commands(tree)
+    if not workspace:
+        return commands
+    own = f" -C {kb.home.name} {project.GUARD_HOOK}"  # the space ends a name
+    return [c for c in commands if c.endswith(own)]
 
 
 def _hook_blocks(report: Report, kb: Kb, agent: Agent) -> None:
