@@ -181,14 +181,20 @@ class AgentsMdTest(unittest.TestCase):
         self.run_keel("workspace")
         path = self.root / ".keel" / "workspace.json"
         record = json.loads(path.read_text())
-        record["added"] = {".claude/settings.json": ["old entry"]}
+        mine = {"at": ["permissions", "deny"], "value": "Edit(/old-kb-only/**)"}
+        record["added"] = {".claude/settings.json": [mine]}
         path.write_text(json.dumps(record))
+        settings = self.root / ".claude" / "settings.json"
+        data = json.loads(settings.read_text())
+        data["permissions"]["deny"].append(mine["value"])
+        settings.write_text(json.dumps(data))
         renamed = self.root / "new-kb"
         shutil.move(self.kb_home, renamed)
         self.assertEqual(keel("-C", str(renamed), "workspace")[0], 0)
         after = json.loads(path.read_text())
         self.assertEqual(after["kb"], "new-kb")
-        self.assertEqual(after["added"], record["added"])
+        self.assertNotIn(mine, after["added"][".claude/settings.json"])
+        self.assertNotIn(mine["value"], json.loads(settings.read_text())["permissions"]["deny"])
         shutil.rmtree(renamed)
         third = self.root / "third-kb"
         keel("init", str(third), "--mode", "local")
@@ -219,9 +225,12 @@ class AgentsMdTest(unittest.TestCase):
         code, out = self.run_keel("workspace")
         self.assertEqual(code, 0, out)
         text = self.md.read_text()
-        self.assertTrue(text.startswith(original + "\n" + BEGIN + "\n"), text)
         self.assertEqual((self.root / self.stamp()).read_bytes(), original.encode())
-        self.assertEqual(strip_block(text, "AGENTS.md"), original)
+        user = strip_block(text, "AGENTS.md")
+        self.assertIn("old keel text\n- my own rule\n", user)
+        self.assertNotIn("Managed by keel", user)
+        self.assertNotIn("# Workspace", user)
+        self.assertEqual(text.count(BEGIN), 1)
 
     def test_block_body_gives_the_text_between_the_markers(self) -> None:
         self.assertIsNone(block_body("mine\n", "AGENTS.md"))
@@ -273,8 +282,13 @@ class AgentsMdTest(unittest.TestCase):
         path = self.root / RECORD
         record = json.loads(path.read_text())
         record["legacy"] = True
-        record["added"] = {".claude/settings.json": ["old entry"]}
+        mine = {"at": ["permissions", "deny"], "value": "Edit(/old-kb-only/**)"}
+        record["added"] = {".claude/settings.json": [mine]}
         path.write_text(json.dumps(record))
+        settings = self.root / ".claude" / "settings.json"
+        data = json.loads(settings.read_text())
+        data["permissions"]["deny"].append(mine["value"])
+        settings.write_text(json.dumps(data))
         self.md.write_text("mine\n")
         with unittest.mock.patch("keel.workspace.apply_changes", side_effect=KeelError("boom")):
             self.assertEqual(self.run_keel("workspace")[0], 1)

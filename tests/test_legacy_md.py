@@ -161,6 +161,18 @@ class LegacyMdTest(unittest.TestCase):
         text = strip_block(self.agents.read_text(), "AGENTS.md")
         self.assertEqual(text, "| `mine/` | My own folder |\n")
 
+    def test_a_user_table_below_keels_text_keeps_its_separator(self) -> None:
+        table = "| Env | Owner |\n|---|---|\n| prod | me |\n"
+        self.legacy(agents=legacy_agents() + table)
+        self.convert()
+        self.assertEqual(strip_block(self.agents.read_text(), "AGENTS.md"), table)
+
+    def test_a_second_copy_of_a_line_keel_wrote_once_is_the_users(self) -> None:
+        extra = "# Workspace\n- Run git for the KB inside it: `git -C team-kb status`.\n"
+        self.legacy(agents=legacy_agents() + extra)
+        self.convert()
+        self.assertEqual(strip_block(self.agents.read_text(), "AGENTS.md"), extra)
+
     def test_a_crash_on_the_second_file_then_a_new_run_loses_nothing(self) -> None:
         agents = legacy_agents() + "- Use tabs.\n"
         claude = legacy_claude() + "Answer in Spanish.\n"

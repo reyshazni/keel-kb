@@ -16,6 +16,8 @@ def legacy_owner(text: str) -> str | None:
 _LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
 # A code repository row is the one line keel wrote for each git folder next to the KB.
 _REPO_ROW = re.compile(r"^\| `[A-Za-z0-9][A-Za-z0-9._-]*/` \| Code repository, its own git \|$")
+_HEADER = "| Folder | What it is |"
+_SEPARATOR = "|---|---|"
 _TEXT = (
     "<!-- Managed by keel. `keel workspace` writes this file from {kb}/keel.yaml. -->",
     "# Workspace",
@@ -24,8 +26,7 @@ _TEXT = (
         "repositories. This folder is not a git repository: `{kb}/` and each code repository have "
         "their own git."
     ),
-    "| Folder | What it is |",
-    "|---|---|",
+    _HEADER,
     (
         "| `{kb}/` | The knowledge base. Follow `{kb}/AGENTS.md` and `{kb}/AGENTS.local.md` for "
         "every question and every change to knowledge |"
@@ -53,13 +54,28 @@ _TEXT = (
 def strip_legacy_md(text: str) -> tuple[str, bool]:
     """Remove the lines keel 1.4.0 or older wrote, and say if the user's own text remains.
 
-    A line goes only when it matches what keel wrote, word for word. A line the user changed
-    stays. Without the marker line on top, the KB folder is unknown and no line that names it goes.
+    A line goes only when it matches what keel wrote, word for word, once per file. A line the
+    user changed or repeated stays. Without the marker line on top, the KB folder is unknown and
+    no line that names it goes.
     """
     kb = legacy_owner(text)
     keel_lines = {t.replace("{kb}", kb or "") for t in _TEXT if kb is not None or "{kb}" not in t}
     lines = _LINE.findall(text)
-    ours = [(s := ln.rstrip("\r\n")) in keel_lines or bool(_REPO_ROW.match(s)) for ln in lines]
+    # keel wrote each fixed line once, and the separator only under its own header, so a second
+    # copy or a separator under the user's table is the user's.
+    ours: list[bool] = []
+    seen: set[str] = set()
+    for ln in lines:
+        s = ln.rstrip("\r\n")
+        if _REPO_ROW.match(s):
+            ours.append(True)
+        elif s == _SEPARATOR:
+            ours.append(bool(ours) and ours[-1] and lines[len(ours) - 1].rstrip("\r\n") == _HEADER)
+        elif s in keel_lines and s not in seen:
+            seen.add(s)
+            ours.append(True)
+        else:
+            ours.append(False)
     kept: list[str] = []
     dropped = [False] * len(lines)
     for i, line in enumerate(lines):
