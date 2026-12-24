@@ -12,7 +12,7 @@ from typing import Any
 from keel import cli, workspace
 from keel.kb import Kb
 from keel.own.block import block_body, strip_block
-from keel.own.record import RECORD, load_record
+from keel.own.record import RECORD, load_record, save_record
 from tests.test_legacy_md import legacy_agents, legacy_claude
 from tests.test_legacy_settings import V14_CLAUDE
 
@@ -231,6 +231,47 @@ class RemovalTest(unittest.TestCase):
         assert record is not None
         self.assertFalse(record.legacy)
         self.assertEqual(self.run_keel("workspace", "--check")[0], 0)
+
+    def all_backups(self) -> list[str]:
+        return sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*keel-backup*"))
+
+    def test_a_file_of_an_unmanaged_agent_with_nothing_of_keel_is_left_alone(self) -> None:
+        # One line and an empty list: formatting it would change bytes without removing anything.
+        text = self.put(CODEX, '{"hooks": {"Stop": []}}')
+        self.set_agents("claude")
+        self.agents_md.write_text(legacy_agents())
+        self.claude_md.write_text(legacy_claude())
+        self.put(CLAUDE, V14_CLAUDE)
+        self.upgrade()
+        self.assertEqual((self.root / CODEX).read_text(), text)
+        self.assertEqual(self.all_backups(), [])
+
+    def test_a_record_with_no_entries_for_a_file_leaves_the_file_alone(self) -> None:
+        self.run_keel("workspace")
+        text = self.put(CODEX, '{"hooks": {"Stop": []}}')
+        record = load_record(self.root)
+        assert record is not None
+        record.added[CODEX] = []
+        save_record(self.root, record)
+        self.set_agents("claude")
+        self.upgrade()
+        self.assertEqual((self.root / CODEX).read_text(), text)
+        self.assertEqual(self.all_backups(), [])
+        record = load_record(self.root)
+        assert record is not None
+        self.assertNotIn(CODEX, record.added)
+
+    def test_a_linked_settings_file_stays_and_its_target_loses_keels_entries(self) -> None:
+        self.put(CLAUDE, {"env": {"TEAM": "payments"}})
+        self.run_keel("workspace")
+        target = self.root / "shared.json"
+        target.write_text((self.root / CLAUDE).read_text())
+        (self.root / CLAUDE).unlink()
+        (self.root / CLAUDE).symlink_to("../shared.json")
+        self.set_agents("codex", "antigravity")
+        self.upgrade()
+        self.assertTrue((self.root / CLAUDE).is_symlink())
+        self.assertEqual(json.loads(target.read_text()), {"env": {"TEAM": "payments"}})
 
 
 if __name__ == "__main__":

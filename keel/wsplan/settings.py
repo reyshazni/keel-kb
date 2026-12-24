@@ -91,8 +91,8 @@ def _removal_plan(kb: Kb, root: Path, record: Record, plan: Plan) -> None:
             owned, keeps = adopt(user or {}, [_template(kb, agent), RETIRED.get(rel, {})])
         if user:
             tree = unmerge_settings(user, owned)
-            new = json.dumps(tree, indent=2, ensure_ascii=False) + "\n" if tree else ""
-            if new != old:
+            if tree != user:  # a file that keel takes nothing out of stays as it is, byte for byte
+                new = json.dumps(tree, indent=2, ensure_ascii=False) + "\n" if tree else ""
                 backup = keeps and record.legacy and rel not in record.touched
                 plan.changes.append(Change(rel, old, new, backup=backup))
         record.added.pop(rel, None)
